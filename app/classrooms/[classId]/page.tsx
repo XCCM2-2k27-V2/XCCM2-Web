@@ -4,7 +4,8 @@ import {
     Users, BookOpen, Copy, Check, ArrowLeft,
     Trash2, Loader2,
     AlertCircle, School, X, Plus, BarChart3,
-    Megaphone, FileText, RefreshCw, Eye
+    Megaphone, FileText, RefreshCw, Eye,
+    TrendingUp,
 } from 'lucide-react';
 import { useRouter, useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -276,6 +277,17 @@ const ClassroomDetailPage = () => {
                                 </TactileButton>
                             </div>
                         )}
+
+                        {!isTeacher && (
+                            <TactileButton
+                                variant="ghost"
+                                className="!text-white !border-white/30 border hover:!bg-white/10"
+                                leftIcon={<TrendingUp className="w-4 h-4" />}
+                                onClick={() => router.push(`/classrooms/${classId}/progress`)}
+                            >
+                                Ma progression
+                            </TactileButton>
+                        )}
                     </div>
 
                     {/* Stat pills */}
@@ -534,13 +546,16 @@ const ClassroomDetailPage = () => {
                             {activeTab === 'analytics' && isTeacher && (
                                 <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
                                     <BarChart3 className="w-12 h-12 text-gray-300 mb-3" />
-                                    <p className="font-semibold text-gray-500">Analytics en cours de développement</p>
+                                    <p className="font-semibold text-gray-700 dark:text-gray-200">Suivi et analyse des apprentissages</p>
+                                    <p className="text-sm text-gray-500 mt-1 text-center max-w-md">
+                                        Progression, lecture, maîtrise par notion, devoirs et alertes de décrochage de vos étudiants.
+                                    </p>
                                     <TactileButton
                                         variant="secondary"
                                         className="mt-4"
                                         onClick={() => router.push(`/classrooms/${classId}/analytics`)}
                                     >
-                                        Voir les analytics avancés
+                                        Ouvrir le tableau de bord
                                     </TactileButton>
                                 </div>
                             )}

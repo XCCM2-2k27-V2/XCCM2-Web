@@ -5,7 +5,7 @@ import {
     ArrowLeft, Users, BookOpen, Target, Trophy, TrendingUp,
     TrendingDown, AlertCircle, BarChart3, ChevronDown, ChevronUp,
     Award, Clock, Lightbulb, Zap, Brain, Loader2, RefreshCw,
-    CircleDot, CheckSquare, Type, Code2, PuzzleIcon, Eye, BookMarked, ClipboardList, CalendarClock, ChevronRight
+    CircleDot, CheckSquare, Type, Code2, PuzzleIcon, Eye, BookMarked, ClipboardList, CalendarClock, ChevronRight, Search
 } from 'lucide-react';
 import { useRouter, useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,102 +13,16 @@ import { TactileButton } from '@/components/UI/TactileButton';
 import { Skeleton } from '@/components/UI/Skeleton';
 import toast from 'react-hot-toast';
 import { authService } from '@/services/authService';
-import { TrendCharts, TREND_WEEK_OPTIONS, type ClassTrends } from './TrendCharts';
-import { NotionMastery, type NotionMasteryRow } from './NotionMastery';
+import { TrendCharts, TREND_WEEK_OPTIONS } from './TrendCharts';
+import { NotionMastery } from './NotionMastery';
+import type { AnalyticsData } from './types';
+import { ExportMenu } from './ExportMenu';
+import { DropoutAlerts } from './DropoutAlerts';
+import { PassThresholdControl } from './PassThresholdControl';
+import { CLASS_EXPORTS, exportClassCsv } from './exports';
+import { STUDENT_FILTERS, matchesFilter, matchesSearch, type StudentFilter } from './studentFilters';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
-
-// ─────────────────────────────────────────
-// TYPE DEFINITIONS
-// ─────────────────────────────────────────
-interface StudentAnalytics {
-    student: { user_id: string; firstname: string; lastname: string; email: string };
-    enrolled_at: string;
-    exercisesAttempted: number;
-    exercisesCompleted: number;
-    totalExercises: number;
-    /** Moyenne des meilleurs % (null si aucun exercice noté). */
-    avgPercent: number | null;
-    progress: number;
-    totalSubmissions: number;
-    pendingReviews: number;
-    repeatedFailures: number;
-    reading: {
-        notionsRead: number;
-        totalNotions: number;
-        coverage: number;
-        timeSpentS: number;
-        lastReadAt: string | null;
-    };
-    assignments: {
-        total: number;
-        submitted: number;
-        graded: number;
-        pending: number;
-        missing: number;
-        passed: number;
-        avgPercent: number | null;
-    };
-    /** Dernière activité : lecture, exercice ou devoir. */
-    lastActivity: string | null;
-}
-
-interface AssignmentAnalytics {
-    id: string;
-    title: string;
-    dueDate: string | null;
-    maxPoints: number;
-    submitted: number;
-    totalStudents: number;
-    graded: number;
-    pending: number;
-    missing: number;
-    successRate: number;
-    avgPercent: number | null;
-}
-
-interface ExerciseAnalytics {
-    id: string;
-    title: string;
-    type: string;
-    successRate: number;
-    avgPercent: number | null;
-    maxPoints: number;
-    passThreshold: number;
-    pendingReviews: number;
-    studentsAttempted: number;
-    totalStudents: number;
-    avgAttempts: number;
-    totalSubmissions: number;
-}
-
-interface Insight {
-    type: 'warning' | 'success' | 'info' | 'suggestion';
-    icon: string;
-    title: string;
-    description: string;
-}
-
-interface AnalyticsData {
-    overview: {
-        totalStudents: number;
-        totalExercises: number;
-        totalSubmissions: number;
-        passThreshold: number;
-        avgPercent: number | null;
-        completionRate: number;
-        pendingReviews: number;
-        scoreDistribution: { excellent: number; good: number; struggling: number; failing: number };
-        reading: { totalNotions: number; avgCoverage: number; avgTimeSpentS: number; totalTimeSpentS: number; activeReaders: number };
-        assignments: { total: number; submissionRate: number; avgPercent: number | null; pending: number; missing: number };
-    };
-    students: StudentAnalytics[];
-    exercises: ExerciseAnalytics[];
-    assignments: AssignmentAnalytics[];
-    insights: Insight[];
-    trends: ClassTrends;
-    notions: NotionMasteryRow[];
-}
 
 // ─────────────────────────────────────────
 // HELPER COMPONENTS
@@ -211,6 +125,8 @@ const AnalyticsDashboard = () => {
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'notions' | 'exercises' | 'assignments'>('overview');
     const [sortStudents, setSortStudents] = useState<'progress' | 'score' | 'name' | 'activity'>('progress');
+    const [studentFilter, setStudentFilter] = useState<StudentFilter>('all');
+    const [studentSearch, setStudentSearch] = useState('');
     const [expandedStudent, setExpandedStudent] = useState<string | null>(null);
     const [trendWeeks, setTrendWeeks] = useState<number>(12);
 
@@ -239,7 +155,8 @@ const AnalyticsDashboard = () => {
     // ═══════ SORTED STUDENTS ═══════
     const sortedStudents = useMemo(() => {
         if (!data) return [];
-        const students = [...data.students];
+        const threshold = data.overview.passThreshold;
+        const students = data.students.filter((s) => matchesFilter(s, studentFilter, threshold) && matchesSearch(s, studentSearch));
         switch (sortStudents) {
             case 'progress': return students.sort((a, b) => b.progress - a.progress);
             case 'score': return students.sort((a, b) => (b.avgPercent ?? -1) - (a.avgPercent ?? -1));
@@ -251,7 +168,11 @@ const AnalyticsDashboard = () => {
             });
             default: return students;
         }
-    }, [data, sortStudents]);
+    }, [data, sortStudents, studentFilter, studentSearch]);
+
+    const filterCounts = useMemo(() => Object.fromEntries(STUDENT_FILTERS.map((f) => [
+        f.id, data ? data.students.filter((s) => matchesFilter(s, f.id, data.overview.passThreshold)).length : 0,
+    ])) as Record<StudentFilter, number>, [data]);
 
     /** Couleur d'un score en % du barème, relative au seuil de réussite de la classe. */
     const getScoreColor = (percent: number | null): string => {
@@ -332,11 +253,20 @@ const AnalyticsDashboard = () => {
                                 <BarChart3 className="w-8 h-8 text-[#99334C]" /> Dashboard Analytics
                             </h1>
                             <p className="text-white/60 mt-1">Suivi détaillé de la progression des étudiants</p>
+                            <div className="mt-2">
+                                <PassThresholdControl classId={classId} value={data.classroom?.passThreshold ?? null} onSaved={fetchAnalytics} />
+                            </div>
                         </div>
-                        <TactileButton variant="ghost" className="!text-white !border-white/20 border hover:!bg-white/10"
-                            leftIcon={<RefreshCw className="w-4 h-4" />} onClick={fetchAnalytics}>
-                            Actualiser
-                        </TactileButton>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <ExportMenu items={CLASS_EXPORTS.map((e) => ({
+                                label: e.label,
+                                onSelect: () => exportClassCsv(data, e.kind, data.classroom?.name ?? 'classe'),
+                            }))} />
+                            <TactileButton variant="ghost" className="!text-white !border-white/20 border hover:!bg-white/10"
+                                leftIcon={<RefreshCw className="w-4 h-4" />} onClick={fetchAnalytics}>
+                                Actualiser
+                            </TactileButton>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -364,6 +294,11 @@ const AnalyticsDashboard = () => {
                     ))}
                 </div>
             </section>
+
+            {/* ═══════ ALERTES DE DÉCROCHAGE ═══════ */}
+            <div className="max-w-7xl mx-auto px-6 mt-8 empty:hidden">
+                <DropoutAlerts classId={classId} refreshKey={data} />
+            </div>
 
             {/* ═══════ INSIGHTS PANEL ═══════ */}
             {data.insights.length > 0 && (
@@ -487,6 +422,25 @@ const AnalyticsDashboard = () => {
                     {activeTab === 'students' && (
                         <motion.div key="students" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                             {/* Sort controls */}
+                            {/* Filtres : recherche + critères, sur une ligne */}
+                            <div className="flex flex-wrap items-center gap-2 mb-3">
+                                <label className="relative">
+                                    <span className="sr-only">Rechercher un étudiant</span>
+                                    <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                    <input type="search" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)}
+                                        placeholder="Nom, prénom ou e-mail"
+                                        className="pl-8 pr-3 py-1.5 w-56 rounded-lg text-xs bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#99334C]/30" />
+                                </label>
+                                {STUDENT_FILTERS.map((f) => (
+                                    <button key={f.id} type="button" title={f.title} aria-pressed={studentFilter === f.id}
+                                        onClick={() => setStudentFilter(f.id)}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${studentFilter === f.id
+                                            ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white'
+                                            : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-gray-400'}`}>
+                                        {f.label} <span className="tabular-nums opacity-70">{filterCounts[f.id]}</span>
+                                    </button>
+                                ))}
+                            </div>
                             <div className="flex items-center gap-2 mb-4">
                                 <span className="text-xs font-medium text-gray-500">Trier par :</span>
                                 {[
@@ -507,7 +461,7 @@ const AnalyticsDashboard = () => {
                                 {sortedStudents.length === 0 ? (
                                     <div className="text-center py-12 text-gray-500">
                                         <Users className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                                        <p>Aucun étudiant inscrit</p>
+                                        <p>{data.students.length === 0 ? 'Aucun étudiant inscrit' : 'Aucun étudiant ne correspond à ces critères'}</p>
                                     </div>
                                 ) : (
                                     <div className="divide-y divide-gray-100 dark:divide-gray-800">
