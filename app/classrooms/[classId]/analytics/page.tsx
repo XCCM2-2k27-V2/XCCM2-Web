@@ -5,7 +5,7 @@ import {
     ArrowLeft, Users, BookOpen, Target, Trophy, TrendingUp,
     TrendingDown, AlertCircle, BarChart3, ChevronDown, ChevronUp,
     Award, Clock, Lightbulb, Zap, Brain, Loader2, RefreshCw,
-    CircleDot, CheckSquare, Type, Code2, PuzzleIcon, Eye
+    CircleDot, CheckSquare, Type, Code2, PuzzleIcon, Eye, BookMarked, ClipboardList, CalendarClock, ChevronRight
 } from 'lucide-react';
 import { useRouter, useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,6 +13,8 @@ import { TactileButton } from '@/components/UI/TactileButton';
 import { Skeleton } from '@/components/UI/Skeleton';
 import toast from 'react-hot-toast';
 import { authService } from '@/services/authService';
+import { TrendCharts, TREND_WEEK_OPTIONS, type ClassTrends } from './TrendCharts';
+import { NotionMastery, type NotionMasteryRow } from './NotionMastery';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
@@ -25,10 +27,44 @@ interface StudentAnalytics {
     exercisesAttempted: number;
     exercisesCompleted: number;
     totalExercises: number;
-    avgScore: number;
+    /** Moyenne des meilleurs % (null si aucun exercice noté). */
+    avgPercent: number | null;
     progress: number;
     totalSubmissions: number;
+    pendingReviews: number;
+    repeatedFailures: number;
+    reading: {
+        notionsRead: number;
+        totalNotions: number;
+        coverage: number;
+        timeSpentS: number;
+        lastReadAt: string | null;
+    };
+    assignments: {
+        total: number;
+        submitted: number;
+        graded: number;
+        pending: number;
+        missing: number;
+        passed: number;
+        avgPercent: number | null;
+    };
+    /** Dernière activité : lecture, exercice ou devoir. */
     lastActivity: string | null;
+}
+
+interface AssignmentAnalytics {
+    id: string;
+    title: string;
+    dueDate: string | null;
+    maxPoints: number;
+    submitted: number;
+    totalStudents: number;
+    graded: number;
+    pending: number;
+    missing: number;
+    successRate: number;
+    avgPercent: number | null;
 }
 
 interface ExerciseAnalytics {
@@ -36,8 +72,10 @@ interface ExerciseAnalytics {
     title: string;
     type: string;
     successRate: number;
-    avgScore: number;
+    avgPercent: number | null;
     maxPoints: number;
+    passThreshold: number;
+    pendingReviews: number;
     studentsAttempted: number;
     totalStudents: number;
     avgAttempts: number;
@@ -56,13 +94,20 @@ interface AnalyticsData {
         totalStudents: number;
         totalExercises: number;
         totalSubmissions: number;
-        avgScore: number;
+        passThreshold: number;
+        avgPercent: number | null;
         completionRate: number;
+        pendingReviews: number;
         scoreDistribution: { excellent: number; good: number; struggling: number; failing: number };
+        reading: { totalNotions: number; avgCoverage: number; avgTimeSpentS: number; totalTimeSpentS: number; activeReaders: number };
+        assignments: { total: number; submissionRate: number; avgPercent: number | null; pending: number; missing: number };
     };
     students: StudentAnalytics[];
     exercises: ExerciseAnalytics[];
+    assignments: AssignmentAnalytics[];
     insights: Insight[];
+    trends: ClassTrends;
+    notions: NotionMasteryRow[];
 }
 
 // ─────────────────────────────────────────
@@ -98,6 +143,14 @@ const ProgressRing = ({ percentage, size = 48, strokeWidth = 5, color = '#99334C
     );
 };
 
+/** Durée lisible : « 45 s », « 12 min », « 1 h 05 ». */
+const formatDuration = (seconds: number): string => {
+    if (seconds < 60) return `${seconds} s`;
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${minutes} min`;
+    return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+};
+
 const MiniBar = ({ value, max, color = 'bg-[#99334C]' }: { value: number; max: number; color?: string }) => {
     const width = max > 0 ? Math.round((value / max) * 100) : 0;
     return (
@@ -107,15 +160,15 @@ const MiniBar = ({ value, max, color = 'bg-[#99334C]' }: { value: number; max: n
     );
 };
 
-const ScoreDistributionChart = ({ data }: { data: { excellent: number; good: number; struggling: number; failing: number } }) => {
+const ScoreDistributionChart = ({ data, threshold }: { data: { excellent: number; good: number; struggling: number; failing: number }; threshold: number }) => {
     const total = data.excellent + data.good + data.struggling + data.failing;
     if (total === 0) return <p className="text-sm text-gray-400 text-center py-4">Aucune donnée</p>;
 
     const segments = [
-        { label: 'Excellent (≥8)', value: data.excellent, color: 'bg-green-500', textColor: 'text-green-600' },
-        { label: 'Bien (5-8)', value: data.good, color: 'bg-blue-500', textColor: 'text-blue-600' },
-        { label: 'Difficulté (2-5)', value: data.struggling, color: 'bg-amber-500', textColor: 'text-amber-600' },
-        { label: 'Échec (<2)', value: data.failing, color: 'bg-red-500', textColor: 'text-red-600' },
+        { label: 'Excellent (≥ 80 %)', value: data.excellent, color: 'bg-green-500', textColor: 'text-green-600' },
+        { label: `Réussi (${threshold}–80 %)`, value: data.good, color: 'bg-blue-500', textColor: 'text-blue-600' },
+        { label: `Difficulté (${threshold / 2}–${threshold} %)`, value: data.struggling, color: 'bg-amber-500', textColor: 'text-amber-600' },
+        { label: `Échec (< ${threshold / 2} %)`, value: data.failing, color: 'bg-red-500', textColor: 'text-red-600' },
     ];
 
     return (
@@ -156,15 +209,16 @@ const AnalyticsDashboard = () => {
     const [data, setData] = useState<AnalyticsData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'exercises'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'notions' | 'exercises' | 'assignments'>('overview');
     const [sortStudents, setSortStudents] = useState<'progress' | 'score' | 'name' | 'activity'>('progress');
     const [expandedStudent, setExpandedStudent] = useState<string | null>(null);
+    const [trendWeeks, setTrendWeeks] = useState<number>(12);
 
     const fetchAnalytics = useCallback(async () => {
         try {
             setIsLoading(true);
             const token = authService.getAuthToken();
-            const res = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/analytics`, {
+            const res = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/analytics?weeks=${trendWeeks}`, {
                 headers: {
                     'Content-Type': 'application/json',
                     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -178,7 +232,7 @@ const AnalyticsDashboard = () => {
         } finally {
             setIsLoading(false);
         }
-    }, [classId]);
+    }, [classId, trendWeeks]);
 
     useEffect(() => { fetchAnalytics(); }, [fetchAnalytics]);
 
@@ -188,7 +242,7 @@ const AnalyticsDashboard = () => {
         const students = [...data.students];
         switch (sortStudents) {
             case 'progress': return students.sort((a, b) => b.progress - a.progress);
-            case 'score': return students.sort((a, b) => b.avgScore - a.avgScore);
+            case 'score': return students.sort((a, b) => (b.avgPercent ?? -1) - (a.avgPercent ?? -1));
             case 'name': return students.sort((a, b) => a.student.lastname.localeCompare(b.student.lastname));
             case 'activity': return students.sort((a, b) => {
                 if (!a.lastActivity) return 1;
@@ -199,12 +253,18 @@ const AnalyticsDashboard = () => {
         }
     }, [data, sortStudents]);
 
-    const getScoreColor = (score: number): string => {
-        if (score >= 8) return 'text-green-600';
-        if (score >= 5) return 'text-blue-600';
-        if (score >= 2) return 'text-amber-600';
+    /** Couleur d'un score en % du barème, relative au seuil de réussite de la classe. */
+    const getScoreColor = (percent: number | null): string => {
+        if (percent === null) return 'text-gray-400';
+        const threshold = data?.overview.passThreshold ?? 50;
+        if (percent >= 80) return 'text-green-600';
+        if (percent >= threshold) return 'text-blue-600';
+        if (percent >= threshold / 2) return 'text-amber-600';
         return 'text-red-600';
     };
+
+    /** Affichage d'un pourcentage, « — » si aucune note. */
+    const formatPercent = (percent: number | null): string => (percent === null ? '—' : `${percent.toLocaleString('fr-FR')} %`);
 
     const getProgressColor = (pct: number): string => {
         if (pct >= 80) return '#22c55e';
@@ -283,13 +343,16 @@ const AnalyticsDashboard = () => {
 
             {/* ═══════ KPI CARDS ═══════ */}
             <section className="max-w-7xl mx-auto px-6 -mt-6 relative z-10">
-                <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     {[
                         { label: 'Étudiants', value: data.overview.totalStudents, icon: <Users className="w-5 h-5" />, color: 'bg-blue-50 text-blue-600 dark:bg-blue-900/20' },
-                        { label: 'Exercices', value: data.overview.totalExercises, icon: <Target className="w-5 h-5" />, color: 'bg-purple-50 text-purple-600 dark:bg-purple-900/20' },
-                        { label: 'Soumissions', value: data.overview.totalSubmissions, icon: <Zap className="w-5 h-5" />, color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20' },
-                        { label: 'Score moyen', value: `${data.overview.avgScore}/10`, icon: <Award className="w-5 h-5" />, color: 'bg-green-50 text-green-600 dark:bg-green-900/20' },
-                        { label: 'Complétion', value: `${data.overview.completionRate}%`, icon: <Trophy className="w-5 h-5" />, color: 'bg-[#99334C]/10 text-[#99334C]' },
+                        { label: 'Score moyen aux exercices', value: formatPercent(data.overview.avgPercent), icon: <Award className="w-5 h-5" />, color: 'bg-green-50 text-green-600 dark:bg-green-900/20' },
+                        { label: 'Exercices réussis', value: `${data.overview.completionRate} %`, icon: <Trophy className="w-5 h-5" />, color: 'bg-[#99334C]/10 text-[#99334C]' },
+                        { label: 'Soumissions d\'exercices', value: data.overview.totalSubmissions, icon: <Zap className="w-5 h-5" />, color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20' },
+                        { label: `Notions lues en moyenne (${data.overview.reading.totalNotions} au total)`, value: `${data.overview.reading.avgCoverage} %`, icon: <BookMarked className="w-5 h-5" />, color: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20' },
+                        { label: 'Temps de lecture moyen par étudiant', value: formatDuration(data.overview.reading.avgTimeSpentS), icon: <Clock className="w-5 h-5" />, color: 'bg-sky-50 text-sky-600 dark:bg-sky-900/20' },
+                        { label: `Devoirs rendus (${data.overview.assignments.total} devoirs)`, value: `${data.overview.assignments.submissionRate} %`, icon: <ClipboardList className="w-5 h-5" />, color: 'bg-purple-50 text-purple-600 dark:bg-purple-900/20' },
+                        { label: 'Moyenne aux devoirs', value: formatPercent(data.overview.assignments.avgPercent), icon: <Target className="w-5 h-5" />, color: 'bg-teal-50 text-teal-600 dark:bg-teal-900/20' },
                     ].map((kpi, i) => (
                         <motion.div key={kpi.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: i * 0.08 }}
@@ -333,7 +396,9 @@ const AnalyticsDashboard = () => {
                     {[
                         { id: 'overview' as const, label: 'Vue d\'ensemble', icon: <BarChart3 className="w-4 h-4" /> },
                         { id: 'students' as const, label: 'Étudiants', icon: <Users className="w-4 h-4" /> },
+                        { id: 'notions' as const, label: 'Notions', icon: <BookMarked className="w-4 h-4" /> },
                         { id: 'exercises' as const, label: 'Exercices', icon: <Target className="w-4 h-4" /> },
+                        { id: 'assignments' as const, label: 'Devoirs', icon: <ClipboardList className="w-4 h-4" /> },
                     ].map(tab => (
                         <button key={tab.id} onClick={() => setActiveTab(tab.id)}
                             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeTab === tab.id
@@ -353,12 +418,30 @@ const AnalyticsDashboard = () => {
                     {activeTab === 'overview' && (
                         <motion.div key="overview" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                             className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {/* Évolution hebdomadaire de la classe */}
+                            <div className="lg:col-span-2 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6">
+                                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                    <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                        <TrendingUp className="w-4 h-4 text-[#99334C]" /> Évolution de la classe
+                                    </h3>
+                                    <div role="group" aria-label="Période" className="flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                                        {TREND_WEEK_OPTIONS.map((w) => (
+                                            <button key={w} type="button" onClick={() => setTrendWeeks(w)} aria-pressed={trendWeeks === w}
+                                                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${trendWeeks === w ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>
+                                                {w} semaines
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <TrendCharts points={data.trends.class} mode="class" />
+                            </div>
+
                             {/* Score Distribution */}
                             <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6">
                                 <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                                     <BarChart3 className="w-4 h-4 text-[#99334C]" /> Distribution des scores
                                 </h3>
-                                <ScoreDistributionChart data={data.overview.scoreDistribution} />
+                                <ScoreDistributionChart data={data.overview.scoreDistribution} threshold={data.overview.passThreshold} />
                             </div>
 
                             {/* Completion ring */}
@@ -371,7 +454,8 @@ const AnalyticsDashboard = () => {
                                         color={getProgressColor(data.overview.completionRate)} />
                                     <div className="space-y-2">
                                         <div className="text-sm"><span className="font-bold text-gray-900 dark:text-white">{data.overview.totalSubmissions}</span><span className="text-gray-500"> soumissions</span></div>
-                                        <div className="text-sm"><span className="font-bold text-gray-900 dark:text-white">{data.overview.avgScore}/10</span><span className="text-gray-500"> score moyen</span></div>
+                                        <div className="text-sm"><span className="font-bold text-gray-900 dark:text-white">{formatPercent(data.overview.avgPercent)}</span><span className="text-gray-500"> score moyen</span></div>
+                                        <div className="text-sm"><span className="font-bold text-gray-900 dark:text-white">{data.overview.passThreshold} %</span><span className="text-gray-500"> seuil de réussite</span></div>
                                         <div className="text-sm"><span className="font-bold text-gray-900 dark:text-white">{data.overview.totalExercises}</span><span className="text-gray-500"> exercices</span></div>
                                     </div>
                                 </div>
@@ -451,14 +535,26 @@ const AnalyticsDashboard = () => {
 
                                                     {/* Score */}
                                                     <div className="hidden md:flex flex-col items-center flex-shrink-0 w-16">
-                                                        <span className={`text-lg font-bold ${getScoreColor(s.avgScore)}`}>{s.avgScore}</span>
-                                                        <span className="text-[10px] text-gray-400">/10 moy.</span>
+                                                        <span className={`text-lg font-bold ${getScoreColor(s.avgPercent)}`}>{formatPercent(s.avgPercent)}</span>
+                                                        <span className="text-[10px] text-gray-400">moyenne</span>
                                                     </div>
 
                                                     {/* Exercises count */}
                                                     <div className="hidden lg:flex flex-col items-center flex-shrink-0 w-20">
                                                         <span className="text-sm font-bold text-gray-900 dark:text-white">{s.exercisesCompleted}/{s.totalExercises}</span>
                                                         <span className="text-[10px] text-gray-400">complétés</span>
+                                                    </div>
+
+                                                    {/* Reading */}
+                                                    <div className="hidden lg:flex flex-col items-center flex-shrink-0 w-20">
+                                                        <span className="text-sm font-bold text-gray-900 dark:text-white">{s.reading.notionsRead}/{s.reading.totalNotions}</span>
+                                                        <span className="text-[10px] text-gray-400">notions lues</span>
+                                                    </div>
+
+                                                    {/* Assignments */}
+                                                    <div className="hidden lg:flex flex-col items-center flex-shrink-0 w-20">
+                                                        <span className={`text-sm font-bold ${s.assignments.missing > 0 ? 'text-red-600' : 'text-gray-900 dark:text-white'}`}>{s.assignments.submitted}/{s.assignments.total}</span>
+                                                        <span className="text-[10px] text-gray-400">devoirs rendus</span>
                                                     </div>
 
                                                     {/* Last activity */}
@@ -490,7 +586,7 @@ const AnalyticsDashboard = () => {
                                                                 </div>
                                                                 <div className="text-center p-3 bg-white dark:bg-gray-900 rounded-xl">
                                                                     <p className="text-xs text-gray-500">Score moyen</p>
-                                                                    <p className={`text-xl font-bold ${getScoreColor(s.avgScore)}`}>{s.avgScore}/10</p>
+                                                                    <p className={`text-xl font-bold ${getScoreColor(s.avgPercent)}`}>{formatPercent(s.avgPercent)}</p>
                                                                 </div>
                                                                 <div className="text-center p-3 bg-white dark:bg-gray-900 rounded-xl">
                                                                     <p className="text-xs text-gray-500">Tentatives</p>
@@ -500,10 +596,45 @@ const AnalyticsDashboard = () => {
                                                                     <p className="text-xs text-gray-500">Exercices tentés</p>
                                                                     <p className="text-xl font-bold text-gray-900 dark:text-white">{s.exercisesAttempted}/{s.totalExercises}</p>
                                                                 </div>
+                                                                <div className="text-center p-3 bg-white dark:bg-gray-900 rounded-xl">
+                                                                    <p className="text-xs text-gray-500">Notions lues</p>
+                                                                    <p className="text-xl font-bold text-gray-900 dark:text-white">{s.reading.notionsRead}/{s.reading.totalNotions} <span className="text-sm text-gray-400">({s.reading.coverage} %)</span></p>
+                                                                </div>
+                                                                <div className="text-center p-3 bg-white dark:bg-gray-900 rounded-xl">
+                                                                    <p className="text-xs text-gray-500">Temps de lecture</p>
+                                                                    <p className="text-xl font-bold text-gray-900 dark:text-white">{formatDuration(s.reading.timeSpentS)}</p>
+                                                                </div>
+                                                                <div className="text-center p-3 bg-white dark:bg-gray-900 rounded-xl">
+                                                                    <p className="text-xs text-gray-500">Devoirs rendus</p>
+                                                                    <p className="text-xl font-bold text-gray-900 dark:text-white">{s.assignments.submitted}/{s.assignments.total}</p>
+                                                                    {(s.assignments.missing > 0 || s.assignments.pending > 0) && (
+                                                                        <p className="text-[11px] mt-0.5">
+                                                                            {s.assignments.missing > 0 && <span className="text-red-600">{s.assignments.missing} en retard </span>}
+                                                                            {s.assignments.pending > 0 && <span className="text-gray-500">{s.assignments.pending} à corriger</span>}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                                <div className="text-center p-3 bg-white dark:bg-gray-900 rounded-xl">
+                                                                    <p className="text-xs text-gray-500">Moyenne aux devoirs</p>
+                                                                    <p className={`text-xl font-bold ${getScoreColor(s.assignments.avgPercent)}`}>{formatPercent(s.assignments.avgPercent)}</p>
+                                                                </div>
                                                             </div>
                                                             <div className="mt-3">
                                                                 <MiniBar value={s.progress} max={100} color={s.progress >= 80 ? 'bg-green-500' : s.progress >= 50 ? 'bg-blue-500' : 'bg-amber-500'} />
                                                             </div>
+                                                            <div className="mt-4 flex justify-end">
+                                                                <button type="button"
+                                                                    onClick={() => router.push(`/classrooms/${classId}/analytics/${s.student.user_id}`)}
+                                                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#99334C] hover:underline">
+                                                                    Voir la fiche complète <ChevronRight className="w-3.5 h-3.5" />
+                                                                </button>
+                                                            </div>
+                                                            {data.trends.students[s.student.user_id] && (
+                                                                <div className="mt-4 p-4 bg-white dark:bg-gray-900 rounded-xl">
+                                                                    <p className="text-xs font-bold text-gray-900 dark:text-white mb-3">Évolution sur {trendWeeks} semaines</p>
+                                                                    <TrendCharts points={data.trends.students[s.student.user_id]} mode="student" compact />
+                                                                </div>
+                                                            )}
                                                         </motion.div>
                                                     )}
                                                 </AnimatePresence>
@@ -556,7 +687,7 @@ const AnalyticsDashboard = () => {
                                             <div className="grid grid-cols-3 gap-2 text-center">
                                                 <div className="p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
                                                     <p className="text-xs text-gray-400">Score moy.</p>
-                                                    <p className={`text-sm font-bold ${getScoreColor(ex.avgScore)}`}>{ex.avgScore}</p>
+                                                    <p className={`text-sm font-bold ${getScoreColor(ex.avgPercent)}`}>{formatPercent(ex.avgPercent)}</p>
                                                 </div>
                                                 <div className="p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
                                                     <p className="text-xs text-gray-400">Tentatives</p>
@@ -565,6 +696,73 @@ const AnalyticsDashboard = () => {
                                                 <div className="p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
                                                     <p className="text-xs text-gray-400">Moy. essais</p>
                                                     <p className="text-sm font-bold text-gray-900 dark:text-white">{ex.avgAttempts}×</p>
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    ))}
+                                </div>
+                            )}
+                        </motion.div>
+                    )}
+
+                    {/* ═══ NOTIONS TAB ═══ */}
+                    {activeTab === 'notions' && (
+                        <motion.div key="notions" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                            <NotionMastery notions={data.notions} threshold={data.overview.passThreshold} />
+                        </motion.div>
+                    )}
+
+                    {/* ═══ ASSIGNMENTS TAB ═══ */}
+                    {activeTab === 'assignments' && (
+                        <motion.div key="assignments" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                            {data.assignments.length === 0 ? (
+                                <div className="text-center py-16 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
+                                    <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                                    <h3 className="text-lg font-bold text-gray-700 dark:text-gray-300 mb-2">Aucun devoir</h3>
+                                    <p className="text-gray-500 text-sm">Les devoirs de la classe apparaîtront ici avec leur taux de remise et leurs résultats.</p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {data.assignments.map((a, i) => (
+                                        <motion.div key={a.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                                            transition={{ delay: i * 0.05 }}
+                                            className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-5">
+                                            <div className="flex items-start gap-2.5 mb-4">
+                                                <div className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-gray-800 flex items-center justify-center text-gray-500">
+                                                    <ClipboardList className="w-4 h-4" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{a.title}</p>
+                                                    <p className="text-[11px] text-gray-400 flex items-center gap-1">
+                                                        <CalendarClock className="w-3 h-3" />
+                                                        {a.dueDate
+                                                            ? `Échéance : ${new Date(a.dueDate).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}`
+                                                            : 'Sans échéance'}
+                                                        {' · '}noté sur {a.maxPoints}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div className="mb-4">
+                                                <div className="flex items-center justify-between mb-1.5">
+                                                    <span className="text-xs text-gray-500">Remis</span>
+                                                    <span className="text-sm font-bold text-gray-900 dark:text-white">{a.submitted}/{a.totalStudents}</span>
+                                                </div>
+                                                <MiniBar value={a.submitted} max={a.totalStudents} color="bg-purple-500" />
+                                            </div>
+
+                                            <div className="grid grid-cols-3 gap-2 text-center">
+                                                <div className="p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                                                    <p className="text-xs text-gray-400">Moyenne</p>
+                                                    <p className={`text-sm font-bold ${getScoreColor(a.avgPercent)}`}>{formatPercent(a.avgPercent)}</p>
+                                                </div>
+                                                <div className="p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                                                    <p className="text-xs text-gray-400">À corriger</p>
+                                                    <p className="text-sm font-bold text-gray-900 dark:text-white">{a.pending}</p>
+                                                </div>
+                                                <div className="p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                                                    <p className="text-xs text-gray-400">En retard</p>
+                                                    <p className={`text-sm font-bold ${a.missing > 0 ? 'text-red-600' : 'text-gray-900 dark:text-white'}`}>{a.missing}</p>
                                                 </div>
                                             </div>
                                         </motion.div>

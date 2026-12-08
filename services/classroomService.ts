@@ -190,6 +190,38 @@ class ClassroomService {
         const result = await response.json();
         return result.data;
     }
+
+    /**
+     * Envoie l'activité de lecture d'un étudiant (suivi des apprentissages).
+     * `keepalive` permet à la requête d'aboutir même si la page se ferme.
+     * @returns false si le serveur n'enregistre pas (enseignant de la classe) : inutile de continuer à envoyer.
+     */
+    async recordActivity(
+        classId: string,
+        payload: ActivityPayload,
+        options: { keepalive?: boolean } = {}
+    ): Promise<boolean> {
+        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/activity`, {
+            method: 'POST',
+            headers: this.getHeaders(),
+            body: JSON.stringify(payload),
+            keepalive: options.keepalive ?? false,
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || "Erreur lors de l'enregistrement de l'activité");
+        }
+        const result = await response.json();
+        return result.data?.recorded !== false;
+    }
+}
+
+export interface ActivityPayload {
+    visit_id: string;
+    type: 'DOCUMENT_OPEN' | 'NOTION_READ';
+    doc_id: string;
+    notion_id?: string;
+    duration_delta_s?: number;
 }
 
 export const classroomService = new ClassroomService();

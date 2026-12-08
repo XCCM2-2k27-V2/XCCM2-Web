@@ -2,12 +2,20 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
+// Depuis Node 25, le Web Storage de Node est actif par défaut : son `localStorage`
+// global masque celui de jsdom et fait échouer tous les tests qui l'utilisent.
+// On le désactive dans les workers de test, uniquement sur ces versions
+// (l'option est inconnue des versions plus anciennes).
+const nodeMajor = Number(process.versions.node.split(".")[0]);
+const workerExecArgv = nodeMajor >= 25 ? ["--no-experimental-webstorage"] : [];
+
 export default defineConfig({
     plugins: [react()],
     test: {
         globals: true,
         environment: "jsdom",
         setupFiles: ["./src/test/setup.ts"],
+        execArgv: workerExecArgv,
         exclude: ["**/node_modules/**", "**/e2e/**"],
         coverage: {
             provider: "v8",

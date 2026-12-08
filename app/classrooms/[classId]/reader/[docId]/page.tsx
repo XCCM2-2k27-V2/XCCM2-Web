@@ -8,6 +8,7 @@ import { AlertCircle } from 'lucide-react';
 import { useReaderState } from '@/app/book-reader/hooks/useReaderState';
 import { useExerciseProgress } from '@/app/book-reader/hooks/useExerciseProgress';
 import { useLinearNavigation } from '@/app/book-reader/hooks/useLinearNavigation';
+import { useActivityTracker } from '../hooks/useActivityTracker';
 
 // Specialized Classroom Components
 import ClassroomReaderHeader from '../components/ClassroomReaderHeader';
@@ -67,6 +68,14 @@ const ClassroomReaderPageContent = () => {
     }, [data?.structure, getExercisesForGranule]);
 
     const nav = useLinearNavigation(data?.structure || [], exercisesByNotion);
+
+    // Suivi des apprentissages : temps de lecture par notion (ignoré côté serveur pour l'enseignant)
+    useActivityTracker({
+        classId,
+        docId,
+        notionId: nav.currentItem?.type === 'notion' ? nav.currentItem.data.notion_id : null,
+        enabled: Boolean(data),
+    });
 
     // Sync activeSection with current step for AI context
     useEffect(() => {

@@ -165,3 +165,21 @@ header {
     transparent 100%
   );
 }
+/* Graphiques du tableau de bord analytics (évolution, maîtrise par notion) — palette validée clair/sombre */
+.analytics-viz {
+  --surface-1: #ffffff;
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+  --grid: #f3f4f6;
+  --series-1: #257de0;
+  --series-2: #f47230;
+}
+.dark .analytics-viz,
+[data-theme='dark'] .analytics-viz {
+  --surface-1: #111827;
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --grid: #1f2937;
+  --series-1: #338ced;
+  --series-2: #e76624;
+}

@@ -43,16 +43,25 @@ vi.mock('react-intersection-observer', () => ({
   useInView: () => [null, true],
 }));
 
+// Valeur stable, comme le vrai AuthContext : un nouvel objet `user` à chaque rendu
+// relancerait les effets dépendant de `user` (ex. AccountPage) en boucle infinie.
+const { authValue } = vi.hoisted(() => {
+  const user = { user_id: 'u1', firstname: 'Jean', lastname: 'Dupont', email: 'j@d.com', role: 'user' };
+  return {
+    authValue: {
+      authUser: user,
+      user,
+      isLoading: false,
+      login: () => {},
+      logout: () => {},
+      refreshUser: () => {},
+      isAdmin: false,
+    },
+  };
+});
+
 vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    authUser: { user_id: 'u1', firstname: 'Jean', lastname: 'Dupont', email: 'j@d.com', role: 'user' },
-    user: { user_id: 'u1', firstname: 'Jean', lastname: 'Dupont', email: 'j@d.com', role: 'user' },
-    isLoading: false,
-    login: vi.fn(),
-    logout: vi.fn(),
-    refreshUser: vi.fn(),
-    isAdmin: false,
-  }),
+  useAuth: () => authValue,
 }));
 
 vi.mock('@/context/ThemeContext', () => ({
@@ -111,9 +120,19 @@ Object.defineProperty(window, 'IntersectionObserver', {
   value: class { observe = vi.fn(); unobserve = vi.fn(); disconnect = vi.fn(); constructor(_cb: any) {} },
 });
 
+// Réponse réaliste : /api/user/stats renvoie toujours ces compteurs (AccountPage les affiche).
 global.fetch = vi.fn().mockResolvedValue({
   ok: true,
-  json: vi.fn().mockResolvedValue({ data: {}, success: true }),
+  json: vi.fn().mockResolvedValue({
+    success: true,
+    data: {
+      totalCoursesCreated: 0,
+      totalViewsOnPublishedCourses: 0,
+      totalDownloadsOnPublishedCourses: 0,
+      totalLikesOnPublishedCourses: 0,
+      recentActivities: [],
+    },
+  }),
 });
 
 // ─── AccountPage ──────────────────────────────────────────────────────────────
