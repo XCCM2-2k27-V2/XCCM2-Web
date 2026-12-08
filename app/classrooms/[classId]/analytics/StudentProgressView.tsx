@@ -164,7 +164,7 @@ export function StudentProgressView({ endpoint, backHref, backLabel, mode }: Stu
     return (
         <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
             {/* ═══ EN-TÊTE ═══ */}
-            <section className="relative bg-gradient-to-br from-[#1a1a2e] to-[#16213e] text-white overflow-hidden py-12">
+            <section className="relative z-20 bg-gradient-to-br from-[#1a1a2e] to-[#16213e] text-white py-12">
                 <div className="relative max-w-7xl mx-auto px-6">
                     <button onClick={goBack} className="flex items-center gap-2 text-white/60 hover:text-white mb-4 transition-colors text-sm">
                         <ArrowLeft className="w-4 h-4" /> {backLabel}

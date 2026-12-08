@@ -233,7 +233,7 @@ const AnalyticsDashboard = () => {
     return (
         <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
             {/* ═══════ HEADER ═══════ */}
-            <section className="relative bg-gradient-to-br from-[#1a1a2e] to-[#16213e] text-white overflow-hidden py-12">
+            <section className="relative z-20 bg-gradient-to-br from-[#1a1a2e] to-[#16213e] text-white py-12">
                 <div className="absolute inset-0 opacity-5">
                     <div className="absolute inset-0" style={{
                         backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)',

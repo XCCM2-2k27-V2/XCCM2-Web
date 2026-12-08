@@ -28,7 +28,7 @@ export const ExportMenu = ({ items }: { items: { label: string; onSelect: () => 
                 <Download className="w-4 h-4" /> Exporter (CSV) <ChevronDown className="w-3.5 h-3.5" />
             </button>
             {open && (
-                <div role="menu" className="absolute right-0 mt-2 w-56 z-30 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl py-1">
+                <div role="menu" className="absolute left-0 lg:left-auto lg:right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] z-30 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl py-1">
                     {items.map((item) => (
                         <button key={item.label} type="button" role="menuitem"
                             onClick={() => { item.onSelect(); setOpen(false); }}
