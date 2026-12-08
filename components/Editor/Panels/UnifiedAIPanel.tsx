@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
-import { socraticService } from '@/services/socraticService';
+import { socraticService, type ChatSource } from '@/services/socraticService';
 import { authService } from '@/services/authService';
 import { executeAIAction, type AIAction } from '@/services/courseAgentExecutor';
 import { useCourseAgent, type PanelMode } from '@/hooks/useCourseAgent';
@@ -68,6 +68,8 @@ interface ChatMessage {
   actions?: AIAction[];
   plan?: string;
   isActionExecuted?: boolean;
+  sources?: ChatSource[];
+  refused?: boolean;
 }
 
 const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
@@ -285,10 +287,16 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
         const data = await response.json();
         const aiContent = data.text || data.message || '';
         const actions: AIAction[] = data.actions || [];
+        const sources: ChatSource[] = Array.isArray(data.sources) ? data.sources : [];
 
         setMessages(prev => prev.map(m =>
           m.id === assistantMessage.id
-            ? { ...m, content: aiContent, actions: actions.length > 0 ? actions : undefined }
+            ? {
+                ...m,
+                content: aiContent,
+                actions: actions.length > 0 ? actions : undefined,
+                sources: sources.length > 0 ? sources : undefined,
+              }
             : m
         ));
       } else if (response.body) {
@@ -576,6 +584,11 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                           </button>
                         )}
                       </div>
+                      {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
+                        <div className="px-1 text-[11px] text-gray-500 dark:text-gray-400">
+                          Sources : {msg.sources.map((s) => `${s.notionName} (${s.paraName})`).join(' · ')}
+                        </div>
+                      )}
                       {/* Actions manuelles (mode Chat) */}
                       {panelMode === 'chat' && msg.actions && msg.actions.length > 0 && (
                         <div className="flex flex-wrap gap-2 mt-1">

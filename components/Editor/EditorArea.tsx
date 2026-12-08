@@ -3,7 +3,9 @@
 import { AlignLeft, AlignCenter, AlignRight, Trash2, X, Command } from 'lucide-react';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { SlashMenu } from './SlashMenu';
-import { FloatingToolbar } from './FloatingToolbar';
+import { FloatingToolbar, type AIStyle } from './FloatingToolbar';
+import { AIPreview } from './AIPreview';
+import { chatbotService } from '@/services/chatbotService';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import TiptapEditor from './TiptapEditor';
@@ -96,11 +98,54 @@ const EditorArea: React.FC<EditorAreaProps> = ({
 
   // Instance de l'éditeur Tiptap pour les commandes externes
   const [tiptapInstance, setTiptapInstance] = useState<any>(null);
+  // --- Reformulation IA sur la sélection ---
+  const [aiPreview, setAiPreview] = useState<null | { from: number; to: number; original: string; proposed: string }>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const canUseAI = !readOnly && currentContext?.type === 'notion';
 
   useEffect(() => {
     setInternalPlaceholder(placeholder);
   }, [placeholder]);
 
+  const handleAIAction = async (style: AIStyle) => {
+    if (!tiptapInstance || !canUseAI || aiBusy) return;
+    const { from, to } = tiptapInstance.state.selection;
+    const original = tiptapInstance.state.doc.textBetween(from, to, ' ');
+    if (!original.trim()) return;
+
+    setAiBusy(true);
+    try {
+      const { rephrased_content } = await chatbotService.rephraseNotion(
+        currentContext.projectName,
+        currentContext.partTitle,
+        currentContext.chapterTitle,
+        currentContext.paraName,
+        currentContext.notionName,
+        style,
+        original
+      );
+      setAiPreview({ from, to, original, proposed: (rephrased_content || '').trim() });
+    } catch (e: any) {
+      toast.error(e?.message || "La reformulation a échoué");
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const acceptAI = () => {
+    if (!aiPreview || !tiptapInstance) return;
+    const { from, to, original, proposed } = aiPreview;
+    // en collaboratif, le texte peut avoir bougé pendant l'appel : on revérifie
+    if (tiptapInstance.state.doc.textBetween(from, to, ' ') !== original) {
+      toast.error("Le texte a changé pendant la reformulation : remplacement annulé.");
+      setAiPreview(null);
+      return;
+    }
+    // nœud texte : la réponse du modèle n'est jamais interprétée comme du HTML
+    tiptapInstance.chain().focus().insertContentAt({ from, to }, { type: 'text', text: proposed }).run();
+    handleTiptapUpdate(tiptapInstance.getHTML());
+    setAiPreview(null);
+  };
   // Tiptap gère sa propre synchronisation via onUpdate, 
   // on n'a plus besoin du useEffect qui injecte innerHTML
 
@@ -509,7 +554,18 @@ const EditorArea: React.FC<EditorAreaProps> = ({
             handleTiptapUpdate(tiptapInstance.getHTML());
           }}
           activeFormats={activeFormats}
+          onAIAction={canUseAI ? handleAIAction : undefined}
+          aiBusy={aiBusy}
         />
+
+        {aiPreview && (
+          <AIPreview
+            original={aiPreview.original}
+            proposed={aiPreview.proposed}
+            onAccept={acceptAI}
+            onReject={() => setAiPreview(null)}
+          />
+        )}
 
         {/* Slash Menu (/) */}
         <AnimatePresence>
