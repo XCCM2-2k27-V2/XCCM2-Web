@@ -36,6 +36,19 @@ import toast from 'react-hot-toast';
 import { renderBlockContent } from '@/utils/block-renderer';
 import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { useNotionMentionReading } from '@/lib/notionMentions';
+
+const MENTION_TARGET_HIGHLIGHT_MS = 1600;
+
+/** Fait défiler jusqu'à une notion de l'aperçu, lui donne le focus et la met brièvement en évidence. */
+function scrollToNotion(notionId: string) {
+    const target = document.getElementById(notionId);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.focus({ preventScroll: true });
+    target.classList.add('notion-mention-target');
+    window.setTimeout(() => target.classList.remove('notion-mention-target'), MENTION_TARGET_HIGHLIGHT_MS);
+}
 
 const PreviewPage = () => {
     const { user } = useAuth();
@@ -44,6 +57,10 @@ const PreviewPage = () => {
     const projectName = searchParams.get('projectName');
 
     const [structure, setStructure] = useState<Part[]>([]);
+    // Mentions : tout le cours est sur la page, naviguer = faire défiler jusqu'à la notion
+    const { annotate: annotateMentions, handleContentClick: handleMentionClick } = useNotionMentionReading({
+        structure, onNavigate: scrollToNotion,
+    });
     const [projectData, setProjectData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isExporting, setIsExporting] = useState(false);
@@ -1327,7 +1344,7 @@ const PreviewPage = () => {
                                                     </button>
                                                     <div className="space-y-6">
                                                         {para.notions?.map((notion: any) => (
-                                                            <div key={notion.notion_id} className="mb-8">
+                                                            <div key={notion.notion_id} id={notion.notion_id} tabIndex={-1} className="mb-8 scroll-mt-24 rounded-lg outline-none">
                                                                 {notion.notion_name && (
                                                                     <h5 className="text-sm uppercase tracking-wide text-gray-500 font-bold mb-3 border-b border-gray-100 pb-1 inline-block">
                                                                         {notion.notion_name}
@@ -1343,7 +1360,8 @@ const PreviewPage = () => {
                                                                 <div
                                                                     className="text-gray-700 leading-relaxed prose prose-lg max-w-none [&_p]:mb-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_li]:mb-1 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-200 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_a]:text-[#99334C] [&_a]:underline hover:[&_a]:text-[#7a283d]"
                                                                     style={{ fontSize: '1.125rem', lineHeight: '1.8' }}
-                                                                    dangerouslySetInnerHTML={{ __html: renderBlockContent(notion.notion_content) }}
+                                                                    onClick={handleMentionClick}
+                                                                    dangerouslySetInnerHTML={{ __html: annotateMentions(renderBlockContent(notion.notion_content)) }}
                                                                 />
                                                             </div>
                                                         ))}

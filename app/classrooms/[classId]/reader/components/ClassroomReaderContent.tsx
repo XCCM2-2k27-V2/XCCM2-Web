@@ -6,6 +6,9 @@ import { Part } from '@/services/documentService';
 import { Exercise, Submission, SubmissionResult } from '@/services/exerciseService';
 import { useLinearNavigation } from '@/app/book-reader/hooks/useLinearNavigation';
 import ExerciseCarousel from '@/components/Editor/ExerciseCarousel';
+import { useNotionMentionReading } from '@/lib/notionMentions';
+
+const NO_LOCKED_IDS: Set<string> = new Set(); // jamais modifié
 
 interface ClassroomReaderContentProps {
     doc: any;
@@ -20,6 +23,8 @@ interface ClassroomReaderContentProps {
     getLatestSubmission?: (exerciseId: string) => Submission | undefined;
     getSubmissionCount?: (exerciseId: string) => number;
     lockedIds?: Set<string>;
+    /** Ouvre une notion (clic sur une mention) */
+    onNavigateToNotion?: (notionId: string) => void;
     // Navigation props
     playlist: any[];
     currentIndex: number;
@@ -35,30 +40,23 @@ interface ClassroomReaderContentProps {
 const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
     doc, project, structure, fontSize,
     exercises, submissions, submittingId, onSubmitAnswer,
-    getExercisesForGranule, getLatestSubmission, getSubmissionCount, lockedIds = new Set(),
+    getExercisesForGranule, getLatestSubmission, getSubmissionCount, lockedIds = NO_LOCKED_IDS,
+    onNavigateToNotion,
     playlist, currentIndex, currentItem, isFirst, isLast, progress, nextStep, prevStep,
     exercisesByNotion
 }) => {
-    // Build the map: notionId → Exercise[] for external logic if needed, 
-    // but here we use the playlist directly.
-    
-    // Cross-reference click handler
-    const handleCrossRefClick = useCallback((e: React.MouseEvent<HTMLElement>) => {
-        const target = e.target as HTMLElement;
-        const mention = target.closest('[data-type="notion-mention"]') as HTMLElement | null;
-        if (!mention) return;
-        const referenceId = mention.getAttribute('data-reference-id');
-        if (!referenceId) return;
-        e.preventDefault();
-        // Find the notion in playlist and navigate to it
-        const targetIdx = playlist.findIndex(
-            item => item.type === 'notion' && item.data.notion_id === referenceId
-        );
-        if (targetIdx >= 0) {
-            // Use the internal goTo (expose if needed) – for now just scroll
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-    }, [playlist]);
+    // Mentions de notions : ouvrir la notion visée (ou expliquer pourquoi c'est impossible)
+    const navigateToNotion = useCallback((notionId: string) => {
+        onNavigateToNotion?.(notionId);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, [onNavigateToNotion]);
+    const { annotate, handleContentClick } = useNotionMentionReading({
+        structure, lockedIds, onNavigate: navigateToNotion,
+    });
+    const notionHtml = useMemo(
+        () => (currentItem?.type === 'notion' ? annotate(currentItem.data.notion_content) : ''),
+        [currentItem, annotate]
+    );
 
     if (!currentItem) {
         return (
@@ -121,8 +119,8 @@ const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
                                 <div
                                     className="prose prose-gray dark:prose-invert max-w-none"
                                     style={{ fontSize: `${fontSize}px`, lineHeight: 1.75 }}
-                                    onClick={handleCrossRefClick as any}
-                                    dangerouslySetInnerHTML={{ __html: currentItem.data.notion_content }}
+                                    onClick={handleContentClick}
+                                    dangerouslySetInnerHTML={{ __html: notionHtml }}
                                 />
                             </div>
                         )}

@@ -243,6 +243,7 @@ const BookReaderPageContent = () => {
                         getLatestSubmission={getLatestSubmission}
                         getSubmissionCount={getSubmissionCount}
                         lockedIds={lockedIds}
+                        onNavigateToNotion={handleNavigateStep}
                         // Navigation props
                         playlist={nav.playlist}
                         currentIndex={nav.currentIndex}
