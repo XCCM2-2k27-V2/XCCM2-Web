@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, Suspense, useMemo, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
-  Loader2, AlertCircle, Bot, X, History
+  Loader2, AlertCircle, Bot, X, History, Link2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -34,6 +34,7 @@ import PublishToMarketplaceModal from '@/components/Editor/PublishToMarketplaceM
 import { MindMapWorkspace } from '@/components/Editor/MindMapWorkspace';
 import { NotionMentionPicker } from '@/components/Editor/NotionMentionPicker';
 import { NOTION_MENTION_TRIGGER_EVENT, type MentionTriggerRange } from '@/components/Editor/Blocks/NotionMention';
+import { notionsMentioningAny } from '@/lib/notionMentions';
 import { NotionHistoryPanel } from '@/components/Editor/NotionHistoryPanel';
 
 // Services & Utils
@@ -122,6 +123,14 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const mentionableNotions = useMemo(
     () => allNotions.filter(notion => notion.notion_id !== currentNotionId),
     [allNotions, currentNotionId]
+  );
+
+  // Rétroliens : notions du projet qui mentionnent la notion ouverte
+  const backlinks = useMemo(
+    () => currentContext?.type === 'notion' && currentNotionId
+      ? notionsMentioningAny(structure, new Set([currentNotionId]))
+      : [],
+    [structure, currentContext?.type, currentNotionId]
   );
 
   // Marketplace Modal State
@@ -911,6 +920,13 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     if (member.granuleId) navigateToGranule(member.granuleId);
   }, [synapseDocId, connectedUsers, handleUserClick, navigateToGranule]);
 
+  // Ouvrir une notion depuis ses rétroliens, comme depuis le sommaire : enregistrer d'abord
+  const openBacklink = async (notionId: string) => {
+    if (hasUnsavedChanges) await handleSave(true);
+    navigateToGranule(`notion-${notionId}`);
+    setCollabSessionKey((k) => k + 1);
+  };
+
   // Action: Save
   const handleSave = async (isAuto = false) => {
     if (!currentContext || !projectName) return;
@@ -1619,6 +1635,29 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 onRetrySave={() => handleSave(false)}
                 onRefNotion={openNotionPickerFromMenu}
               />
+
+              {backlinks.length > 0 && (
+                <nav aria-labelledby="backlinks-title" className="mt-8 mb-10 border-t border-gray-200 dark:border-gray-700 pt-4">
+                  <h2 id="backlinks-title" className="flex items-center gap-2 mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    Mentionnée par {backlinks.length} notion{backlinks.length > 1 ? 's' : ''}
+                  </h2>
+                  <ul className="flex flex-wrap gap-2">
+                    {backlinks.map(source => (
+                      <li key={source.notion_id}>
+                        <button
+                          type="button"
+                          onClick={() => openBacklink(source.notion_id)}
+                          title={`Ouvrir « ${source.notion_name} »`}
+                          className="px-3 py-1 rounded-full text-sm font-medium text-[#99334C] bg-[#99334C]/5 border border-[#99334C]/20 hover:bg-[#99334C]/10 dark:text-[#f0a3b6] dark:bg-[#99334C]/20 dark:border-[#99334C]/40 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#99334C]"
+                        >
+                          {source.notion_name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
             </div>
           )}
         </main>
