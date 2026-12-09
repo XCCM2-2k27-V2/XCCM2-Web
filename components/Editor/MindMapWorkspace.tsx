@@ -1,5 +1,7 @@
 /**
  * MindMapWorkspace - Refactored for Drag & Drop + Context Menu + Theme
+ * Deux vues : la hiérarchie du cours, et le graphe des mentions entre notions
+ * (graphe de connaissances, construit à partir du HTML des notions).
  */
 "use client";
 
@@ -7,11 +9,12 @@ import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import {
     X, FileText, BookOpen, Layout, AlignLeft,
     HelpCircle, GitFork, Minimize2, ZoomIn, ZoomOut, RotateCcw,
-    Plus, Edit2, Trash2
+    Plus, Edit2, Trash2, Network, ListTree, Unlink
 } from 'lucide-react';
 import TiptapEditor from './TiptapEditor';
 import EditorToolBar from './EditorToolBar';
 import { exerciseService, Exercise } from '@/services/exerciseService';
+import { extractMentionedNotionIds } from '@/lib/notionMentions';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -23,7 +26,7 @@ interface Part { part_id: string; part_title: string; part_intro?: string | null
 interface NodeDef {
     id: string;
     label: string;
-    type: 'project' | 'part' | 'chapter' | 'paragraph' | 'notion' | 'exercise';
+    type: 'project' | 'part' | 'chapter' | 'paragraph' | 'notion' | 'exercise' | 'missing';
     x: number;
     y: number;
     width: number;
@@ -55,6 +58,8 @@ const NODE_THEME: Record<NodeType, { borderLight: string, borderDark: string, te
     paragraph: { borderLight: '#fcd34d', borderDark: '#fbbf24', textLight: '#d97706', textDark: '#fcd34d', icon: <AlignLeft size={14} /> },
     notion:    { borderLight: '#d1d5db', borderDark: '#9ca3af', textLight: '#4b5563', textDark: '#d1d5db', icon: <FileText size={14} /> },
     exercise:  { borderLight: '#c4b5fd', borderDark: '#a78bfa', textLight: '#7c3aed', textDark: '#c4b5fd', icon: <HelpCircle size={14} /> },
+    // Cible d'une mention rompue (notion supprimée), vue graphe uniquement
+    missing:   { borderLight: '#fca5a5', borderDark: '#f87171', textLight: '#b91c1c', textDark: '#fca5a5', icon: <Unlink size={14} /> },
 };
 
 const NODE_W = 160;
@@ -185,6 +190,133 @@ function buildTreeRadial(
 
     return { nodes, edges };
 }
+
+// ─── Graphe des mentions ─────────────────────────────────────────────────────
+
+/** Mention d'une notion par une autre ; `broken` : la cible a été supprimée. */
+export interface MentionLink { id: string; source: string; target: string; broken: boolean; }
+
+const GRAPH_NODE_GAP = 40;
+const GRAPH_MIN_RADIUS = 220;
+const MISSING_NODE_PREFIX = 'missing-';
+
+/**
+ * Graphe des mentions : chaque notion est un nœud, placé sur un cercle dans l'ordre
+ * du cours ; chaque mention est une arête orientée. Une mention vers une notion
+ * supprimée pointe vers un nœud « Notion supprimée ».
+ * Coordonnées centrées sur (0, 0) ; `radius` sert à cadrer la vue.
+ */
+export function buildMentionGraph(parts: Part[]): { nodes: NodeDef[]; links: MentionLink[]; radius: number } {
+    const notions: { notion: Notion; ctx: { partTitle: string; chapterTitle: string; paraName: string } }[] = [];
+    for (const part of parts ?? []) {
+        for (const chapter of part.chapters ?? []) {
+            for (const para of chapter.paragraphs ?? []) {
+                for (const notion of para.notions ?? []) {
+                    notions.push({ notion, ctx: { partTitle: part.part_title, chapterTitle: chapter.chapter_title, paraName: para.para_name } });
+                }
+            }
+        }
+    }
+
+    const existing = new Set(notions.map(({ notion }) => notion.notion_id));
+    const missingTargets: string[] = [];
+    const links: MentionLink[] = [];
+    for (const { notion } of notions) {
+        for (const targetId of extractMentionedNotionIds(notion.notion_content)) {
+            if (targetId === notion.notion_id) continue;
+            const broken = !existing.has(targetId);
+            const target = broken ? `${MISSING_NODE_PREFIX}${targetId}` : targetId;
+            if (broken && !missingTargets.includes(target)) missingTargets.push(target);
+            links.push({ id: `${notion.notion_id}->${target}`, source: notion.notion_id, target, broken });
+        }
+    }
+
+    const count = notions.length + missingTargets.length;
+    const radius = Math.max(GRAPH_MIN_RADIUS, (count * (NODE_W + GRAPH_NODE_GAP)) / (2 * Math.PI));
+    const position = (index: number) => {
+        const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(count, 1);
+        return { x: radius * Math.cos(angle) - NODE_W / 2, y: radius * Math.sin(angle) - NODE_H / 2 };
+    };
+    const baseNode = { width: NODE_W, height: NODE_H, hasChildren: false, isCollapsed: false, direction: 1 as const };
+
+    const nodes: NodeDef[] = [
+        ...notions.map(({ notion, ctx }, i) => ({
+            ...baseNode, ...ctx, ...position(i),
+            id: notion.notion_id, label: notion.notion_name, type: 'notion' as const,
+            editContent: notion.notion_content, editLevel: 'notion' as const, granuleId: notion.notion_id,
+        })),
+        ...missingTargets.map((id, i) => ({
+            ...baseNode, ...position(notions.length + i),
+            id, label: 'Notion supprimée', type: 'missing' as const,
+            editContent: null, editLevel: null, granuleId: id,
+        })),
+    ];
+    return { nodes, links, radius };
+}
+
+/** Point du bord d'un rectangle (centre, taille) sur la droite qui va vers `toward`. */
+function rectBorderPoint(cx: number, cy: number, w: number, h: number, toward: { x: number; y: number }) {
+    const dx = toward.x - cx;
+    const dy = toward.y - cy;
+    if (dx === 0 && dy === 0) return { x: cx, y: cy };
+    const t = Math.min(dx !== 0 ? (w / 2) / Math.abs(dx) : Infinity, dy !== 0 ? (h / 2) / Math.abs(dy) : Infinity);
+    return { x: cx + dx * t, y: cy + dy * t };
+}
+
+const MentionEdges: React.FC<{
+    nodes: NodeDef[];
+    links: MentionLink[];
+    transform: { x: number; y: number; scale: number };
+}> = React.memo(({ nodes, links, transform }) => {
+    const nodeMap = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
+    const linkIds = useMemo(() => new Set(links.map(l => l.id)), [links]);
+    const toScreen = (p: { x: number; y: number }) => ({ x: p.x * transform.scale + transform.x, y: p.y * transform.scale + transform.y });
+    const strokeWidth = Math.max(1, 1.5 * transform.scale);
+
+    return (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-0" aria-hidden="true">
+            <defs>
+                {[['mention-arrow', '#99334c'], ['mention-arrow-broken', '#ef4444']].map(([id, color]) => (
+                    <marker key={id} id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill={color} />
+                    </marker>
+                ))}
+            </defs>
+            {links.map(link => {
+                const src = nodeMap.get(link.source);
+                const tgt = nodeMap.get(link.target);
+                if (!src || !tgt) return null;
+
+                const sc = { x: src.x + src.width / 2, y: src.y + src.height / 2 };
+                const tc = { x: tgt.x + tgt.width / 2, y: tgt.y + tgt.height / 2 };
+                // Mention réciproque : on courbe les deux arêtes de part et d'autre pour qu'elles ne se superposent pas
+                const bend = linkIds.has(`${link.target}->${link.source}`) ? 40 : 0;
+                const length = Math.hypot(tc.x - sc.x, tc.y - sc.y) || 1;
+                const control = {
+                    x: (sc.x + tc.x) / 2 + (-(tc.y - sc.y) / length) * bend,
+                    y: (sc.y + tc.y) / 2 + ((tc.x - sc.x) / length) * bend,
+                };
+                const start = toScreen(rectBorderPoint(sc.x, sc.y, src.width, src.height, control));
+                const end = toScreen(rectBorderPoint(tc.x, tc.y, tgt.width, tgt.height, control));
+                const c = toScreen(control);
+
+                return (
+                    <path
+                        key={link.id}
+                        d={`M ${start.x} ${start.y} Q ${c.x} ${c.y} ${end.x} ${end.y}`}
+                        fill="none"
+                        stroke={link.broken ? '#ef4444' : '#99334c'}
+                        strokeOpacity={0.75}
+                        strokeWidth={strokeWidth}
+                        strokeDasharray={link.broken ? `${6 * transform.scale} ${4 * transform.scale}` : undefined}
+                        markerEnd={`url(#${link.broken ? 'mention-arrow-broken' : 'mention-arrow'})`}
+                    />
+                );
+            })}
+        </svg>
+    );
+});
+MentionEdges.displayName = 'MentionEdges';
 
 // ─── Components ──────────────────────────────────────────────────────────────
 
@@ -352,6 +484,10 @@ const ContextMenu: React.FC<{
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
+type ViewMode = 'tree' | 'graph';
+// Vue graphe : ni glisser-déposer ni menu contextuel (ils réorganisent la hiérarchie)
+const noop = () => {};
+
 export interface MindMapWorkspaceProps {
     projectName: string;
     projectId: string;
@@ -406,6 +542,29 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
 
     const { nodes, edges } = useMemo(() => buildTreeRadial(projectName, projectId, parts, exercises, collapsedNodes), [projectName, projectId, parts, exercises, collapsedNodes]);
 
+    // Vue graphe des mentions
+    const [viewMode, setViewMode] = useState<ViewMode>('tree');
+    const mentionGraph = useMemo(() => buildMentionGraph(parts), [parts]);
+    const brokenMentionCount = mentionGraph.links.filter(l => l.broken).length;
+
+    const resetView = useCallback((mode: ViewMode) => {
+        const el = containerRef.current;
+        if (!el) return;
+        if (mode === 'tree') {
+            setTransform({ x: el.clientWidth / 2 - NODE_W / 2, y: 100, scale: 0.9 });
+        } else {
+            // Cadrer le cercle des notions au centre de la vue
+            const fit = (Math.min(el.clientWidth, el.clientHeight) / 2 - 40) / (mentionGraph.radius + NODE_W / 2);
+            setTransform({ x: el.clientWidth / 2, y: el.clientHeight / 2, scale: Math.max(0.3, Math.min(1, fit)) });
+        }
+    }, [mentionGraph.radius]);
+
+    const switchView = useCallback((mode: ViewMode) => {
+        setViewMode(mode);
+        setContextMenu(null);
+        resetView(mode);
+    }, [resetView]);
+
     // Events
     const onWheel = useCallback((e: React.WheelEvent) => {
         e.preventDefault();
@@ -441,6 +600,22 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
                     <rect width="100%" height="100%" fill="url(#mmgrid)" />
                 </svg>
 
+                {viewMode === 'graph' ? (
+                    <>
+                        <MentionEdges nodes={mentionGraph.nodes} links={mentionGraph.links} transform={transform} />
+                        {mentionGraph.nodes.map(node => (
+                            <MapNode key={node.id} node={node} transform={transform}
+                                onDoubleClick={setEditingNode}
+                                onToggleCollapse={noop}
+                                onContextMenu={noop}
+                                onDragStart={noop}
+                                onDrop={noop}
+                                isDropTarget={false}
+                            />
+                        ))}
+                    </>
+                ) : (
+                <>
                 <Edges nodes={nodes} edges={edges} transform={transform} />
 
                 {nodes.map(node => (
@@ -459,13 +634,50 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
                         isDropTarget={dropTargetId === node.id}
                     />
                 ))}
+                </>
+                )}
             </div>
+
+            {/* Choix de la vue */}
+            <div role="group" aria-label="Vue de la carte" className="absolute top-4 left-4 z-20 flex items-center bg-white dark:bg-gray-800 shadow-lg rounded-full border border-gray-200 dark:border-gray-700 p-1">
+                {([
+                    { mode: 'tree' as const, label: 'Hiérarchie', icon: <ListTree size={14} /> },
+                    { mode: 'graph' as const, label: `Mentions (${mentionGraph.links.length})`, icon: <Network size={14} /> },
+                ]).map(({ mode, label, icon }) => (
+                    <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => switchView(mode)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#99334C] ${viewMode === mode ? 'bg-[#99334C] text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+                        {icon}{label}
+                    </button>
+                ))}
+            </div>
+
+            {/* Vue graphe : légende, ou explication quand il n'y a encore aucune mention */}
+            {viewMode === 'graph' && (mentionGraph.links.length === 0 ? (
+                <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                    <p className="max-w-sm text-center text-sm text-gray-600 dark:text-gray-300 bg-white/90 dark:bg-gray-800/90 rounded-xl px-5 py-4 shadow-md border border-gray-200 dark:border-gray-700">
+                        Aucune mention pour l’instant. Dans une notion, tapez <kbd className="px-1 rounded border border-gray-300 dark:border-gray-600">@</kbd> pour en mentionner une autre : le lien apparaîtra ici.
+                    </p>
+                </div>
+            ) : (
+                <div className="absolute bottom-6 left-6 z-20 flex flex-col gap-1.5 bg-white dark:bg-gray-800 shadow-lg rounded-xl border border-gray-200 dark:border-gray-700 px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
+                    <span className="flex items-center gap-2">
+                        <svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="#99334c" strokeWidth="2" /><path d="M 21 0 L 28 4 L 21 8 z" fill="#99334c" /></svg>
+                        mentionne
+                    </span>
+                    {brokenMentionCount > 0 && (
+                        <span className="flex items-center gap-2">
+                            <svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="#ef4444" strokeWidth="2" strokeDasharray="4 3" /><path d="M 21 0 L 28 4 L 21 8 z" fill="#ef4444" /></svg>
+                            {brokenMentionCount} mention{brokenMentionCount > 1 ? 's' : ''} rompue{brokenMentionCount > 1 ? 's' : ''}
+                        </span>
+                    )}
+                </div>
+            ))}
 
             {/* Controls Float */}
             <div className="absolute bottom-6 right-6 flex items-center bg-white dark:bg-gray-800 shadow-lg rounded-full border border-gray-200 dark:border-gray-700 p-1">
                 <button onClick={() => setTransform(t => ({ ...t, scale: Math.min(2.5, t.scale * 1.2) }))} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full text-gray-500 dark:text-gray-400" title="Zoom In"><ZoomIn size={16}/></button>
                 <button onClick={() => setTransform(t => ({ ...t, scale: Math.max(0.3, t.scale * 0.8) }))} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full text-gray-500 dark:text-gray-400" title="Zoom Out"><ZoomOut size={16}/></button>
-                <button onClick={() => setTransform({ x: containerRef.current?.clientWidth! / 2 - NODE_W/2, y: 100, scale: 0.9 })} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full text-gray-500 dark:text-gray-400" title="Reset View"><RotateCcw size={16}/></button>
+                <button onClick={() => resetView(viewMode)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full text-gray-500 dark:text-gray-400" title="Reset View"><RotateCcw size={16}/></button>
                 <div className="w-[1px] h-4 bg-gray-200 dark:bg-gray-700 mx-1" />
                 <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full text-red-500 dark:text-red-400 flex items-center gap-1 pr-3 shadow-sm border border-transparent mx-1 bg-red-50 dark:bg-red-900/20"><Minimize2 size={14}/><span className="text-xs font-semibold">Fermer Vue</span></button>
             </div>
