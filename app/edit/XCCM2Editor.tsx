@@ -33,6 +33,7 @@ import EditorSkeletonView from './components/EditorSkeletonView';
 import PublishToMarketplaceModal from '@/components/Editor/PublishToMarketplaceModal';
 import { MindMapWorkspace } from '@/components/Editor/MindMapWorkspace';
 import { NotionMentionPicker } from '@/components/Editor/NotionMentionPicker';
+import { NOTION_MENTION_TRIGGER_EVENT, type MentionTriggerRange } from '@/components/Editor/Blocks/NotionMention';
 import { NotionHistoryPanel } from '@/components/Editor/NotionHistoryPanel';
 
 // Services & Utils
@@ -94,8 +95,10 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const [blameMap, setBlameMap] = useState<BlameMap>({});
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
 
-  // NotionMentionPicker state (triggered by /refnotion slash command)
+  // Sélecteur de mention : ouvert par « / Référencer une notion » ou par la saisie de « @ »
   const [isNotionPickerOpen, setIsNotionPickerOpen] = useState(false);
+  // Position du « @ » à remplacer par la mention ; null si le sélecteur vient du menu « / »
+  const mentionTriggerRef = useRef<MentionTriggerRange | null>(null);
 
   // Flat list of all notions for the NotionMentionPicker
   const allNotions = useMemo(() =>
@@ -113,6 +116,13 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
       ) ?? []
     ) ?? []
   , [structure]);
+
+  // Une notion ne se mentionne pas elle-même
+  const currentNotionId = currentContext?.notion?.notion_id;
+  const mentionableNotions = useMemo(
+    () => allNotions.filter(notion => notion.notion_id !== currentNotionId),
+    [allNotions, currentNotionId]
+  );
 
   // Marketplace Modal State
   const [showMarketplaceModal, setShowMarketplaceModal] = useState(false);
@@ -477,6 +487,38 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const [isResizing, setIsResizing] = useState(false);
   const [isZenMode, setIsZenMode] = useState(false);
   const [tiptapEditor, setTiptapEditor] = useState<any>(null);
+
+  // ── Mentions de notions ──
+  useEffect(() => {
+    if (!tiptapEditor) return;
+    const openPickerAtTrigger = (range: MentionTriggerRange) => {
+      mentionTriggerRef.current = range;
+      setIsNotionPickerOpen(true);
+    };
+    tiptapEditor.on(NOTION_MENTION_TRIGGER_EVENT, openPickerAtTrigger);
+    return () => { tiptapEditor.off(NOTION_MENTION_TRIGGER_EVENT, openPickerAtTrigger); };
+  }, [tiptapEditor]);
+
+  const openNotionPickerFromMenu = useCallback(() => {
+    mentionTriggerRef.current = null;
+    setIsNotionPickerOpen(true);
+  }, []);
+
+  const closeNotionPicker = useCallback(() => {
+    setIsNotionPickerOpen(false);
+    // Fermé sans choix : le « @ » éventuel reste dans le texte
+    mentionTriggerRef.current = null;
+    tiptapEditor?.commands.focus();
+  }, [tiptapEditor]);
+
+  const insertNotionMention = useCallback((notion: { notion_id: string; notion_name: string }) => {
+    if (!tiptapEditor) return;
+    tiptapEditor.commands.insertNotionMention(
+      { notionId: notion.notion_id, label: notion.notion_name },
+      mentionTriggerRef.current
+    );
+    mentionTriggerRef.current = null;
+  }, [tiptapEditor]);
   const lastSaveTimestamp = useRef<number>(0); // ✅ Prevent transition race conditions
   const isSavingInProgress = useRef<boolean>(false); // ✅ Prevent save concurrency
   const contextVersionRef = useRef<number>(0); // ✅ Prevent stale saves during rapid navigation
@@ -1197,19 +1239,12 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
       )}
       <div className="flex-1 flex overflow-hidden">
 
-      {/* Notion cross-reference picker (triggered by /refnotion slash command) */}
+      {/* Sélecteur de mention de notion (menu « / » ou saisie de « @ ») */}
       <NotionMentionPicker
         isOpen={isNotionPickerOpen}
-        onClose={() => setIsNotionPickerOpen(false)}
-        notions={allNotions}
-        onSelect={(notion) => {
-          if (!tiptapEditor) return;
-          // Insert a clickable inline mention node into TipTap
-          tiptapEditor.chain().focus().insertContent(
-            `<a data-type="notion-mention" data-reference-id="${notion.notion_id}" href="#${notion.notion_id}" class="notion-mention-link">${notion.notion_name}</a>`
-          ).run();
-          setIsNotionPickerOpen(false);
-        }}
+        onClose={closeNotionPicker}
+        notions={mentionableNotions}
+        onSelect={insertNotionMention}
       />
       {/* 1. Sidebar TOC - Desktop (Sticky) & Mobile (Drawer) */}
       <AnimatePresence>
@@ -1582,7 +1617,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 currentContext={currentContext}
                 saveError={saveError}
                 onRetrySave={() => handleSave(false)}
-                onRefNotion={() => setIsNotionPickerOpen(true)}
+                onRefNotion={openNotionPickerFromMenu}
               />
             </div>
           )}

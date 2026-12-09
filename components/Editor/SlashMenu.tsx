@@ -198,11 +198,11 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
         {
             id: 'refnotion',
             label: 'Référencer une Notion',
-            description: 'Lier vers une Notion existante du projet',
+            description: 'Mentionner une notion du projet (raccourci : @)',
             icon: <Link size={18} />,
             action: () => { },
             category: 'Graphe de Connaissances',
-            aliases: ['ref', 'lien', 'xref', 'refnotion', 'link', 'notion', 'renvoi']
+            aliases: ['ref', 'lien', 'xref', 'refnotion', 'link', 'notion', 'renvoi', 'mention', '@']
         },
         {
             id: 'diagram',

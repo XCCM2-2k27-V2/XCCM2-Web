@@ -19,6 +19,7 @@ import { QuizBlock } from './Blocks/QuizBlockExtension';
 import { DiscoveryHint } from './Blocks/DiscoveryHint';
 import { CodeRunnerBlock } from './Blocks/CodeRunnerBlockExtension';
 import { DiagramBlock } from './Blocks/DiagramBlock';
+import { NotionMention } from './Blocks/NotionMention';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import { SocraticExtension, SocraticHighlight } from '@/extensions/SocraticExtension';
@@ -206,6 +207,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
       DiscoveryHint,
       CodeRunnerBlock,
       DiagramBlock,
+      NotionMention,
       SocraticExtension.configure({
         highlights: socraticFeedback,
         onHighlightClick: (id, event) => {

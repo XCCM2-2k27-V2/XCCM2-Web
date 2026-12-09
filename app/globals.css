@@ -183,3 +183,31 @@ header {
   --series-1: #338ced;
   --series-2: #e76624;
 }
+
+/* ── Mentions de notions (graphe de connaissances) ──
+   Même rendu dans l'éditeur, les lecteurs et l'aperçu : la classe est portée par le HTML enregistré. */
+.notion-mention-link {
+  --mention-color: #99334c;
+  --mention-bg: rgb(153 51 76 / 0.08);
+  color: var(--mention-color);
+  background: var(--mention-bg);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0.25rem;
+  padding: 0 0.2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: pointer;
+}
+.dark .notion-mention-link {
+  --mention-color: #f0a3b6;
+  --mention-bg: rgb(153 51 76 / 0.25);
+}
+.notion-mention-link:hover {
+  text-decoration: underline;
+}
+.notion-mention-link:focus-visible,
+.ProseMirror .notion-mention-link.ProseMirror-selectednode {
+  outline: 2px solid var(--mention-color);
+  outline-offset: 1px;
+}

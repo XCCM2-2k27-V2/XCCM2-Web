@@ -1,0 +1,199 @@
+/**
+ * Tests — lecture des mentions de notions (lib/notionMentions.ts)
+ *
+ * Lancer : npm test -- __tests__/lib/notionMentions.test.tsx
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+
+const { toastMock } = vi.hoisted(() => {
+    const toastMock = Object.assign(vi.fn(), { error: vi.fn() });
+    return { toastMock };
+});
+vi.mock('react-hot-toast', () => ({ default: toastMock }));
+
+import {
+    annotateNotionMentions,
+    extractMentionedNotionIds,
+    createMentionResolver,
+    notionNamesFromStructure,
+    mentionedNotionIdAt,
+    useNotionMentionReading,
+} from '@/lib/notionMentions';
+
+const STRUCTURE = [
+    {
+        chapters: [{
+            paragraphs: [{
+                notions: [
+                    { notion_id: 'n1', notion_name: 'Récursivité' },
+                    { notion_id: 'n2', notion_name: 'Pile' },
+                ],
+            }],
+        }],
+    },
+];
+
+const mention = (id: string, label: string) =>
+    `<a data-type="notion-mention" data-reference-id="${id}" href="#${id}" class="notion-mention-link">${label}</a>`;
+
+/** Attributs et texte de la première ancre d'un HTML. */
+function firstAnchor(html: string) {
+    const anchor = new DOMParser().parseFromString(html, 'text/html').querySelector('a')!;
+    return {
+        text: anchor.textContent,
+        attributes: Object.fromEntries(Array.from(anchor.attributes).map((a) => [a.name, a.value])),
+    };
+}
+
+describe('notionNamesFromStructure / createMentionResolver', () => {
+    const resolve = createMentionResolver(notionNamesFromStructure(STRUCTURE), new Set(['n2']));
+
+    it('distingue notion disponible, verrouillée et supprimée', () => {
+        expect(resolve('n1')).toEqual({ status: 'available', name: 'Récursivité' });
+        expect(resolve('n2')).toEqual({ status: 'locked', name: 'Pile' });
+        expect(resolve('inconnue')).toEqual({ status: 'broken' });
+    });
+
+    it('tolère une structure absente ou incomplète', () => {
+        expect(notionNamesFromStructure(undefined).size).toBe(0);
+        expect(notionNamesFromStructure([{}, { chapters: [{}] }]).size).toBe(0);
+    });
+});
+
+describe('annotateNotionMentions', () => {
+    const resolve = createMentionResolver(notionNamesFromStructure(STRUCTURE), new Set(['n2']));
+
+    it('remet le libellé au nom actuel de la notion (notion renommée)', () => {
+        const { text, attributes } = firstAnchor(annotateNotionMentions(`<p>Voir ${mention('n1', 'Ancien nom')}</p>`, resolve));
+
+        expect(text).toBe('Récursivité');
+        expect(attributes.href).toBe('#n1');
+        expect(attributes.title).toBe('Aller à « Récursivité »');
+        expect(attributes.class).toBe('notion-mention-link');
+        expect(attributes['aria-disabled']).toBeUndefined();
+    });
+
+    it('marque une mention rompue, sans lien, en gardant son libellé', () => {
+        const { text, attributes } = firstAnchor(annotateNotionMentions(mention('disparue', 'Tas'), resolve));
+
+        expect(text).toBe('Tas');
+        expect(attributes.href).toBeUndefined();
+        expect(attributes.class).toBe('notion-mention-link notion-mention-broken');
+        expect(attributes['aria-disabled']).toBe('true');
+    });
+
+    it('marque une mention verrouillée, qui reste atteignable au clavier', () => {
+        const { attributes } = firstAnchor(annotateNotionMentions(mention('n2', 'Pile'), resolve));
+
+        expect(attributes.class).toBe('notion-mention-link notion-mention-locked');
+        expect(attributes.href).toBe('#n2');
+        expect(attributes['aria-disabled']).toBe('true');
+    });
+
+    it('laisse intacts le texte et les liens ordinaires', () => {
+        const html = '<p>Un <a href="https://exemple.org">lien</a> et du <strong>texte</strong>.</p>';
+        expect(annotateNotionMentions(html, resolve)).toBe(html);
+    });
+
+    it('échappe un nom de notion contenant du HTML', () => {
+        const hostile = createMentionResolver(new Map([['n1', '<img src=x onerror=alert(1)>']]));
+        const html = annotateNotionMentions(mention('n1', 'x'), hostile);
+
+        expect(html).not.toContain('<img');
+        expect(firstAnchor(html).text).toBe('<img src=x onerror=alert(1)>');
+    });
+
+    it('accepte le HTML resérialisé par le navigateur (guillemets, ordre des attributs)', () => {
+        const html = `<a class='notion-mention-link' href='#n1' data-reference-id='n1' data-type='notion-mention'>R</a>`;
+        expect(firstAnchor(annotateNotionMentions(html, resolve)).text).toBe('Récursivité');
+    });
+
+    it.each([null, undefined, ''])('renvoie une chaîne vide pour %j', (html) => {
+        expect(annotateNotionMentions(html, resolve)).toBe('');
+    });
+});
+
+describe('extractMentionedNotionIds', () => {
+    it('lit les mentions dans l’ordre, sans doublon, en ignorant les liens ordinaires', () => {
+        const html = `<p>${mention('n2', 'B')} <a href="https://x.org">x</a> ${mention('n1', 'A')} ${mention('n2', 'B')}</p>`;
+        expect(extractMentionedNotionIds(html)).toEqual(['n2', 'n1']);
+    });
+
+    it('ignore une mention sans cible', () => {
+        expect(extractMentionedNotionIds('<a data-type="notion-mention">x</a>')).toEqual([]);
+        expect(extractMentionedNotionIds(null)).toEqual([]);
+    });
+});
+
+describe('mentionedNotionIdAt', () => {
+    it('trouve la mention depuis un élément qu’elle contient', () => {
+        const container = document.createElement('div');
+        container.innerHTML = `<p>${mention('n1', '<b>R</b>')}</p>`;
+        expect(mentionedNotionIdAt(container.querySelector('b'))).toBe('n1');
+    });
+
+    it('ignore les clics hors d’une mention', () => {
+        const paragraph = document.createElement('p');
+        expect(mentionedNotionIdAt(paragraph)).toBeNull();
+        expect(mentionedNotionIdAt(null)).toBeNull();
+    });
+});
+
+describe('useNotionMentionReading', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    function clickOn(html: string, handler: (e: React.MouseEvent<HTMLElement>) => void) {
+        const container = document.createElement('div');
+        container.innerHTML = html;
+        const event = { target: container.querySelector('a') ?? container, preventDefault: vi.fn() };
+        act(() => handler(event as unknown as React.MouseEvent<HTMLElement>));
+        return event;
+    }
+
+    it('ouvre la notion d’une mention disponible', () => {
+        const onNavigate = vi.fn();
+        const { result } = renderHook(() => useNotionMentionReading({ structure: STRUCTURE, onNavigate }));
+
+        const event = clickOn(mention('n1', 'R'), result.current.handleContentClick);
+
+        expect(event.preventDefault).toHaveBeenCalled();
+        expect(onNavigate).toHaveBeenCalledWith('n1');
+    });
+
+    it('n’ouvre pas une notion verrouillée et l’explique', () => {
+        const onNavigate = vi.fn();
+        const { result } = renderHook(() =>
+            useNotionMentionReading({ structure: STRUCTURE, lockedIds: new Set(['n1']), onNavigate }));
+
+        clickOn(mention('n1', 'R'), result.current.handleContentClick);
+
+        expect(onNavigate).not.toHaveBeenCalled();
+        expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('Récursivité'), expect.anything());
+    });
+
+    it('signale une mention rompue', () => {
+        const onNavigate = vi.fn();
+        const { result } = renderHook(() => useNotionMentionReading({ structure: STRUCTURE, onNavigate }));
+
+        clickOn(mention('disparue', 'Tas'), result.current.handleContentClick);
+
+        expect(onNavigate).not.toHaveBeenCalled();
+        expect(toastMock.error).toHaveBeenCalled();
+    });
+
+    it('laisse passer les clics hors des mentions', () => {
+        const onNavigate = vi.fn();
+        const { result } = renderHook(() => useNotionMentionReading({ structure: STRUCTURE, onNavigate }));
+
+        const event = clickOn('<p>texte</p>', result.current.handleContentClick);
+
+        expect(event.preventDefault).not.toHaveBeenCalled();
+        expect(onNavigate).not.toHaveBeenCalled();
+    });
+
+    it('annote avec le nom actuel', () => {
+        const { result } = renderHook(() => useNotionMentionReading({ structure: STRUCTURE }));
+        expect(firstAnchor(result.current.annotate(mention('n2', 'x'))).text).toBe('Pile');
+    });
+});
