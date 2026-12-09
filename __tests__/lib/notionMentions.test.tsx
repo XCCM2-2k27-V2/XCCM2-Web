@@ -19,6 +19,8 @@ import {
     notionNamesFromStructure,
     mentionedNotionIdAt,
     useNotionMentionReading,
+    notionIdsUnderGranule,
+    notionsMentioningAny,
 } from '@/lib/notionMentions';
 
 const STRUCTURE = [
@@ -195,5 +197,82 @@ describe('useNotionMentionReading', () => {
     it('annote avec le nom actuel', () => {
         const { result } = renderHook(() => useNotionMentionReading({ structure: STRUCTURE }));
         expect(firstAnchor(result.current.annotate(mention('n2', 'x'))).text).toBe('Pile');
+    });
+});
+
+// ─── Rétroliens et mentions rompues par une suppression ──────────────────────
+
+/** Partie p1 › chapitre c1 › paragraphes pa1 (n1, n2) et pa2 (n3) ; partie p2 › c2 › pa3 (n4). */
+const COURSE = [
+    {
+        part_id: 'p1',
+        chapters: [{
+            chapter_id: 'c1',
+            paragraphs: [
+                {
+                    para_id: 'pa1',
+                    notions: [
+                        { notion_id: 'n1', notion_name: 'Récursivité', notion_content: `<p>${mention('n2', 'Pile')} ${mention('n4', 'Arbre')}</p>` },
+                        { notion_id: 'n2', notion_name: 'Pile', notion_content: `<p>${mention('n2', 'moi')}</p>` },
+                    ],
+                },
+                {
+                    para_id: 'pa2',
+                    notions: [{ notion_id: 'n3', notion_name: 'File', notion_content: `<p>${mention('n2', 'Pile')}</p>` }],
+                },
+            ],
+        }],
+    },
+    {
+        part_id: 'p2',
+        chapters: [{
+            chapter_id: 'c2',
+            paragraphs: [{
+                para_id: 'pa3',
+                notions: [{ notion_id: 'n4', notion_name: 'Arbre', notion_content: `<p>${mention('n1', 'Récursivité')}</p>` }],
+            }],
+        }],
+    },
+];
+
+describe('notionIdsUnderGranule', () => {
+    it('renvoie les notions contenues dans une partie, un chapitre, un paragraphe ou la notion elle-même', () => {
+        expect([...notionIdsUnderGranule(COURSE, 'part', 'p1')]).toEqual(['n1', 'n2', 'n3']);
+        expect([...notionIdsUnderGranule(COURSE, 'chapter', 'c2')]).toEqual(['n4']);
+        expect([...notionIdsUnderGranule(COURSE, 'paragraph', 'pa1')]).toEqual(['n1', 'n2']);
+        expect([...notionIdsUnderGranule(COURSE, 'notion', 'n3')]).toEqual(['n3']);
+    });
+
+    it('renvoie un ensemble vide pour un granule inconnu', () => {
+        expect(notionIdsUnderGranule(COURSE, 'part', 'inconnue').size).toBe(0);
+        expect(notionIdsUnderGranule(COURSE, 'notion', 'inconnue').size).toBe(0);
+        expect(notionIdsUnderGranule(null, 'part', 'p1').size).toBe(0);
+    });
+});
+
+describe('notionsMentioningAny', () => {
+    it('donne les rétroliens d’une notion, dans l’ordre du cours, sans la notion elle-même', () => {
+        expect(notionsMentioningAny(COURSE, new Set(['n2']))).toEqual([
+            { notion_id: 'n1', notion_name: 'Récursivité' },
+            { notion_id: 'n3', notion_name: 'File' },
+        ]);
+    });
+
+    it('ne garde que les notions extérieures à l’ensemble supprimé', () => {
+        // Supprimer le paragraphe pa1 (n1, n2) : seules n3 (→ n2) et n4 (→ n1) perdent une mention.
+        expect(notionsMentioningAny(COURSE, notionIdsUnderGranule(COURSE, 'paragraph', 'pa1'))).toEqual([
+            { notion_id: 'n3', notion_name: 'File' },
+            { notion_id: 'n4', notion_name: 'Arbre' },
+        ]);
+        // Supprimer la partie p2 (n4) : n1 la mentionnait.
+        expect(notionsMentioningAny(COURSE, notionIdsUnderGranule(COURSE, 'part', 'p2'))).toEqual([
+            { notion_id: 'n1', notion_name: 'Récursivité' },
+        ]);
+    });
+
+    it('renvoie une liste vide quand rien n’est visé ou mentionné', () => {
+        expect(notionsMentioningAny(COURSE, new Set())).toEqual([]);
+        expect(notionsMentioningAny(COURSE, new Set(['n3']))).toEqual([]);
+        expect(notionsMentioningAny(undefined, new Set(['n1']))).toEqual([]);
     });
 });

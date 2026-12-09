@@ -10,6 +10,9 @@
  * libellé remis au nom actuel de la notion, mention rompue (notion supprimée) ou
  * verrouillée (derrière un point d'étape). Le traitement est textuel, sans DOM, pour
  * donner le même résultat au rendu serveur et dans le navigateur.
+ *
+ * Côté édition, `notionsMentioningAny` donne les rétroliens d'une notion et les notions
+ * dont des mentions seront rompues par une suppression.
  */
 import { useCallback, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import toast from 'react-hot-toast';
@@ -29,19 +32,31 @@ export type MentionResolver = (notionId: string) => MentionTargetState;
 
 /** Forme minimale d'une structure de cours (lecteurs, aperçu, éditeur). */
 interface StructureLike {
-    chapters?: { paragraphs?: { notions?: { notion_id: string; notion_name: string }[] }[] }[];
+    part_id?: string;
+    chapters?: {
+        chapter_id?: string;
+        paragraphs?: {
+            para_id?: string;
+            notions?: { notion_id: string; notion_name: string; notion_content?: string | null }[];
+        }[];
+    }[];
+}
+
+type StructureNotion = NonNullable<NonNullable<NonNullable<StructureLike['chapters']>[number]['paragraphs']>[number]['notions']>[number];
+
+/** Notions de la structure dans l'ordre du cours. */
+function* notionsOf(structure: StructureLike[] | null | undefined): Generator<StructureNotion> {
+    for (const part of structure ?? []) {
+        for (const chapter of part.chapters ?? []) {
+            for (const paragraph of chapter.paragraphs ?? []) yield* paragraph.notions ?? [];
+        }
+    }
 }
 
 /** Nom de chaque notion de la structure, par identifiant. */
 export function notionNamesFromStructure(structure: StructureLike[] | null | undefined): Map<string, string> {
     const names = new Map<string, string>();
-    for (const part of structure ?? []) {
-        for (const chapter of part.chapters ?? []) {
-            for (const paragraph of chapter.paragraphs ?? []) {
-                for (const notion of paragraph.notions ?? []) names.set(notion.notion_id, notion.notion_name);
-            }
-        }
-    }
+    for (const notion of notionsOf(structure)) names.set(notion.notion_id, notion.notion_name);
     return names;
 }
 
@@ -129,6 +144,52 @@ export function mentionedNotionIdAt(target: EventTarget | null): string | null {
     if (!(target instanceof Element)) return null;
     const mention = target.closest(`a[data-type="${NOTION_MENTION_HTML_TYPE}"]`);
     return mention?.getAttribute('data-reference-id') ?? null;
+}
+
+// ─── Rétroliens ──────────────────────────────────────────────────────────────
+
+export type GranuleType = 'part' | 'chapter' | 'paragraph' | 'notion';
+
+/** Notion qui contient au moins une mention. */
+export interface MentionSource { notion_id: string; notion_name: string; }
+
+/** Identifiants des notions contenues dans un granule (la notion elle-même pour une notion). */
+export function notionIdsUnderGranule(
+    structure: StructureLike[] | null | undefined, type: GranuleType | string, granuleId: string,
+): Set<string> {
+    const ids = new Set<string>();
+    for (const part of structure ?? []) {
+        const inPart = type === 'part' && part.part_id === granuleId;
+        for (const chapter of part.chapters ?? []) {
+            const inChapter = inPart || (type === 'chapter' && chapter.chapter_id === granuleId);
+            for (const paragraph of chapter.paragraphs ?? []) {
+                const inParagraph = inChapter || (type === 'paragraph' && paragraph.para_id === granuleId);
+                for (const notion of paragraph.notions ?? []) {
+                    if (inParagraph || (type === 'notion' && notion.notion_id === granuleId)) ids.add(notion.notion_id);
+                }
+            }
+        }
+    }
+    return ids;
+}
+
+/**
+ * Notions, hors de `targetIds`, qui mentionnent au moins une notion de `targetIds`,
+ * dans l'ordre du cours. Avec une seule notion : ses rétroliens. Avec les notions
+ * d'un granule à supprimer : les notions dont des mentions seront rompues.
+ */
+export function notionsMentioningAny(
+    structure: StructureLike[] | null | undefined, targetIds: ReadonlySet<string>,
+): MentionSource[] {
+    if (targetIds.size === 0) return [];
+    const sources: MentionSource[] = [];
+    for (const notion of notionsOf(structure)) {
+        if (targetIds.has(notion.notion_id)) continue;
+        if (extractMentionedNotionIds(notion.notion_content).some((id) => targetIds.has(id))) {
+            sources.push({ notion_id: notion.notion_id, notion_name: notion.notion_name });
+        }
+    }
+    return sources;
 }
 
 interface UseNotionMentionReadingOptions {

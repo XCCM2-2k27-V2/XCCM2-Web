@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trash2, Loader2 } from 'lucide-react';
+import { Trash2, Loader2, Unlink } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import type { MentionSource } from '@/lib/notionMentions';
 
 interface DeleteModalProps {
     config: {
@@ -10,13 +11,23 @@ interface DeleteModalProps {
         type: string;
         id: string;
         title: string;
+        /** Notions qui mentionnent l'élément supprimé : leurs mentions seront rompues. */
+        brokenMentions: MentionSource[];
     };
     onClose: () => void;
     onConfirm: () => void;
 }
 
+const MENTIONED_ELEMENT: Record<string, string> = {
+    notion: 'cette notion',
+    paragraph: 'une notion de ce paragraphe',
+    chapter: 'une notion de ce chapitre',
+    part: 'une notion de cette partie',
+};
+
 const DeleteModal: React.FC<DeleteModalProps> = ({ config, onClose, onConfirm }) => {
     const trapRef = useFocusTrap(config.isOpen);
+    const sources = config.brokenMentions;
 
     return (
         <AnimatePresence>
@@ -35,6 +46,7 @@ const DeleteModal: React.FC<DeleteModalProps> = ({ config, onClose, onConfirm })
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="delete-modal-title"
+                        aria-describedby="delete-modal-description"
                         initial={{ opacity: 0, scale: 0.95, y: 20 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -45,10 +57,27 @@ const DeleteModal: React.FC<DeleteModalProps> = ({ config, onClose, onConfirm })
                                 <Trash2 className="text-red-600" size={24} />
                             </div>
                             <h3 id="delete-modal-title" className="text-xl font-bold text-gray-900 mb-2">Confirmer la suppression</h3>
-                            <p className="text-gray-600 mb-6">
-                                Êtes-vous sûr de vouloir supprimer <strong>{config.title}</strong> ?
-                                {config.type !== 'notion' && " Tous les éléments enfants seront également supprimés. Cette action est irréversible."}
-                            </p>
+                            <div id="delete-modal-description" className="mb-6">
+                                <p className="text-gray-600">
+                                    Êtes-vous sûr de vouloir supprimer <strong>{config.title}</strong> ?
+                                    {config.type !== 'notion' && " Tous les éléments enfants seront également supprimés. Cette action est irréversible."}
+                                </p>
+
+                                {sources.length > 0 && (
+                                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                                        <p className="flex items-center gap-2 font-semibold">
+                                            <Unlink size={16} aria-hidden="true" className="shrink-0" />
+                                            {sources.length} notion{sources.length > 1 ? 's' : ''} mentionne{sources.length > 1 ? 'nt' : ''} {MENTIONED_ELEMENT[config.type] ?? 'cet élément'}
+                                        </p>
+                                        <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-9">
+                                            {sources.map(source => <li key={source.notion_id}>{source.notion_name}</li>)}
+                                        </ul>
+                                        <p className="mt-2 text-amber-800">
+                                            Ces mentions apparaîtront barrées aux lecteurs jusqu’à ce que vous les retiriez.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
 
                             <div className="flex gap-3">
                                 <button

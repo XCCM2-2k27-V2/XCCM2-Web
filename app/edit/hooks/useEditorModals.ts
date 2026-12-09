@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { structureService } from '@/services/structureService';
+import { notionIdsUnderGranule, notionsMentioningAny, type MentionSource } from '@/lib/notionMentions';
 
 export const useEditorModals = (
     projectName: string | null,
@@ -38,12 +39,14 @@ export const useEditorModals = (
         type: string;
         id: string;
         title: string;
+        brokenMentions: MentionSource[];
     }>({
         isOpen: false,
         isDeleting: false,
         type: '',
         id: '',
-        title: ''
+        title: '',
+        brokenMentions: []
     });
 
     const handleCreatePart = () => {
@@ -275,7 +278,9 @@ export const useEditorModals = (
             isDeleting: false,
             type,
             id,
-            title
+            title,
+            // Prévenir avant de supprimer : notions dont des mentions vont être rompues
+            brokenMentions: notionsMentioningAny(structure, notionIdsUnderGranule(structure, type, id))
         });
     };
 
