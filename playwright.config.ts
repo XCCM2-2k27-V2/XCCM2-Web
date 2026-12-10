@@ -7,7 +7,10 @@ export default defineConfig({
     retries: process.env.CI ? 2 : 0,
     reporter: "html",
     use: {
-        baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3001",
+        // Adresse du front. 3000 par défaut, comme dans lancer-web.sh :
+        // 3001 est le port de l'API, les tests y visaient donc le serveur au lieu de l'interface.
+        // Pour une autre adresse : PLAYWRIGHT_BASE_URL=http://localhost:3002 npm run test:e2e
+        baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000",
         trace: "on-first-retry",
     },
     projects: [
