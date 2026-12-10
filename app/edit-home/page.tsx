@@ -759,7 +759,7 @@ const EditHomePage = () => {
               autoFocus
             />
             <p className="mt-2 text-xs text-gray-500 mb-6">
-              Minimum 3 caractères. Lettres, chiffres, espaces, points, tirets et underscores autorisés.
+              Entre 3 et 100 caractères. Lettres, chiffres, espaces et ponctuation courante autorisés.
             </p>
             <div className="flex gap-3">
               <button
