@@ -1,12 +1,99 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Home, ChevronRight, Eye, Share2, Save, Menu } from 'lucide-react';
+import {
+    Home, ChevronRight, Eye, Share2, Save, Menu,
+    CloudOff, AlertCircle, Loader2, RefreshCw, CircleDot, CheckCircle2,
+} from 'lucide-react';
 import RichTooltip from '@/components/UI/RichTooltip';
 import { TactileButton } from '@/components/UI/TactileButton';
 import { ProjectPresenceIndicator } from '@/components/Editor/CollaborativeCursors';
 import { DiscoveryTooltip } from '@/components/Onboarding/DiscoveryTooltip';
 import type { UserPresence } from '@/hooks/useSynapseSync';
 import type { ProjectMember } from '@/hooks/useRealtimeSync';
+import type { SyncStatus } from '@/hooks/useCollaborativeEditor';
+
+/** « à l'instant », « il y a 3 min », « il y a 2 h ». */
+function formatSince(timestamp: number, now: number): string {
+    const minutes = Math.floor((now - timestamp) / 60000);
+    if (minutes < 1) return "à l'instant";
+    if (minutes < 60) return `il y a ${minutes} min`;
+    return `il y a ${Math.floor(minutes / 60)} h`;
+}
+
+const STATUS_STYLE: Record<SyncStatus, { icon: React.ReactNode; className: string }> = {
+    offline: { icon: <CloudOff className="w-3.5 h-3.5" />, className: 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/30' },
+    error: { icon: <AlertCircle className="w-3.5 h-3.5" />, className: 'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-900/30' },
+    saving: { icon: <Loader2 className="w-3.5 h-3.5 animate-spin" />, className: 'text-gray-600 bg-gray-100 dark:text-gray-300 dark:bg-gray-800' },
+    reconnecting: { icon: <RefreshCw className="w-3.5 h-3.5 animate-spin" />, className: 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/30' },
+    unsaved: { icon: <CircleDot className="w-3.5 h-3.5" />, className: 'text-gray-600 bg-gray-100 dark:text-gray-300 dark:bg-gray-800' },
+    saved: { icon: <CheckCircle2 className="w-3.5 h-3.5" />, className: 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-900/30' },
+};
+
+interface SyncStatusIndicatorProps {
+    status: SyncStatus;
+    lastSavedAt: number | null;
+    saveError?: string | null;
+    onRetrySave?: () => void;
+    onReconnect?: () => void;
+}
+
+/** État d'enregistrement et de synchronisation du granule ouvert. */
+export function SyncStatusIndicator({ status, lastSavedAt, saveError, onRetrySave, onReconnect }: SyncStatusIndicatorProps) {
+    // Rafraîchir « il y a X min » toutes les 30 s
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        if (status !== 'saved' || !lastSavedAt) return;
+        setNow(Date.now());
+        const timer = setInterval(() => setNow(Date.now()), 30000);
+        return () => clearInterval(timer);
+    }, [status, lastSavedAt]);
+
+    const label: Record<SyncStatus, string> = {
+        offline: 'Hors ligne',
+        error: "Échec de l'enregistrement",
+        saving: 'Enregistrement…',
+        reconnecting: 'Reconnexion…',
+        unsaved: 'Non enregistré',
+        saved: lastSavedAt ? `Enregistré ${formatSince(lastSavedAt, now)}` : 'À jour',
+    };
+    const detail: Record<SyncStatus, string> = {
+        offline: 'Vos modifications sont conservées dans cet onglet et seront enregistrées au retour du réseau.',
+        error: saveError || "Le dernier enregistrement n'a pas abouti.",
+        saving: 'Vos modifications sont en cours d’enregistrement.',
+        reconnecting: 'Connexion au serveur de collaboration en cours. Vous pouvez continuer à écrire.',
+        unsaved: 'Enregistrement automatique après quelques secondes sans saisie (Ctrl+S pour enregistrer).',
+        saved: 'Toutes les modifications sont enregistrées.',
+    };
+    const action =
+        status === 'error' && onRetrySave ? { text: 'Réessayer', run: onRetrySave }
+        : status === 'reconnecting' && onReconnect ? { text: 'Reconnecter', run: onReconnect }
+        : null;
+    const { icon, className } = STATUS_STYLE[status];
+
+    return (
+        <div
+            role="status"
+            aria-live="polite"
+            data-sync-status={status}
+            title={status === 'saved' ? `${label.saved}. ${detail.saved}` : detail[status]}
+            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${className}`}
+        >
+            {icon}
+            {/* État normal (tout enregistré) : icône seule pour laisser la place au fil d'Ariane ;
+                le texte reste au survol et pour les lecteurs d'écran */}
+            <span className={status === 'saved' ? 'sr-only' : ''}>{label[status]}</span>
+            {action && (
+                <button
+                    type="button"
+                    onClick={action.run}
+                    className="ml-1 underline underline-offset-2 font-semibold hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 rounded"
+                >
+                    {action.text}
+                </button>
+            )}
+        </div>
+    );
+}
 
 interface EditorHeaderProps {
     projectData: any;
@@ -32,6 +119,11 @@ interface EditorHeaderProps {
     onProjectMemberClick?: (member: ProjectMember) => void;
     /** Mode iframe Moodle : pas de navigation hors /embed */
     isEmbedded?: boolean;
+    /** État d'enregistrement et de synchronisation (absent en mode démo). */
+    syncStatus?: SyncStatus;
+    lastSavedAt?: number | null;
+    saveError?: string | null;
+    onRetrySave?: () => void;
 }
 
 const EditorHeader: React.FC<EditorHeaderProps> = ({
@@ -56,6 +148,10 @@ const EditorHeader: React.FC<EditorHeaderProps> = ({
     projectMembers = [],
     onProjectMemberClick,
     isEmbedded = false,
+    syncStatus,
+    lastSavedAt = null,
+    saveError,
+    onRetrySave,
 }) => {
     const currentGranuleId = currentContext?.type === 'notion'
         ? `notion-${currentContext?.notion?.notion_id || ''}`
@@ -162,6 +258,16 @@ const EditorHeader: React.FC<EditorHeaderProps> = ({
                         onMemberClick={onProjectMemberClick}
                     />
                 </div>
+
+                {syncStatus && currentContext && (
+                    <SyncStatusIndicator
+                        status={syncStatus}
+                        lastSavedAt={lastSavedAt}
+                        saveError={saveError}
+                        onRetrySave={onRetrySave}
+                        onReconnect={onReconnect}
+                    />
+                )}
 
                 <RichTooltip title="Enregistrer" description="Sauvegarder manuellement vos modifications." shortcut="Ctrl+S">
                     <TactileButton

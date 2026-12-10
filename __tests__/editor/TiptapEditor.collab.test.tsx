@@ -367,7 +367,37 @@ describe('Callbacks cycle de vie et readOnly', () => {
             captured.lastOptions?.onUpdate?.({ editor: mockEditor });
         });
 
-        expect(onChange).toHaveBeenCalledWith('<p>nouveau contenu</p>');
+        expect(onChange).toHaveBeenCalledWith('<p>nouveau contenu</p>', { isRemote: false });
+    });
+
+    // Transaction factice dont getMeta renvoie la méta Yjs fournie
+    const txWithYSync = (meta: unknown) => ({ getMeta: () => meta });
+
+    it('signale comme distant un changement venu de Yjs (chargement, autre auteur)', () => {
+        const onChange = vi.fn();
+        render(<TiptapEditor content="" onChange={onChange} />);
+        mockEditor.getHTML.mockReturnValue('<p>texte partagé</p>');
+
+        act(() => {
+            captured.lastOptions?.onUpdate?.({ editor: mockEditor, transaction: txWithYSync({ isChangeOrigin: true }) });
+        });
+
+        expect(onChange).toHaveBeenCalledWith('<p>texte partagé</p>', { isRemote: true });
+    });
+
+    it('traite une annulation Yjs (Ctrl+Z) comme une modification locale', () => {
+        const onChange = vi.fn();
+        render(<TiptapEditor content="" onChange={onChange} />);
+        mockEditor.getHTML.mockReturnValue('<p>annulé</p>');
+
+        act(() => {
+            captured.lastOptions?.onUpdate?.({
+                editor: mockEditor,
+                transaction: txWithYSync({ isChangeOrigin: true, isUndoRedoOperation: true }),
+            });
+        });
+
+        expect(onChange).toHaveBeenCalledWith('<p>annulé</p>', { isRemote: false });
     });
 
     it('readOnly=true → setEditable(false)', () => {

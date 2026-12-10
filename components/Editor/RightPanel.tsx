@@ -9,8 +9,6 @@ import {
   MessageSquare,
   Settings,
   Info,
-  Brain,
-  Bot,
   ChevronRight,
   BookOpen,
   ClipboardList,
@@ -31,6 +29,77 @@ import SettingsPanel from './Panels/SettingsPanel';
 import TutorialPanel from './Panels/TutorialPanel';
 import UnifiedAIPanel from './Panels/UnifiedAIPanel';
 import ExercisePanel from './Panels/ExercisePanel';
+
+export type RightPanelId =
+  | 'import' | 'marketplace' | 'vault'
+  | 'ai' | 'exercises'
+  | 'comments' | 'info' | 'settings'
+  | 'tutorial';
+
+interface PanelDef {
+  id: RightPanelId;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  title: string;
+  description: string;
+  /** id DOM ciblé par la visite guidée (data/tours/editor.tour.ts). */
+  domId?: string;
+  discovery?: { featureId: string; title: string; description: string };
+}
+
+export interface PanelGroup {
+  id: 'resources' | 'teaching' | 'project' | 'help';
+  title: string;
+  panels: PanelDef[];
+}
+
+/**
+ * Les 9 panneaux, rangés en groupes thématiques.
+ * L'ordre ici est l'ordre d'affichage dans la barre d'icônes.
+ */
+export const PANEL_GROUPS: PanelGroup[] = [
+  {
+    id: 'resources',
+    title: 'Ressources',
+    panels: [
+      { id: 'import', icon: Cloud, title: 'Importer Fichier', description: 'Gérez vos ressources et importez des modules de connaissance.' },
+      { id: 'marketplace', icon: ShoppingBag, title: 'Marketplace', description: 'Découvrez et achetez de nouveaux contenus pédagogiques.', discovery: { featureId: 'editor-marketplace', title: 'Marketplace intégré', description: 'Importez des granules pédagogiques directement depuis la bibliothèque communautaire.' } },
+      { id: 'vault', icon: Lock, title: 'Coffre-fort', description: 'Accédez à votre bibliothèque personnelle d\'éléments sauvegardés.' },
+    ],
+  },
+  {
+    id: 'teaching',
+    title: 'Pédagogie',
+    panels: [
+      { id: 'ai', icon: Sparkles, title: 'XCCM AI', description: 'Votre coach pédagogique intelligent. Audit socratique et accompagnement.', domId: 'ai-panel-tab', discovery: { featureId: 'editor-ai', title: 'Assistant IA socratique', description: 'Obtenez un feedback pédagogique intelligent et générez du contenu en un clic.' } },
+      { id: 'exercises', icon: ClipboardList, title: 'Exercices', description: 'Créez et gérez les exercices attachés au granule sélectionné.', domId: 'exercise-panel-tab', discovery: { featureId: 'editor-exercises', title: 'Exercices interactifs', description: 'Créez des QCM, questions ouvertes et exercices de code liés à vos notions.' } },
+    ],
+  },
+  {
+    id: 'project',
+    title: 'Projet & équipe',
+    panels: [
+      { id: 'comments', icon: MessageSquare, title: 'Commentaires', description: 'Collaborez et discutez des modifications avec votre équipe.' },
+      { id: 'info', icon: Info, title: 'Informations', description: 'Détails techniques et métadonnées du projet actuel.' },
+      { id: 'settings', icon: Settings, title: 'Paramètres', description: 'Configurez les options d\'export et de publication du projet.' },
+    ],
+  },
+  {
+    id: 'help',
+    title: 'Aide',
+    panels: [
+      { id: 'tutorial', icon: BookOpen, title: 'Tutoriel', description: 'Apprenez à utiliser les commandes slash et les raccourcis de l\'éditeur.', discovery: { featureId: 'editor-tutorial', title: 'Commandes slash', description: 'Tapez "/" dans l\'éditeur pour insérer des blocs, formules LaTeX, tableaux et plus.' } },
+    ],
+  },
+];
+
+/** Retrouve un panneau et son groupe. */
+export function findPanel(id: string | null | undefined): { panel: PanelDef; group: PanelGroup } | null {
+  for (const group of PANEL_GROUPS) {
+    const panel = group.panels.find(p => p.id === id);
+    if (panel) return { panel, group };
+  }
+  return null;
+}
 
 const RightPanel = ({
   activePanel,
@@ -57,20 +126,57 @@ const RightPanel = ({
 }: any) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const panels = [
-    { id: 'import', icon: Cloud, title: 'Importer Fichier', description: 'Gérez vos ressources et importez des modules de connaissance.' },
-    { id: 'marketplace', icon: ShoppingBag, title: 'Marketplace', description: 'Découvrez et achetez de nouveaux contenus pédagogiques.', discovery: { featureId: 'editor-marketplace', title: 'Marketplace intégré', description: 'Importez des granules pédagogiques directement depuis la bibliothèque communautaire.' } },
-    { id: 'vault', icon: Lock, title: 'Coffre-fort', description: 'Accédez à votre bibliothèque personnelle d\'éléments sauvegardés.' },
-    { id: 'ai', icon: Sparkles, title: 'XCCM AI', description: 'Votre coach pédagogique intelligent. Audit socratique et accompagnement.', discovery: { featureId: 'editor-ai', title: 'Assistant IA socratique', description: 'Obtenez un feedback pédagogique intelligent et générez du contenu en un clic.' } },
-    { id: 'comments', icon: MessageSquare, title: 'Commentaires', description: 'Collaborez et discutez des modifications avec votre équipe.' },
-    { id: 'info', icon: Info, title: 'Informations', description: 'Détails techniques et métadonnées du projet actuel.' },
-    { id: 'settings', icon: Settings, title: 'Paramètres', description: 'Configurez les options d\'export et de publication du projet.' },
-    { id: 'exercises', icon: ClipboardList, title: 'Exercices', description: 'Créez et gérez les exercices attachés au granule sélectionné.', discovery: { featureId: 'editor-exercises', title: 'Exercices interactifs', description: 'Créez des QCM, questions ouvertes et exercices de code liés à vos notions.' } },
-    { id: 'tutorial', icon: BookOpen, title: 'Tutoriel', description: 'Apprenez à utiliser les commandes slash et les raccourcis de l\'éditeur.', discovery: { featureId: 'editor-tutorial', title: 'Commandes slash', description: 'Tapez "/" dans l\'éditeur pour insérer des blocs, formules LaTeX, tableaux et plus.' } },
-  ];
+  const active = findPanel(activePanel);
+  const hasComments = comments?.length > 0;
+
+  /** Ouvre un panneau (ou le ferme s'il est déjà ouvert). */
+  const openPanel = (id: RightPanelId) => {
+    if (activePanel !== id) setIsExpanded(false);
+    onToggle(id);
+  };
 
   // Panel width depends on expand state and current panel type
   const panelWidth = isExpanded ? 700 : 400;
+
+  const renderTab = (panel: PanelDef, group: PanelGroup) => {
+    const Icon = panel.icon;
+    const isActive = activePanel === panel.id;
+
+    const btn = (
+      <RichTooltip key={panel.id} title={`${group.title} · ${panel.title}`} description={panel.description}>
+        <button
+          id={panel.domId}
+          onClick={() => openPanel(panel.id)}
+          aria-label={panel.title}
+          aria-pressed={isActive}
+          data-panel-id={panel.id}
+          className={`p-2 rounded-xl transition-all duration-200 group relative ${isActive
+            ? 'bg-[#99334C] text-white shadow-lg scale-110'
+            : 'text-gray-500 hover:text-[#99334C] hover:bg-[#99334C]/5'
+            }`}
+        >
+          <Icon size={24} className={isActive ? 'stroke-[2.5px]' : 'stroke-[1.5px]'} />
+          {panel.id === 'comments' && hasComments && !isActive && (
+            <span className="absolute top-1 right-1 w-2 h-2 bg-[#99334C] rounded-full border-2 border-white" />
+          )}
+        </button>
+      </RichTooltip>
+    );
+
+    return panel.discovery ? (
+      <DiscoveryTooltip
+        key={panel.id}
+        featureId={panel.discovery.featureId}
+        title={panel.discovery.title}
+        description={panel.discovery.description}
+        placement="left"
+      >
+        {btn}
+      </DiscoveryTooltip>
+    ) : (
+      <React.Fragment key={panel.id}>{btn}</React.Fragment>
+    );
+  };
 
   return (
     <motion.div
@@ -80,48 +186,25 @@ const RightPanel = ({
       transition={{ duration: 0.3 }}
     >
       {/* Barre d'icônes - toujours visible et fixe */}
-      <div id="right-panel-tabs" className="w-14 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 flex flex-col items-center py-4 gap-4 z-40 shadow-sm transition-colors duration-300">
-        {panels.map((panel) => {
-          const Icon = panel.icon;
-          const isActive = activePanel === panel.id;
-
-          const btn = (
-            <RichTooltip
-              key={panel.id}
-              title={panel.title}
-              description={panel.description}
-            >
-              <button
-                id={panel.id === 'ai' ? 'ai-panel-tab' : panel.id === 'exercises' ? 'exercise-panel-tab' : undefined}
-                onClick={() => { onToggle(panel.id); if (!isActive) setIsExpanded(false); }}
-                className={`p-2 rounded-xl transition-all duration-200 group relative ${isActive
-                  ? 'bg-[#99334C] text-white shadow-lg scale-110'
-                  : 'text-gray-500 hover:text-[#99334C] hover:bg-[#99334C]/5'
-                  }`}
-              >
-                <Icon size={24} className={isActive ? 'stroke-[2.5px]' : 'stroke-[1.5px]'} />
-                {panel.id === 'comments' && comments?.length > 0 && !isActive && (
-                  <span className="absolute top-1 right-1 w-2 h-2 bg-[#99334C] rounded-full border-2 border-white" />
-                )}
-              </button>
-            </RichTooltip>
-          );
-
-          return panel.discovery ? (
-            <DiscoveryTooltip
-              key={panel.id}
-              featureId={panel.discovery.featureId}
-              title={panel.discovery.title}
-              description={panel.discovery.description}
-              placement="left"
-            >
-              {btn}
-            </DiscoveryTooltip>
-          ) : (
-            <React.Fragment key={panel.id}>{btn}</React.Fragment>
-          );
-        })}
-      </div>
+      <nav
+        id="right-panel-tabs"
+        aria-label="Panneaux latéraux"
+        className="w-14 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 flex flex-col items-center py-4 z-40 shadow-sm transition-colors duration-300 overflow-y-auto"
+      >
+        {PANEL_GROUPS.map((group, gi) => (
+          <div
+            key={group.id}
+            role="group"
+            aria-label={group.title}
+            data-panel-group={group.id}
+            className={`flex flex-col items-center gap-3 w-full
+              ${gi > 0 ? 'pt-3 border-t border-gray-200 dark:border-gray-700' : ''}
+              ${gi > 0 ? (group.id === 'help' ? 'mt-auto' : 'mt-3') : ''}`}
+          >
+            {group.panels.map(panel => renderTab(panel, group))}
+          </div>
+        ))}
+      </nav>
 
       {/* Contenu du panneau - glisse depuis la droite */}
       <AnimatePresence mode="wait">
@@ -135,16 +218,22 @@ const RightPanel = ({
           >
             {/* Header du panneau */}
             <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-white/80 dark:bg-gray-950/80 backdrop-blur-md sticky top-0 z-10">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 {(() => {
-                  const p = panels.find(p => p.id === activePanel);
-                  const Icon = p?.icon || Info;
+                  const Icon = active?.panel.icon || Info;
                   return (
                     <>
-                      <div className="p-2 bg-[#99334C]/10 rounded-lg">
+                      <div className="p-2 bg-[#99334C]/10 rounded-lg shrink-0">
                         <Icon size={18} className="text-[#99334C]" />
                       </div>
-                      <h3 className="font-bold text-gray-900 dark:text-white">{p?.title}</h3>
+                      <div className="min-w-0">
+                        {active && (
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 leading-none mb-1">
+                            {active.group.title}
+                          </p>
+                        )}
+                        <h3 className="font-bold text-gray-900 dark:text-white truncate leading-tight">{active?.panel.title}</h3>
+                      </div>
                     </>
                   );
                 })()}
@@ -163,11 +252,41 @@ const RightPanel = ({
                 <button
                   onClick={() => onToggle(activePanel)}
                   className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg text-gray-400 transition-colors"
+                  aria-label="Fermer le panneau"
+                  title="Fermer le panneau"
                 >
                   <ChevronRight size={20} />
                 </button>
               </div>
             </div>
+
+            {/* Onglets du groupe : passer d'un panneau voisin à l'autre */}
+            {active && active.group.panels.length > 1 && (
+              <div role="tablist" aria-label={active.group.title} className="flex gap-1 px-4 py-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40">
+                {active.group.panels.map(p => {
+                  const SubIcon = p.icon;
+                  const selected = p.id === activePanel;
+                  return (
+                    <button
+                      key={p.id}
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => { if (!selected) openPanel(p.id); }}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${selected
+                        ? 'bg-white dark:bg-gray-800 text-[#99334C] shadow-sm'
+                        : 'text-gray-500 hover:text-[#99334C] hover:bg-white/70 dark:hover:bg-gray-800/70'
+                        }`}
+                    >
+                      <SubIcon size={14} />
+                      {p.title}
+                      {p.id === 'comments' && hasComments && (
+                        <span className="ml-0.5 min-w-[1.1rem] px-1 rounded-full bg-[#99334C]/10 text-[#99334C] text-[10px]">{comments.length}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Contenu dynamique */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-4">

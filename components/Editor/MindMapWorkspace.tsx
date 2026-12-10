@@ -186,6 +186,43 @@ function buildTreeRadial(
     return { nodes, edges };
 }
 
+/** Identifiants des ancêtres d'un granule (partie, chapitre, paragraphe), du haut vers le bas. */
+export function granuleAncestorIds(parts: Part[], granuleId: string | null | undefined): string[] {
+    if (!granuleId) return [];
+    for (const part of parts || []) {
+        if (part.part_id === granuleId) return [];
+        for (const chap of part.chapters || []) {
+            if (chap.chapter_id === granuleId) return [part.part_id];
+            for (const para of chap.paragraphs || []) {
+                if (para.para_id === granuleId) return [part.part_id, chap.chapter_id];
+                if (para.notions?.some(n => n.notion_id === granuleId)) return [part.part_id, chap.chapter_id, para.para_id];
+            }
+        }
+    }
+    return [];
+}
+
+/** Déplacement qui place le centre d'un nœud au centre de la zone visible. */
+export function centerOnNode(
+    node: { x: number; y: number; width: number; height: number },
+    viewport: { width: number; height: number },
+    scale: number
+) {
+    return {
+        scale,
+        x: viewport.width / 2 - (node.x + node.width / 2) * scale,
+        y: viewport.height / 2 - (node.y + node.height / 2) * scale,
+    };
+}
+
+export interface MindMapViewState {
+    transform: { x: number; y: number; scale: number };
+    collapsed: string[];
+    selectedId: string | null;
+}
+
+const DEFAULT_SCALE = 0.9;
+
 // ─── Components ──────────────────────────────────────────────────────────────
 
 const MapNode: React.FC<{
@@ -197,7 +234,9 @@ const MapNode: React.FC<{
     onDragStart: (e: React.DragEvent, node: NodeDef) => void;
     onDrop: (e: React.DragEvent, node: NodeDef) => void;
     isDropTarget: boolean;
-}> = React.memo(({ node, transform, onDoubleClick, onToggleCollapse, onContextMenu, onDragStart, onDrop, isDropTarget }) => {
+    isSelected: boolean;
+    onSelect: (node: NodeDef) => void;
+}> = React.memo(({ node, transform, onDoubleClick, onToggleCollapse, onContextMenu, onDragStart, onDrop, isDropTarget, isSelected, onSelect }) => {
     const theme = NODE_THEME[node.type];
     const screenX = node.x * transform.scale + transform.x;
     const screenY = node.y * transform.scale + transform.y;
@@ -210,8 +249,12 @@ const MapNode: React.FC<{
             onDragStart={(e) => onDragStart(e, node)}
             onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDrop(e, node); }}
-            className={`absolute flex items-center shadow-sm hover:shadow-md transition-shadow overflow-visible rounded-lg 
-                bg-white dark:bg-gray-800 ${isDropTarget ? 'ring-4 ring-blue-400 dark:ring-blue-500 scale-105 z-50' : 'z-10'}`}
+            data-node-id={node.id}
+            data-selected={isSelected || undefined}
+            aria-selected={isSelected}
+            className={`absolute flex items-center shadow-sm hover:shadow-md transition-shadow overflow-visible rounded-lg
+                bg-white dark:bg-gray-800 ${isDropTarget ? 'ring-4 ring-blue-400 dark:ring-blue-500 scale-105 z-50' : isSelected ? 'ring-2 ring-[#99334C] ring-offset-2 dark:ring-offset-gray-900 shadow-md z-20' : 'z-10'}`}
+            onClick={(e) => { e.stopPropagation(); onSelect(node); }}
             onDoubleClick={(e) => { e.stopPropagation(); node.editContent !== null && onDoubleClick(node); }}
             onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onContextMenu(e, node); }}
             style={{
@@ -325,6 +368,9 @@ const ContextMenu: React.FC<{
     }, [onClose]);
 
     const actions = [];
+    if (node.type !== 'project' && node.type !== 'exercise') {
+        actions.push({ label: "Ouvrir dans l'éditeur", icon: <FileText size={14}/>, id: 'open' });
+    }
     if (node.type === 'project') actions.push({ label: 'Ajouter une Partie', icon: <Plus size={14}/>, id: 'addPart' });
     if (node.type === 'part') actions.push({ label: 'Ajouter un Chapitre', icon: <Plus size={14}/>, id: 'addChapter' });
     if (node.type === 'chapter') actions.push({ label: 'Ajouter un Paragraphe', icon: <Plus size={14}/>, id: 'addParagraph' });
@@ -368,18 +414,42 @@ export interface MindMapWorkspaceProps {
     onRename: (type: string, id: string, name: string) => void;
     onDelete: (type: string, id: string, title: string) => void;
     onMove: (type: string, sourceId: string, targetId: string) => void;
+
+    // Conservation entre les modes éditeur / carte
+    /** Granule ouvert dans l'éditeur : mis en évidence, et la carte se centre dessus. */
+    selectedGranuleId?: string | null;
+    /** Vue retrouvée à l'ouverture (zoom, déplacement, nœuds repliés). */
+    initialView?: MindMapViewState | null;
+    /** Appelé à la fermeture avec la vue courante. */
+    onViewChange?: (view: MindMapViewState) => void;
 }
 
 export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
     projectName, projectId, parts, onClose, onSaveContent,
-    onUpdateContext, onCreatePart, onCreateChapter, onCreateParagraph, onCreateNotion, onRename, onDelete, onMove
+    onUpdateContext, onCreatePart, onCreateChapter, onCreateParagraph, onCreateNotion, onRename, onDelete, onMove,
+    selectedGranuleId = null, initialView = null, onViewChange
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
-    const [transform, setTransform] = useState({ x: 0, y: 100, scale: 0.9 });
+    const [transform, setTransformState] = useState(initialView?.transform ?? { x: 0, y: 100, scale: DEFAULT_SCALE });
     const [isPanning, setIsPanning] = useState(false);
     const [panStart, setPanStart] = useState({ x: 0, y: 0, tx: 0, ty: 0 });
     const [editingNode, setEditingNode] = useState<NodeDef | null>(null);
-    const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set());
+    // Nœuds repliés retrouvés, sauf les ancêtres du granule ouvert (il doit rester visible)
+    const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(() => {
+        const ancestors = new Set(granuleAncestorIds(parts, selectedGranuleId));
+        return new Set((initialView?.collapsed ?? []).filter(id => !ancestors.has(id)));
+    });
+
+    /**
+     * Tant que l'utilisateur n'a ni déplacé ni zoomé la carte, elle se recentre
+     * sur le granule ouvert (les exercices, chargés après, décalent les nœuds).
+     * Si la carte est rouverte sur le même granule, on reprend la vue telle quelle.
+     */
+    const autoCenter = useRef(!(initialView && initialView.selectedId === selectedGranuleId));
+    const setTransform: typeof setTransformState = (value) => {
+        autoCenter.current = false;
+        setTransformState(value);
+    };
     
     // Context Menu
     const [contextMenu, setContextMenu] = useState<{ x: number, y: number, node: NodeDef } | null>(null);
@@ -392,19 +462,40 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
     const [tiptapEditor, setTiptapEditor] = useState<any>(null);
     const [textFormat, setTextFormat] = useState({ font: 'Inter', fontSize: '12', color: '#000000' });
     
-    // Initialize center X
-    useEffect(() => {
-        if (containerRef.current) {
-            setTransform(t => ({ ...t, x: containerRef.current!.clientWidth / 2 - NODE_W / 2 }));
-        }
-    }, []);
-
     const [exercises, setExercises] = useState<Exercise[]>([]);
     useEffect(() => {
         if (projectId) exerciseService.getExercises({ project_id: projectId }).then(setExercises).catch(console.error);
     }, [projectId, parts]); // re-fetch if structure changes essentially
 
     const { nodes, edges } = useMemo(() => buildTreeRadial(projectName, projectId, parts, exercises, collapsedNodes), [projectName, projectId, parts, exercises, collapsedNodes]);
+
+    // Cadrage : centré sur le granule ouvert, sinon sur le projet (comportement d'origine)
+    useEffect(() => {
+        const el = containerRef.current;
+        if (!autoCenter.current || !el) return;
+        const scale = initialView?.transform.scale ?? DEFAULT_SCALE;
+        const selected = selectedGranuleId ? nodes.find(n => n.id === selectedGranuleId) : undefined;
+        if (selected) {
+            setTransformState(centerOnNode(selected, { width: el.clientWidth, height: el.clientHeight }, scale));
+        } else if (!initialView) {
+            setTransformState(t => ({ ...t, x: el.clientWidth / 2 - NODE_W / 2 }));
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [nodes, selectedGranuleId]);
+
+    // À la fermeture : transmettre la vue pour la retrouver à la prochaine ouverture
+    const viewRef = useRef<MindMapViewState>({ transform, collapsed: [...collapsedNodes], selectedId: selectedGranuleId });
+    viewRef.current = { transform, collapsed: [...collapsedNodes], selectedId: selectedGranuleId };
+    const onViewChangeRef = useRef(onViewChange);
+    onViewChangeRef.current = onViewChange;
+    useEffect(() => () => onViewChangeRef.current?.(viewRef.current), []);
+
+    /** Clic sur un nœud : il devient le granule ouvert (partagé avec l'éditeur). */
+    const handleSelectNode = useCallback((node: NodeDef) => {
+        if (node.type === 'project' || node.type === 'exercise') return;
+        autoCenter.current = false; // ne pas faire sauter la carte sous le curseur
+        if (node.granuleId !== selectedGranuleId) onUpdateContext(node.type, node.granuleId);
+    }, [onUpdateContext, selectedGranuleId]);
 
     // Events
     const onWheel = useCallback((e: React.WheelEvent) => {
@@ -413,16 +504,26 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
     }, []);
 
     const handleAction = useCallback((action: string, type: string, id: string, label: string, nodeCtx?: { partTitle?: string, chapterTitle?: string, paraName?: string }) => {
+        if (action === 'open') {
+            // Ouvrir le granule dans l'éditeur et quitter la carte mentale
+            onUpdateContext(type, id);
+            onClose();
+            return;
+        }
+        if (action === 'rename') {
+            const newName = window.prompt('Nouveau nom :', label)?.trim();
+            if (newName && newName !== label) onRename(type, id, newName);
+            return;
+        }
         onUpdateContext(type, id);
         setTimeout(() => {
             if (action === 'addPart') onCreatePart();
             if (action === 'addChapter') onCreateChapter(nodeCtx?.partTitle || label);
             if (action === 'addParagraph') onCreateParagraph(nodeCtx?.partTitle || '', nodeCtx?.chapterTitle || label);
             if (action === 'addNotion') onCreateNotion(nodeCtx?.partTitle || '', nodeCtx?.chapterTitle || '', nodeCtx?.paraName || label);
-            if (action === 'rename') onRename(type, id, label);
             if (action === 'delete') onDelete(type, id, label);
         }, 50);
-    }, [onUpdateContext, onCreatePart, onCreateChapter, onCreateParagraph, onCreateNotion, onRename, onDelete]);
+    }, [onUpdateContext, onClose, onCreatePart, onCreateChapter, onCreateParagraph, onCreateNotion, onRename, onDelete]);
 
     return (
         <div className="absolute inset-0 bg-gray-50 dark:bg-gray-900 flex flex-col overflow-hidden text-gray-800 dark:text-gray-100 outline-none" tabIndex={0}>
@@ -457,6 +558,8 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
                             setDraggedNode(null); setDropTargetId(null);
                         }}
                         isDropTarget={dropTargetId === node.id}
+                        isSelected={!!selectedGranuleId && node.id === selectedGranuleId}
+                        onSelect={handleSelectNode}
                     />
                 ))}
             </div>

@@ -95,7 +95,6 @@ export function useAutoReconnect(options: AutoReconnectOptions = {}) {
             return;
         }
 
-        console.log(`[AutoReconnect] Tentative ${currentAttempt + 1}/${maxRetries}`);
 
         onReconnectAttempt?.(currentAttempt + 1);
 
@@ -134,7 +133,6 @@ export function useAutoReconnect(options: AutoReconnectOptions = {}) {
      * @param reconnectFn - Fonction à appeler pour se reconnecter
      */
     const startReconnect = useCallback((reconnectFn: () => void) => {
-        console.log('[AutoReconnect] Démarrage de la reconnexion automatique');
 
         // Stocker la fonction de reconnexion
         reconnectFnRef.current = reconnectFn;
@@ -153,7 +151,6 @@ export function useAutoReconnect(options: AutoReconnectOptions = {}) {
      * Arrête la reconnexion automatique
      */
     const stopReconnect = useCallback(() => {
-        console.log('[AutoReconnect] Arrêt de la reconnexion automatique');
 
         clearReconnectTimeout();
         attemptCountRef.current = 0;
@@ -170,7 +167,6 @@ export function useAutoReconnect(options: AutoReconnectOptions = {}) {
      * Notifie que la reconnexion a réussi
      */
     const notifySuccess = useCallback(() => {
-        console.log('[AutoReconnect] Reconnexion réussie');
 
         clearReconnectTimeout();
         attemptCountRef.current = 0;
@@ -210,22 +206,17 @@ export function useNetworkStatus() {
     );
 
     useEffect(() => {
-        const handleOnline = () => {
-            console.log('[NetworkStatus] Connexion rétablie');
-            setIsOnline(true);
-        };
+        const handleOnline = () => setIsOnline(true);
+        const handleOffline = () => setIsOnline(false);
 
-        const handleOffline = () => {
-            console.log('[NetworkStatus] Connexion perdue');
-            setIsOnline(false);
-        };
-
+        // L'état a pu changer entre le premier rendu et l'abonnement
+        setIsOnline(navigator.onLine);
         window.addEventListener('online', handleOnline);
         window.addEventListener('offline', handleOffline);
 
         return () => {
-            window.removeEventListener('online', handleOffline);
-            window.removeEventListener('offline', handleOnline);
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
         };
     }, []);
 
