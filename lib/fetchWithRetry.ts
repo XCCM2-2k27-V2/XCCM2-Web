@@ -1,3 +1,5 @@
+import { ApiError, getFriendlyErrorMessage, toApiError } from './apiHelper';
+
 /**
  * Utilitaire pour faire des requêtes fetch avec retry automatique et timeout
  * Améliore la stabilité des connexions API
@@ -134,12 +136,12 @@ export async function fetchWithRetry(
 
             // Si c'est la dernière tentative, on throw
             if (attempt === retries) {
-                throw error;
+                throw toApiError(error);
             }
 
             // Si l'erreur n'est pas retriable, on throw immédiatement
             if (!isRetriableError(error)) {
-                throw error;
+                throw toApiError(error);
             }
 
             // Callback de retry
@@ -157,7 +159,7 @@ export async function fetchWithRetry(
         }
     }
 
-    throw lastError!;
+    throw toApiError(lastError!);
 }
 
 /**
@@ -177,7 +179,10 @@ export async function fetchJSONWithRetry<T = any>(
 
     if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`HTTP ${response.status}: ${errorText}`);
+        throw new ApiError(getFriendlyErrorMessage(response.status), {
+            status: response.status,
+            technicalMessage: `HTTP ${response.status}: ${errorText}`,
+        });
     }
 
     return await response.json();
@@ -205,7 +210,7 @@ export function useRetryState() {
         setRetryState({
             isRetrying: true,
             retryAttempt: attempt,
-            lastError: error.message,
+            lastError: getFriendlyErrorMessage(error),
         });
     }, []);
 
