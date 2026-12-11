@@ -139,6 +139,9 @@
                 "No card required",
                 "24/7 support"
             ]
+        },
+        "resume": {
+            "cta": "Resume “{name}”"
         }
     },
     "editor": {
