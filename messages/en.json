@@ -23,7 +23,10 @@
         "none": "None",
         "success": "Success",
         "error": "Error",
-        "and": "and"
+        "and": "and",
+        "links": {
+            "community": "Community"
+        }
     },
     "header": {
         "links": {
@@ -139,7 +142,13 @@
                 "No card required",
                 "24/7 support"
             ]
-        }
+        },
+        "tabs": {
+            "organizations": "Organizations",
+            "home": "Individual",
+            "education": "Education"
+        },
+        "preview": "Preview"
     },
     "editor": {
         "homeTitle": "Back to home",
@@ -184,7 +193,8 @@
             "Debutant": "Beginner",
             "Intermediaire": "Intermediate",
             "Avance": "Advanced",
-            "NA": "N/A"
+            "NA": "N/A",
+            "Intermédiaire": "Intermediate"
         },
         "noCourseFound": "No course found",
         "noCourseFoundDesc": "Try with other keywords or come back soon!",

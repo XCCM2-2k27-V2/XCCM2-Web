@@ -39,7 +39,7 @@ function wordDiff(before: string, after: string): DiffToken[] {
     return tokens;
 }
 
-function DiffView({ before, after }: { before: string; after: string }) {
+export function DiffView({ before, after }: { before: string; after: string }) {
     const tokens = wordDiff(before, after);
 
     if (tokens.every((t) => t.type === "equal")) {

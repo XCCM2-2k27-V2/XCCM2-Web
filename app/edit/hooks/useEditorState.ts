@@ -15,6 +15,7 @@ export const useEditorState = (
 
     const [projectData, setProjectData] = useState<any | null>(null);
     const [comments, setComments] = useState<any[]>([]);
+    const [commentRole, setCommentRole] = useState<string>(''); // '' tant que non chargé
     const [isFetchingComments, setIsFetchingComments] = useState(false);
     const [structure, setStructure] = useState<Part[]>([]);
     const [isLoading, setIsLoading] = useState(!guestMode);
@@ -58,8 +59,9 @@ export const useEditorState = (
         if (!projectName) return;
         try {
             setIsFetchingComments(true);
-            const data = await commentService.getComments(projectName);
-            setComments(data);
+            const result = await commentService.getComments(projectName);
+            setComments(result.comments);
+            setCommentRole(result.role || '');
         } catch (err: any) {
             console.error('[fetchComments]', err?.message ?? err);
             // Ne pas vider les commentaires déjà affichés si le re-fetch échoue
@@ -159,6 +161,7 @@ export const useEditorState = (
     return {
         projectData, setProjectData,
         comments, setComments,
+        commentRole,
         isFetchingComments,
         structure, setStructure,
         isLoading, setIsLoading,

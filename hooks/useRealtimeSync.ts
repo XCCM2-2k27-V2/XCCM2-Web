@@ -64,6 +64,10 @@ export function useRealtimeSync({
                     headers: getAuthHeaders(),
                 });
 
+                if (response.status === 503) {
+                    console.info('ℹ️ Temps réel désactivé côté serveur (pas de clé Ably).');
+                    return;
+                }
                 if (!response.ok) {
                     console.error('❌ Failed to get Ably token:', response.status);
                     return;

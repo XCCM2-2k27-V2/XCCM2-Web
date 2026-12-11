@@ -16,7 +16,8 @@ import {
   ClipboardList,
   Sparkles,
   Maximize2,
-  Minimize2
+  Minimize2,
+  History
 } from 'lucide-react';
 import RichTooltip from '@/components/UI/RichTooltip';
 import { DiscoveryTooltip } from '@/components/Onboarding/DiscoveryTooltip';
@@ -31,6 +32,7 @@ import SettingsPanel from './Panels/SettingsPanel';
 import TutorialPanel from './Panels/TutorialPanel';
 import UnifiedAIPanel from './Panels/UnifiedAIPanel';
 import ExercisePanel from './Panels/ExercisePanel';
+import VersionsPanel from './Panels/VersionsPanel';
 
 const RightPanel = ({
   activePanel,
@@ -42,6 +44,10 @@ const RightPanel = ({
   comments,
   onAddComment,
   onDeleteComment,
+  onUpdateCommentStatus,
+  canComment,
+  commentAnchor,
+  getCommentSelection,
   isFetchingComments,
   onImportFile,
   granules,
@@ -57,12 +63,44 @@ const RightPanel = ({
 }: any) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
+  // Module 8 : retrouve le chemin d'un granule commenté pour y naviguer
+  const openCommentAnchor = (comment: any) => {
+    if (!onNavigateToGranule || !comment?.granule_id) return;
+    for (const part of structure || []) {
+      if (comment.granule_type === 'part' && part.part_id === comment.granule_id) {
+        return onNavigateToGranule({ type: 'part', partTitle: part.part_title });
+      }
+      for (const chapter of part.chapters || []) {
+        if (comment.granule_type === 'chapter' && chapter.chapter_id === comment.granule_id) {
+          return onNavigateToGranule({ type: 'chapter', partTitle: part.part_title, chapterTitle: chapter.chapter_title });
+        }
+        for (const para of chapter.paragraphs || []) {
+          if (comment.granule_type === 'paragraph' && para.para_id === comment.granule_id) {
+            return onNavigateToGranule({ type: 'paragraph', partTitle: part.part_title, chapterTitle: chapter.chapter_title, paraName: para.para_name });
+          }
+          for (const notion of para.notions || []) {
+            if (comment.granule_type === 'notion' && notion.notion_id === comment.granule_id) {
+              return onNavigateToGranule({
+                type: 'notion',
+                partTitle: part.part_title,
+                chapterTitle: chapter.chapter_title,
+                paraName: para.para_name,
+                notionName: notion.notion_name,
+              });
+            }
+          }
+        }
+      }
+    }
+  };
+
   const panels = [
     { id: 'import', icon: Cloud, title: 'Importer Fichier', description: 'Gérez vos ressources et importez des modules de connaissance.' },
     { id: 'marketplace', icon: ShoppingBag, title: 'Marketplace', description: 'Découvrez et achetez de nouveaux contenus pédagogiques.', discovery: { featureId: 'editor-marketplace', title: 'Marketplace intégré', description: 'Importez des granules pédagogiques directement depuis la bibliothèque communautaire.' } },
     { id: 'vault', icon: Lock, title: 'Coffre-fort', description: 'Accédez à votre bibliothèque personnelle d\'éléments sauvegardés.' },
     { id: 'ai', icon: Sparkles, title: 'XCCM AI', description: 'Votre coach pédagogique intelligent. Audit socratique et accompagnement.', discovery: { featureId: 'editor-ai', title: 'Assistant IA socratique', description: 'Obtenez un feedback pédagogique intelligent et générez du contenu en un clic.' } },
     { id: 'comments', icon: MessageSquare, title: 'Commentaires', description: 'Collaborez et discutez des modifications avec votre équipe.' },
+    { id: 'versions', icon: History, title: 'Versions', description: 'Nommez, comparez et restaurez les versions du projet.' },
     { id: 'info', icon: Info, title: 'Informations', description: 'Détails techniques et métadonnées du projet actuel.' },
     { id: 'settings', icon: Settings, title: 'Paramètres', description: 'Configurez les options d\'export et de publication du projet.' },
     { id: 'exercises', icon: ClipboardList, title: 'Exercices', description: 'Créez et gérez les exercices attachés au granule sélectionné.', discovery: { featureId: 'editor-exercises', title: 'Exercices interactifs', description: 'Créez des QCM, questions ouvertes et exercices de code liés à vos notions.' } },
@@ -179,7 +217,19 @@ const RightPanel = ({
                   comments={comments}
                   onAddComment={onAddComment}
                   onDeleteComment={onDeleteComment}
+                  onUpdateCommentStatus={onUpdateCommentStatus}
+                  canComment={canComment}
+                  anchor={commentAnchor}
+                  getSelection={getCommentSelection}
+                  onOpenAnchor={onNavigateToGranule ? openCommentAnchor : undefined}
                   isFetching={isFetchingComments}
+                />
+              )}
+              {activePanel === 'versions' && (
+                <VersionsPanel
+                  projectName={project?.pr_name || authorProjectName || ''}
+                  currentStructure={structure || []}
+                  onRestored={onStructureChanged}
                 />
               )}
               {activePanel === 'info' && <InfoPanel project={project} structure={structure} />}

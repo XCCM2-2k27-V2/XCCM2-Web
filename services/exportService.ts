@@ -11,7 +11,7 @@ class ExportService {
     return null;
   }
 
-  async exportProject(projectName: string, format: 'pdf' | 'docx' = 'pdf'): Promise<Blob> {
+  async exportProject(projectName: string, format: 'pdf' | 'docx' | 'imscc' = 'pdf'): Promise<Blob> {
     try {
       const token = this.getAuthToken();
       if (!token) throw new Error('Non authentifié');
@@ -49,7 +49,7 @@ class ExportService {
     document.body.removeChild(a);
   }
 
-  async exportAndDownload(projectName: string, format: 'pdf' | 'docx' = 'pdf'): Promise<void> {
+  async exportAndDownload(projectName: string, format: 'pdf' | 'docx' | 'imscc' = 'pdf'): Promise<void> {
     try {
       const blob = await this.exportProject(projectName, format);
       const fileName = `${projectName.replace(/[^a-z0-9]/gi, "_")}.${format}`;

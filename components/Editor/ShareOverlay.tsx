@@ -18,6 +18,7 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
     const [shareLink, setShareLink] = useState('');
     const [copied, setCopied] = useState(false);
     const [inviteEmail, setInviteEmail] = useState('');
+    const [inviteRole, setInviteRole] = useState<'EDITOR' | 'COMMENTATOR' | 'VIEWER'>('EDITOR');
     const [isSending, setIsSending] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
@@ -62,10 +63,12 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
 
             await invitationService.sendInvitation(projectName, {
                 guestEmail: inviteEmail,
+                role: inviteRole,
             });
 
-            setSuccess(`Invitation envoyée à ${inviteEmail}`);
+            setSuccess(`Invitation envoyée à ${inviteEmail} (${inviteRole.toLowerCase()})`);
             setInviteEmail('');
+            setInviteRole('EDITOR');
             fetchInvitations(); // Rafraîchir la liste
 
             // Fermer le message après 3 secondes
@@ -209,6 +212,16 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
                                             className="w-full pl-12 pr-4 py-3.5 bg-white/50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-2xl text-gray-700 dark:text-gray-100 placeholder-gray-400 focus:ring-2 focus:ring-[#99334C] focus:border-transparent outline-none transition-all disabled:opacity-50 font-medium"
                                         />
                                     </div>
+                                    <select
+                                        value={inviteRole}
+                                        onChange={(e) => setInviteRole(e.target.value as 'EDITOR' | 'COMMENTATOR' | 'VIEWER')}
+                                        disabled={isSending}
+                                        className="px-3 py-3.5 bg-white/50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-2xl text-sm font-semibold text-gray-700 dark:text-gray-100"
+                                    >
+                                        <option value="EDITOR">Éditeur</option>
+                                        <option value="COMMENTATOR">Commentateur</option>
+                                        <option value="VIEWER">Lecteur</option>
+                                    </select>
 
                                     <button
                                         onClick={handleInvite}
@@ -284,7 +297,9 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
                                                     </div>
                                                     <div>
                                                         <p className="text-sm font-bold text-gray-900 dark:text-white">{inv.guest_email}</p>
-                                                        <p className="text-xs text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">{inv.role?.toLowerCase() || 'Editor'}</p>
+                                                        <p className="text-xs text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">
+                                                            {inv.role === 'COMMENTATOR' ? 'commentateur' : inv.role === 'VIEWER' ? 'lecteur' : 'éditeur'}
+                                                        </p>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-4">

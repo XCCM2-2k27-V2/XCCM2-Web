@@ -241,6 +241,22 @@ const PreviewPage = () => {
         }
     };
 
+    // Module 9 : paquet IMS Common Cartridge importable dans Moodle / Canvas / autres LMS
+    const handleExportProjectIMSCC = async () => {
+        if (!projectName) return;
+        setIsExporting(true);
+        const toastId = toast.loading("Préparation du paquet LMS (.imscc)...");
+        try {
+            await exportService.exportAndDownload(projectName, 'imscc');
+            toast.success("Paquet IMSCC téléchargé !", { id: toastId });
+        } catch (error) {
+            console.error("Erreur lors de l'export IMSCC:", error);
+            toast.error("Échec de l'export IMSCC", { id: toastId });
+        } finally {
+            setIsExporting(false);
+        }
+    };
+
     const handleCreateTemplate = async () => {
         if (!projectName) return;
         if (!templateData.name.trim()) {
@@ -905,6 +921,22 @@ const PreviewPage = () => {
                                             {isExporting ? 'Génération...' : 'Exporter en DOCX'}
                                         </div>
                                         <div className="text-xs text-gray-500">Format éditable .docx</div>
+                                    </div>
+                                </button>
+
+                                <button
+                                    onClick={handleExportProjectIMSCC}
+                                    disabled={isExporting}
+                                    className="w-full flex items-center gap-3 p-3 hover:bg-[#99334C]/5 rounded-lg transition-colors group text-left disabled:opacity-50"
+                                >
+                                    <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-800 group-hover:bg-amber-700 group-hover:text-white transition-colors">
+                                        {isExporting ? <Loader2 size={18} className="animate-spin" /> : <File size={18} />}
+                                    </div>
+                                    <div>
+                                        <div className="font-medium text-gray-800">
+                                            {isExporting ? 'Génération...' : 'Exporter pour LMS (IMSCC)'}
+                                        </div>
+                                        <div className="text-xs text-gray-500">Moodle, Canvas… (.imscc avec exercices)</div>
                                     </div>
                                 </button>
 

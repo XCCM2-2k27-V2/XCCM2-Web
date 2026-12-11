@@ -46,6 +46,27 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { editorTour } from '@/data/tours/editor.tour';
 import { hasSubstantialHtml, isEmptyEditorHtml, lookupDbHtmlForContext } from '@/lib/editorContentUtils';
 
+/**
+ * Lance une mise à jour du DOM dans une View Transition si le navigateur la supporte.
+ * Si le rendu est trop lent (ex. première compilation en dev), le navigateur abandonne
+ * l'animation ("DOM update timed out") : la mise à jour est quand même appliquée, on
+ * ignore donc ces rejets pour ne pas remonter une erreur non gérée.
+ */
+function runWithViewTransition(update: () => void | Promise<void>): void | Promise<void> {
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void | Promise<void>) => {
+      ready: Promise<void>;
+      finished: Promise<void>;
+      updateCallbackDone: Promise<void>;
+    };
+  };
+  if (!doc.startViewTransition) return update();
+  const transition = doc.startViewTransition(update);
+  transition.ready.catch(() => {});
+  transition.finished.catch(() => {});
+  transition.updateCallbackDone.catch((err) => console.error('Erreur pendant la mise à jour du granule :', err));
+}
+
 export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbedded?: boolean; guestMode?: boolean }) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -63,6 +84,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const {
     projectData,
     comments, setComments,
+    commentRole,
     structure, setStructure,
     isLoading, setIsLoading,
     isSaving, setIsSaving,
@@ -76,6 +98,42 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     fetchComments, // ✅ Needed for real-time
     handleUpdateProjectSettings
   } = useEditorState(projectName, guestMode, isEmbedded);
+
+  const insertCommentInTree = useCallback((list: any[], incoming: any): any[] => {
+    if (list.some((item) => item.comment_id === incoming.comment_id)) return list;
+    if (!incoming.parent_comment_id) return [incoming, ...list];
+    return list.map((item) => {
+      if (item.comment_id === incoming.parent_comment_id) {
+        // Les réponses d'un fil sont affichées dans l'ordre chronologique
+        return { ...item, replies: [...(item.replies || []), incoming] };
+      }
+      if (item.replies?.length) {
+        return { ...item, replies: insertCommentInTree(item.replies, incoming) };
+      }
+      return item;
+    });
+  }, []);
+
+  const removeCommentFromTree = useCallback((list: any[], commentId: string): any[] => {
+    return list
+      .filter((item) => item.comment_id !== commentId)
+      .map((item) => ({
+        ...item,
+        replies: item.replies?.length ? removeCommentFromTree(item.replies, commentId) : [],
+      }));
+  }, []);
+
+  const updateCommentInTree = useCallback((list: any[], updated: any): any[] => {
+    return list.map((item) => {
+      if (item.comment_id === updated.comment_id) {
+        return { ...item, ...updated, replies: item.replies || [] };
+      }
+      if (item.replies?.length) {
+        return { ...item, replies: updateCommentInTree(item.replies, updated) };
+      }
+      return item;
+    });
+  }, []);
 
   // History Hook
   const { addAction, undo, redo, canUndo, canRedo } = useEditorHistory(50); // ✅ Track structural changes
@@ -456,9 +514,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
             setEditorContent(notion.notion_content || '');
             setHasUnsavedChanges(false);
           };
-          // @ts-ignore
-          if (document.startViewTransition) document.startViewTransition(selectUpdate);
-          else await selectUpdate();
+          await runWithViewTransition(selectUpdate);
         }
       }
 
@@ -477,6 +533,43 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const [isResizing, setIsResizing] = useState(false);
   const [isZenMode, setIsZenMode] = useState(false);
   const [tiptapEditor, setTiptapEditor] = useState<any>(null);
+
+  // ── Module 8 : rôle de collaboration et ancrage des commentaires ──
+  // Rôle renvoyé par GET /projects/:name (collaboration_role) ou par GET /comments (role).
+  const collaborationRole: 'OWNER' | 'EDITOR' | 'COMMENTATOR' | 'VIEWER' =
+    projectData?.collaboration_role || (commentRole as any) || 'OWNER';
+  const isReadOnlyRole = !guestMode && (collaborationRole === 'COMMENTATOR' || collaborationRole === 'VIEWER');
+
+  const commentAnchor = useMemo(() => {
+    if (!currentContext) return null;
+    switch (currentContext.type) {
+      case 'notion':
+        return currentContext.notion?.notion_id
+          ? { type: 'notion' as const, id: currentContext.notion.notion_id, label: currentContext.notion.notion_name || currentContext.notionName || '' }
+          : null;
+      case 'paragraph':
+        return currentContext.paraId
+          ? { type: 'paragraph' as const, id: currentContext.paraId, label: currentContext.paraName || '' }
+          : null;
+      case 'chapter':
+        return currentContext.chapterId
+          ? { type: 'chapter' as const, id: currentContext.chapterId, label: currentContext.chapterTitle || '' }
+          : null;
+      case 'part':
+        return currentContext.part?.part_id
+          ? { type: 'part' as const, id: currentContext.part.part_id, label: currentContext.partTitle || '' }
+          : null;
+      default:
+        return null;
+    }
+  }, [currentContext]);
+
+  const getCommentSelection = useCallback(() => {
+    const state = tiptapEditor?.state;
+    if (!state || state.selection.empty) return null;
+    const { from, to } = state.selection;
+    return { text: state.doc.textBetween(from, to, ' '), from, to };
+  }, [tiptapEditor]);
   const lastSaveTimestamp = useRef<number>(0); // ✅ Prevent transition race conditions
   const isSavingInProgress = useRef<boolean>(false); // ✅ Prevent save concurrency
   const contextVersionRef = useRef<number>(0); // ✅ Prevent stale saves during rapid navigation
@@ -1018,20 +1111,21 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     } else if (event === 'COMMENT_ADDED') {
       const incoming = data?.comment;
       if (incoming) {
-        setComments(prev =>
-          prev.some(c => c.comment_id === incoming.comment_id)
-            ? prev
-            : [incoming, ...prev]
-        );
+        setComments((prev) => insertCommentInTree(prev, incoming));
         toast.success('💬 Nouveau commentaire', { icon: '💬' });
+      }
+    } else if (event === 'COMMENT_UPDATED') {
+      const incoming = data?.comment;
+      if (incoming) {
+        setComments((prev) => updateCommentInTree(prev, incoming));
       }
     } else if (event === 'COMMENT_DELETED') {
       const { commentId } = data ?? {};
       if (commentId) {
-        setComments(prev => prev.filter(c => c.comment_id !== commentId));
+        setComments((prev) => removeCommentFromTree(prev, commentId));
       }
     }
-  }, [loadProject, setComments]);
+  }, [insertCommentInTree, loadProject, removeCommentFromTree, setComments, updateCommentInTree]);
 
   const { projectMembers } = useRealtimeSync({
     projectName: projectData?.pr_name || projectName || '',
@@ -1279,9 +1373,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                     setCollabSessionKey((k) => k + 1);
                     setIsMobileTOCOpen(false); // ✅ Auto-close on mobile
                   };
-                  // @ts-ignore
-                  if (document.startViewTransition) document.startViewTransition(update);
-                  else await update();
+                  await runWithViewTransition(update);
                 }}
                 onSelectPart={async (ctx) => {
                   const update = async () => {
@@ -1297,9 +1389,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                     setHasUnsavedChanges(false);
                     setIsMobileTOCOpen(false); // ✅ Auto-close on mobile
                   };
-                  // @ts-ignore
-                  if (document.startViewTransition) document.startViewTransition(update);
-                  else await update();
+                  await runWithViewTransition(update);
                 }}
                 onSelectChapter={async (pName, cTitle, cId) => {
                   const update = async () => {
@@ -1321,9 +1411,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                     setHasUnsavedChanges(false);
                     setIsMobileTOCOpen(false); // ✅ Auto-close on mobile
                   };
-                  // @ts-ignore
-                  if (document.startViewTransition) document.startViewTransition(update);
-                  else await update();
+                  await runWithViewTransition(update);
                 }}
                 onSelectParagraph={async (pName, cTitle, paName, paId) => {
                   const update = async () => {
@@ -1349,9 +1437,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                     setHasUnsavedChanges(false);
                     setIsMobileTOCOpen(false); // ✅ Auto-close on mobile
                   };
-                  // @ts-ignore
-                  if (document.startViewTransition) document.startViewTransition(update);
-                  else await update();
+                  await runWithViewTransition(update);
                 }}
                 onPublishToMarketplace={handlePublishToMarketplace}
                 onCreatePart={handleCreatePart}
@@ -1547,6 +1633,13 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                   </button>
                 </div>
               )}
+              {isReadOnlyRole && (
+                <div className="mx-auto mb-3 max-w-3xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+                  {collaborationRole === 'COMMENTATOR'
+                    ? 'Mode commentateur : vous pouvez lire le cours et ajouter des commentaires, mais pas modifier le contenu.'
+                    : 'Mode lecture seule : vous pouvez consulter ce cours sans le modifier.'}
+                </div>
+              )}
               <EditorArea
                 key={`${collaborationData ? collaborationData.documentId : currentContext?.type + "-" + ((currentContext as any)?.[(currentContext?.type || '') + 'Id'] || 'no-id')}-${collabSessionKey}`}
                 content={editorContent}
@@ -1583,6 +1676,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 saveError={saveError}
                 onRetrySave={() => handleSave(false)}
                 onRefNotion={() => setIsNotionPickerOpen(true)}
+                readOnly={isReadOnlyRole}
               />
             </div>
           )}
@@ -1603,15 +1697,11 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
             const newC = await commentService.addComment(projectName!, c);
             // Dedup: Ably peut livrer le message AVANT que cette réponse HTTP arrive,
             // auquel cas le commentaire est déjà dans le state — on ne l'ajoute pas deux fois.
-            setComments(prev =>
-              prev.some(existing => existing.comment_id === newC.comment_id)
-                ? prev
-                : [newC, ...prev]
-            );
+            setComments((prev) => insertCommentInTree(prev, newC));
           }}
           onDeleteComment={async (id: string) => {
             // Suppression optimiste immédiate côté supprimeur
-            setComments(prev => prev.filter(c => c.comment_id !== id));
+            setComments((prev) => removeCommentFromTree(prev, id));
             try {
               await commentService.deleteComment(projectName!, id);
               // Ably broadcast COMMENT_DELETED → les autres voient la suppression en temps réel
@@ -1621,6 +1711,13 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
               throw err;
             }
           }}
+          onUpdateCommentStatus={async (id: string, status: 'OPEN' | 'RESOLVED') => {
+            const updated = await commentService.updateComment(projectName!, id, { status });
+            setComments((prev) => updateCommentInTree(prev, updated));
+          }}
+          canComment={collaborationRole !== 'VIEWER'}
+          commentAnchor={commentAnchor}
+          getCommentSelection={getCommentSelection}
           project={projectData}
           structure={structure}
           currentContext={currentContext}

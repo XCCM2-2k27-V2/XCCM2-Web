@@ -39,6 +39,7 @@ export interface InvitationResponse {
 
 export interface SendInvitationData {
     guestEmail: string;
+    role?: 'EDITOR' | 'COMMENTATOR' | 'VIEWER';
 }
 
 export interface InvitationDetails {
@@ -46,6 +47,7 @@ export interface InvitationDetails {
     projectName: string;
     projectId: string;
     status: 'Pending' | 'Accepted' | 'Rejected';
+    role?: 'EDITOR' | 'COMMENTATOR' | 'VIEWER';
     inviterName: string;
     inviterEmail: string;
     recipientName: string;
