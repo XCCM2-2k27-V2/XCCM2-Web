@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { AlertCircle, Wifi, Lock, AlertTriangle, RefreshCw, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { ApiError, getFriendlyErrorMessage } from '@/lib/apiHelper';
 
 export type ErrorType = 'network' | 'validation' | 'permission' | 'conflict' | 'unknown';
 
@@ -153,6 +154,40 @@ export const showError = (props: Omit<ErrorToastProps, 'onDismiss'>) => {
         duration: props.retry || props.action ? 8000 : 5000,
         position: 'top-right'
     });
+};
+
+/**
+ * Affiche une erreur d'API sous forme de toast lisible, sans code technique.
+ * Les messages du serveur déjà compréhensibles sont conservés.
+ */
+export const showApiError = (
+    error: any,
+    options: { title?: string; retry?: () => void } = {}
+) => {
+    const raw = String(error?.message ?? '');
+    const isTechnical =
+        !raw || raw.length > 140 ||
+        /^(HTTP \d+|TypeError|Failed to fetch|NetworkError|Load failed|Unexpected token|Timeout)/i.test(raw);
+    const message =
+        error instanceof ApiError || error?.status || isTechnical
+            ? getFriendlyErrorMessage(error)
+            : raw;
+
+    const status: number | undefined = error?.status;
+    let type: ErrorType = 'unknown';
+    let title = options.title ?? 'Une erreur est survenue';
+    if (error?.kind === 'network' || error?.kind === 'timeout') {
+        type = 'network'; title = 'Connexion impossible';
+    } else if (status === 401) {
+        type = 'permission'; title = 'Session expirée';
+    } else if (status === 403) {
+        type = 'permission'; title = 'Accès refusé';
+    } else if (status === 400 || status === 422) {
+        type = 'validation'; title = 'Informations invalides';
+    } else if (status === 409) {
+        type = 'conflict'; title = 'Action impossible';
+    }
+    return showError({ title, message, type, retry: options.retry });
 };
 
 export default ErrorToast;

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus,
   ChevronLeft,
@@ -38,6 +38,8 @@ import { structureService } from '@/services/structureService';
 import { invitationService } from '@/services/invitationService';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
+import { showToast } from '@/components/UI/CustomToast';
+import { showApiError } from '@/components/UI/ErrorToast';
 import { TEMPLATE_DATA, GENERIC_TEMPLATE } from '@/app/templates/TemplateData';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { editHomeTour } from '@/data/tours/edit-home.tour';
@@ -159,7 +161,7 @@ const EditHomePage = () => {
       const projectsData = await projectService.getAllProjects();
       setProjects(projectsData);
     } catch (err: any) {
-      toast.error(err.message || 'Erreur lors du chargement des projets');
+      showApiError(err, { title: 'Chargement impossible', retry: loadProjects });
     } finally {
       setIsLoading(false);
     }
@@ -278,34 +280,56 @@ const EditHomePage = () => {
     }
   };
 
+  // Suppressions en attente (annulables pendant UNDO_DELAY_MS)
+  const pendingDeletions = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const UNDO_DELAY_MS = 6000;
+
   // --- Logique de Suppression ---
   const clickDelete = (project: Project) => {
     setProjectToDelete(project);
     setShowDeleteModal(true);
   };
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     if (!projectToDelete) return;
-    const idToDelete = projectToDelete.pr_id;
-    const nameToDelete = projectToDelete.pr_name;
+    const project = projectToDelete;
+    const index = Math.max(0, projects.findIndex(p => p.pr_id === project.pr_id));
 
-    try {
-      setIsDeleting(true);
-      await projectService.deleteProject(nameToDelete);
-      setProjects(prevProjects => prevProjects.filter(p => p.pr_id !== idToDelete));
-      setShowDeleteModal(false);
-      setProjectToDelete(null);
-      toast.success('Projet supprimé');
-    } catch (err: any) {
-      console.error("Erreur suppression:", err);
-      toast.error(err.message || 'Erreur lors de la suppression');
-      if (err.message && err.message.includes('not found')) {
+    // Le projet disparaît tout de suite de la liste ; la suppression réelle
+    // n'est envoyée au serveur qu'après le délai d'annulation.
+    setProjects(prev => prev.filter(p => p.pr_id !== project.pr_id));
+    setShowDeleteModal(false);
+    setProjectToDelete(null);
+
+    const restore = () =>
+      setProjects(prev => {
+        if (prev.some(p => p.pr_id === project.pr_id)) return prev;
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, project);
+        return next;
+      });
+
+    const timer = setTimeout(async () => {
+      pendingDeletions.current.delete(project.pr_id);
+      try {
+        await projectService.deleteProject(project.pr_name);
+      } catch (err: any) {
+        console.error("Erreur suppression:", err);
+        showApiError(err, { title: 'Suppression impossible' });
         loadProjects();
-        setShowDeleteModal(false);
       }
-    } finally {
-      setIsDeleting(false);
-    }
+    }, UNDO_DELAY_MS);
+    pendingDeletions.current.set(project.pr_id, timer);
+
+    showToast(`« ${project.pr_name} » a été supprimé`, 'success', {
+      label: 'Annuler',
+      onClick: () => {
+        clearTimeout(timer);
+        pendingDeletions.current.delete(project.pr_id);
+        restore();
+        showToast('Suppression annulée', 'info');
+      },
+    }, UNDO_DELAY_MS);
   };
 
   // --- Logique de Renommage ---
