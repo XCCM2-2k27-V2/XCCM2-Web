@@ -632,6 +632,8 @@ const EditHomePage = () => {
                   <thead className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
                     <tr>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Nom du projet</th>
+                      <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Statut</th>
+                      <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Collaborateurs</th>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Modification</th>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Création</th>
                       <th className="px-6 py-4 text-center text-sm font-bold text-gray-700 dark:text-gray-300">Actions</th>
@@ -640,7 +642,7 @@ const EditHomePage = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                     {filteredProjects.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                        <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                           Aucun projet trouvé
                         </td>
                       </tr>
@@ -683,7 +685,39 @@ const EditHomePage = () => {
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 text-gray-600">{formatDate(project.updated_at)}</td>
+                          <td className="px-6 py-4">
+                            <span className={clsx(
+                              "text-xs font-semibold px-2 py-1 rounded-full",
+                              project.is_published ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
+                            )}>
+                              {project.is_published ? 'Publié' : 'Brouillon'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            {project.collaborators && project.collaborators.length > 0 ? (
+                              <div
+                                className="flex items-center gap-2"
+                                title={project.collaborators.map(c => `${c.firstname} ${c.lastname}`).join(', ')}
+                              >
+                                <div className="flex -space-x-2" aria-hidden="true">
+                                  {project.collaborators.slice(0, 3).map(c => (
+                                    <span
+                                      key={c.user_id}
+                                      className="w-7 h-7 rounded-full bg-[#99334C]/10 text-[#99334C] text-[10px] font-bold flex items-center justify-center border-2 border-white"
+                                    >
+                                      {(c.firstname?.[0] ?? '') + (c.lastname?.[0] ?? '')}
+                                    </span>
+                                  ))}
+                                </div>
+                                <span className="text-sm text-gray-600">
+                                  {project.collaborators.length} collaborateur{project.collaborators.length > 1 ? 's' : ''}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-gray-400">Aucun</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-gray-600" title={new Date(project.updated_at).toLocaleString('fr-FR')}>{formatDate(project.updated_at)}</td>
                           <td className="px-6 py-4 text-gray-600">{formatDate(project.created_at)}</td>
                           <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-center gap-2">

@@ -23,6 +23,7 @@ export interface Project {
   invitation_status?: 'Pending' | 'Accepted' | 'Declined' | null;
   invitation_token?: string | null;
   cover_image?: string | null;
+  collaborators?: { user_id: string; firstname: string; lastname: string; role: 'EDITOR' | 'VIEWER' }[];
 }
 
 // ... (autres interfaces)
