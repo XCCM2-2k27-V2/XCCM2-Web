@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
 import type { Part } from '@/services/structureService';
 import type { EditorContext, GranuleType } from './useEditorState';
+import type { SaveMode } from './useEditorPersistence';
 import {
   parseSynapseDocId,
   resolveGranuleById,
@@ -25,26 +26,39 @@ interface Options {
   setCurrentContext: (ctx: EditorContext) => void;
   setEditorContent: (html: string) => void;
   setHasUnsavedChanges: (v: boolean) => void;
-  save: (isAuto?: boolean) => Promise<void>;
+  /** Renvoie false si le texte n'a pas pu être enregistré. */
+  save: (mode?: SaveMode) => Promise<boolean>;
   markContextChanged: () => void;
   /** Appelé après chaque changement de granule (fermer le menu mobile…). */
   onNavigated?: () => void;
   onRemountEditor?: () => void;
+  /** Navigation annulée : le texte du granule courant n'a pas pu être enregistré. */
+  onBlocked?: () => void;
 }
 
 /**
  * Ouverture d'un granule dans l'éditeur, quel que soit le point d'entrée
  * (table des matières, carte mentale, présence, exercices, import).
+ *
+ * Avec saveFirst, on ne quitte jamais un granule dont le texte n'a pas pu être
+ * enregistré (hors ligne, erreur serveur) : il serait perdu.
  */
 export function useGranuleNavigation(o: Options) {
   // Valeurs lues au moment de l'appel, pas à la création du callback
   const latest = useRef(o);
   latest.current = o;
 
+  /** Renvoie false si la navigation a été bloquée. */
   const open = useCallback(async (resolved: ResolvedGranule, opts: SelectOptions = {}) => {
-    const apply = async () => {
+    if (opts.saveFirst && latest.current.hasUnsavedChanges) {
+      const saved = await latest.current.save('navigate');
+      if (!saved) {
+        latest.current.onBlocked?.();
+        return false;
+      }
+    }
+    const apply = () => {
       const cur = latest.current;
-      if (opts.saveFirst && cur.hasUnsavedChanges) await cur.save(true);
       cur.markContextChanged();
       cur.setCurrentContext(resolved.context);
       cur.setEditorContent(resolved.content);
@@ -52,18 +66,18 @@ export function useGranuleNavigation(o: Options) {
       if (opts.remountEditor) cur.onRemountEditor?.();
       cur.onNavigated?.();
     };
-    const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     if (opts.animate && doc.startViewTransition) doc.startViewTransition(apply);
-    else await apply();
+    else apply();
+    return true;
   }, []);
 
-  /** Ouvre un granule par son identifiant. Renvoie false s'il est introuvable. */
+  /** Ouvre un granule par son identifiant. Renvoie false s'il est introuvable ou si la navigation est bloquée. */
   const selectGranule = useCallback(async (type: GranuleType, id: string, opts?: SelectOptions) => {
     const { structure, projectName } = latest.current;
     const resolved = resolveGranuleById(structure, type, id, projectName);
     if (!resolved) return false;
-    await open(resolved, opts);
-    return true;
+    return open(resolved, opts);
   }, [open]);
 
   /** Ouvre un granule désigné par les titres de ses ancêtres. */
@@ -71,11 +85,10 @@ export function useGranuleNavigation(o: Options) {
     const { structure, projectName } = latest.current;
     const resolved = resolveGranuleByTitles(structure, titles, projectName);
     if (!resolved) return false;
-    await open(resolved, opts);
-    return true;
+    return open(resolved, opts);
   }, [open]);
 
-  /** Ouvre le granule d'un document collaboratif (« notion-<id> », « part-<id> »). */
+  /** Ouvre le granule d'un document collaboratif (« notion-<id> », « chapter-<id> »…). */
   const selectSynapseDoc = useCallback(async (docId: string, opts?: SelectOptions) => {
     const target = parseSynapseDocId(docId);
     if (!target) return false;

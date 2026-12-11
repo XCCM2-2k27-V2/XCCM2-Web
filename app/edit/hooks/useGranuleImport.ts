@@ -22,9 +22,8 @@ interface Options {
   loadProject: (isSilent?: boolean) => Promise<Part[] | null>;
   setPendingGranule: Dispatch<SetStateAction<PendingGranule>>;
   setPulsingId: Dispatch<SetStateAction<string | null>>;
-  hasUnsavedChanges: boolean;
-  save: (isAuto?: boolean) => Promise<void>;
-  openResolved: (resolved: ResolvedGranule, opts?: SelectOptions) => Promise<void>;
+  /** Renvoie false si la navigation a été bloquée (texte non enregistré). */
+  openResolved: (resolved: ResolvedGranule, opts?: SelectOptions) => Promise<boolean>;
 }
 
 /**
@@ -258,9 +257,8 @@ export function useGranuleImport(o: Options) {
       if (target && updatedStructure) {
         const resolved = resolveGranuleByTitles(updatedStructure, { type: 'notion', ...target }, projectName);
         if (resolved) {
-          // Enregistrement en arrière-plan, sans attendre (évite de figer l'interface)
-          if (o.hasUnsavedChanges) o.save(true);
-          await o.openResolved(resolved, { animate: true });
+          // Le granule quitté est enregistré d'abord ; en cas d'échec on y reste
+          await o.openResolved(resolved, { animate: true, saveFirst: true, remountEditor: true });
         }
       }
     } catch (err: any) {

@@ -2,7 +2,12 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, renderHook, act } from '@testing-library/react';
 
-vi.mock('@/components/Editor/TiptapEditor', () => ({ default: () => <div>tiptap</div> }));
+// Le panneau d'édition de la carte : une zone de texte suffit pour simuler la frappe
+vi.mock('@/components/Editor/TiptapEditor', () => ({
+  default: (p: { onChange?: (v: string) => void }) => (
+    <textarea aria-label="drawer-editor" onChange={(e) => p.onChange?.(e.target.value)} />
+  ),
+}));
 vi.mock('@/components/Editor/EditorToolBar', () => ({ default: () => <div>toolbar</div> }));
 vi.mock('@/services/exerciseService', () => ({ exerciseService: { getExercises: vi.fn().mockResolvedValue([]) } }));
 vi.mock('next-intl', () => ({ useTranslations: () => (k: string) => k }));
@@ -138,5 +143,58 @@ describe('carte mentale : sélection et vue conservées', () => {
     expect(container.querySelector('[data-node-id="c1"]')).toBeNull();
     unmount();
     expect(onViewChange).toHaveBeenCalledWith({ transform: { x: 12, y: 34, scale: 1.5 }, collapsed: ['p1'], selectedId: 'p1' });
+  });
+});
+
+describe('carte mentale : le texte du panneau d\u2019édition n\u2019est jamais perdu', () => {
+  const openDrawer = (props: ReturnType<typeof mapProps> & { readOnly?: boolean }, ref: React.RefObject<any>) => {
+    render(<MindMapWorkspace ref={ref} {...props} selectedGranuleId="n1" />);
+    fireEvent.doubleClick(screen.getByTitle('Définition'));
+  };
+
+  it('flushDraft (Ctrl+S, Alt+M, Échap, « Fermer Vue ») enregistre le texte tapé, une seule fois', async () => {
+    const props = { ...mapProps(), onSaveContent: vi.fn().mockResolvedValue(true) };
+    const ref = React.createRef<any>();
+    openDrawer(props, ref);
+    await act(async () => { await Promise.resolve(); });
+    fireEvent.change(await screen.findByLabelText('drawer-editor'), { target: { value: '<p>nouveau</p>' } });
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await ref.current.flushDraft(); });
+    expect(ok).toBe(true);
+    expect(props.onSaveContent).toHaveBeenCalledWith('n1', '<p>nouveau</p>');
+    await act(async () => { await ref.current.flushDraft(); });
+    expect(props.onSaveContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('en cas d\u2019échec, renvoie false et garde le brouillon pour réessayer', async () => {
+    const props = { ...mapProps(), onSaveContent: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true) };
+    const ref = React.createRef<any>();
+    openDrawer(props, ref);
+    fireEvent.change(await screen.findByLabelText('drawer-editor'), { target: { value: '<p>x</p>' } });
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await ref.current.flushDraft(); });
+    expect(ok).toBe(false);
+    await act(async () => { ok = await ref.current.flushDraft(); });
+    expect(ok).toBe(true);
+    expect(props.onSaveContent).toHaveBeenCalledTimes(2);
+  });
+
+  it('sans modification, rien n\u2019est envoyé', async () => {
+    const props = mapProps();
+    const ref = React.createRef<any>();
+    render(<MindMapWorkspace ref={ref} {...props} selectedGranuleId="n1" />);
+    let ok: boolean | undefined;
+    await act(async () => { ok = await ref.current.flushDraft(); });
+    expect(ok).toBe(true);
+    expect(props.onSaveContent).not.toHaveBeenCalled();
+  });
+
+  it('un lecteur seul ne peut pas ouvrir le panneau d\u2019édition', async () => {
+    const ref = React.createRef<any>();
+    openDrawer({ ...mapProps(), readOnly: true }, ref);
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByLabelText('drawer-editor')).toBeNull();
   });
 });

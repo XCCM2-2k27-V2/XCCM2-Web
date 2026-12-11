@@ -32,7 +32,7 @@ import EditorArea from '@/components/Editor/EditorArea';
 import RightPanel from '@/components/Editor/RightPanel';
 import ShareOverlay from '@/components/Editor/ShareOverlay';
 import PublishToMarketplaceModal from '@/components/Editor/PublishToMarketplaceModal';
-import { MindMapWorkspace } from '@/components/Editor/MindMapWorkspace';
+import { MindMapWorkspace, type MindMapWorkspaceHandle } from '@/components/Editor/MindMapWorkspace';
 import { NotionMentionPicker } from '@/components/Editor/NotionMentionPicker';
 import { NotionHistoryPanel } from '@/components/Editor/NotionHistoryPanel';
 import EditorHeader from './components/EditorHeader';
@@ -48,9 +48,8 @@ import { granuleRevisionService, type BlameMap } from '@/services/granuleRevisio
 import { useOnboarding } from '@/context/OnboardingContext';
 import { editorTour } from '@/data/tours/editor.tour';
 import { hasSubstantialHtml, isEmptyEditorHtml, lookupDbHtmlForContext } from '@/lib/editorContentUtils';
-import { structureService } from '@/services/structureService';
 import { contextGranuleId, findGranuleTitle, flattenNotions, resolveGranuleById } from './lib/granuleLookup';
-import { applyFormatCommand, editorPlaceholder, pickAndInsertImage } from './lib/editorCommands';
+import { applyFormatCommand, editorCan, editorPlaceholder, pickAndInsertImage } from './lib/editorCommands';
 import '../../styles/view-transitions.css';
 
 export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbedded?: boolean; guestMode?: boolean }) {
@@ -86,6 +85,8 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     editorPositionRef, mindMapViewRef,
   } = useEditorState(projectName, guestMode, isEmbedded);
   const projectLabel = projectData?.pr_name || '';
+  /** Invité en lecture seule : l'éditeur n'accepte aucune modification. */
+  const isReadOnly = !guestMode && projectData?.user_role === 'VIEWER';
 
   // Historique des changements de structure (annuler / rétablir)
   const { addAction, undo, redo, canUndo, canRedo } = useEditorHistory(50);
@@ -110,6 +111,8 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const editorRef = useRef<HTMLDivElement>(null);
   /** Zone qui défile autour de l'éditeur (position retrouvée au retour de la carte). */
   const editorScrollRef = useRef<HTMLElement>(null);
+  /** Carte mentale ouverte : son brouillon est enregistré par Ctrl+S et avant fermeture. */
+  const mindMapRef = useRef<MindMapWorkspaceHandle>(null);
   const sidebar = useSidebarResize(320);
 
   const allNotions = useMemo(() => flattenNotions(structure), [structure]);
@@ -142,9 +145,23 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     isImporting,
     synapseDocId: collab.synapseDocId,
     synapseSynced: collab.isSynced,
+    readOnly: isReadOnly,
+    tiptapEditor,
+    remountEditor,
     onSaved: refreshBlame,
   });
-  const { handleSave, saveError, markContextChanged, markSavedNow, agentSessionActiveRef } = persistence;
+  const { handleSave, saveGranuleHtml, saveError, markContextChanged, markSavedNow, agentSessionActiveRef } = persistence;
+
+  /** Le granule n'a pas pu être enregistré : on y reste pour ne pas perdre le texte. */
+  const warnUnsavedBlocked = useCallback(() => {
+    const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+    toast.error(
+      offline
+        ? "Hors ligne : ce granule n'est pas encore enregistré. Vous y restez jusqu'au retour du réseau."
+        : "L'enregistrement a échoué : vous restez sur ce granule pour ne pas perdre votre texte. Réessayez.",
+      { id: 'unsaved-blocked' },
+    );
+  }, []);
 
   // État affiché dans l'en-tête : réseau, enregistrement, collaboration
   const { status: syncStatus, isOnline } = useEditorSyncStatus({
@@ -158,7 +175,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   // Retour du réseau : enregistrer tout de suite ce qui ne l'a pas été
   const wasOnline = useRef(isOnline);
   useEffect(() => {
-    if (isOnline && !wasOnline.current && (hasUnsavedChanges || saveError)) handleSave(true);
+    if (isOnline && !wasOnline.current && (hasUnsavedChanges || saveError)) handleSave('auto');
     wasOnline.current = isOnline;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline]);
@@ -179,11 +196,15 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     markContextChanged,
     onNavigated: () => setIsMobileTOCOpen(false),
     onRemountEditor: remountEditor,
+    onBlocked: warnUnsavedBlocked,
   });
+
+  /** Options de toute navigation lancée par l'utilisateur : on enregistre d'abord. */
+  const userNavigation = { saveFirst: true, animate: true, remountEditor: true } as const;
 
   /** Sélection depuis la table des matières : enregistre puis ouvre avec animation. */
   const selectFromToc = (type: GranuleType, id: string | undefined) => {
-    if (id) selectGranule(type, id, { saveFirst: true, animate: true, remountEditor: type === 'notion' });
+    if (id) selectGranule(type, id, userNavigation);
   };
 
   // Retour de la carte mentale : curseur et défilement retrouvés (même granule)
@@ -201,7 +222,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
       const user = collab.connectedUsers.find((u) => u.id === member.userId);
       if (user?.cursor) { collab.scrollToUserCursor(user); return; }
     }
-    if (member.granuleId) selectSynapseDoc(member.granuleId);
+    if (member.granuleId) selectSynapseDoc(member.granuleId, { saveFirst: true, animate: true, remountEditor: true });
   }, [collab, selectSynapseDoc]);
 
   // ── Import et actions sur la structure ─────────────────────────────────────
@@ -213,8 +234,6 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     loadProject,
     setPendingGranule,
     setPulsingId,
-    hasUnsavedChanges,
-    save: handleSave,
     openResolved,
   });
   const { handleRename, handleReorder, handleMove } = useStructureActions({
@@ -276,7 +295,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
 
   // ── Raccourcis et commandes ────────────────────────────────────────────────
   useEditorCommands({
-    onSave: () => handleSave(),
+    onSave: () => saveShortcut(),
     onPreview: () => { if (!isEmbedded) router.push(`/preview?projectName=${projectName}`); },
     onShare: () => { if (!isEmbedded) setShowShareOverlay(true); },
     onExport: () => { if (!isEmbedded) router.push(`/preview?projectName=${projectName}`); },
@@ -285,8 +304,24 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     onShowShortcuts: () => setRightPanel('tutorial'),
   });
 
+  /** Ouvre la carte après avoir enregistré le texte en cours (sinon la carte montrerait l'ancien). */
+  const openMindMapSafely = async () => {
+    if (isMindMapOpen) return;
+    if (hasUnsavedChanges && !(await handleSave('navigate'))) {
+      warnUnsavedBlocked();
+      return;
+    }
+    openMindMap(tiptapEditor, editorScrollRef.current);
+  };
+  /** Ferme la carte après avoir enregistré le texte de son panneau d'édition. */
+  const closeMindMapSafely = async () => {
+    if (mindMapRef.current && !(await mindMapRef.current.flushDraft())) return;
+    closeMindMap();
+  };
   /** Bascule éditeur <-> carte mentale, en mémorisant la position dans le texte. */
-  const toggleMindMap = () => (isMindMapOpen ? closeMindMap() : openMindMap(tiptapEditor, editorScrollRef.current));
+  const toggleMindMap = () => (isMindMapOpen ? closeMindMapSafely() : openMindMapSafely());
+  /** Ctrl+S : dans la carte, enregistre le texte du panneau d'édition. */
+  const saveShortcut = () => (isMindMapOpen && mindMapRef.current ? mindMapRef.current.flushDraft() : handleSave('manual'));
   const togglePanel = (id: string) => setRightPanel((prev) => (prev === id ? null : id));
 
   /** Ouvre la notion précédente ou suivante dans l'ordre du cours. */
@@ -302,7 +337,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   // Ctrl+K et Alt+Z sont globaux : hooks/useGlobalKeyboardShortcuts.ts
   useKeyboardShortcuts({
     ...shortcutsFromCatalog({
-      save: { handler: () => handleSave(), allowInInputs: true },
+      save: { handler: () => { saveShortcut(); }, allowInInputs: true },
       // Hors du texte : dans le texte, Ctrl+Z annule la frappe (géré par l'éditeur)
       undoStructure: () => undo(),
       redoStructure: () => redo(),
@@ -310,7 +345,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
       escape: {
         enabled: isMindMapOpen || isZenMode,
         allowInInputs: false,
-        handler: () => (isMindMapOpen ? closeMindMap() : setIsZenMode(false)),
+        handler: () => (isMindMapOpen ? closeMindMapSafely() : setIsZenMode(false)),
       },
       mindMap: { handler: toggleMindMap, allowInInputs: true },
       prevNotion: { handler: () => goToSiblingNotion(-1), allowInInputs: true },
@@ -475,7 +510,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
               syncStatus={guestMode ? undefined : syncStatus}
               lastSavedAt={persistence.lastSavedAt}
               saveError={saveError}
-              onRetrySave={() => handleSave(false)}
+              onRetrySave={() => handleSave('manual')}
               onToggleMobileTOC={() => setIsMobileTOCOpen((prev) => !prev)}
               isMindMapOpen={isMindMapOpen}
               onToggleMindMap={toggleMindMap}
@@ -489,52 +524,47 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
           {!isMindMapOpen && (
             <EditorToolbar
               onInsertImage={() => pickAndInsertImage(tiptapEditor)}
-              onFormatChange={(cmd) => applyFormatCommand(tiptapEditor, cmd)}
-              onFontChange={(e) => setTextFormat((prev) => ({ ...prev, font: e.target.value }))}
-              onFontSizeChange={(e) => setTextFormat((prev) => ({ ...prev, fontSize: e.target.value }))}
+              onFormatChange={(cmd) => {
+                if (cmd.startsWith('color:')) setTextFormat((prev) => ({ ...prev, color: cmd.slice('color:'.length) }));
+                applyFormatCommand(tiptapEditor, cmd);
+              }}
+              onFontChange={(e) => {
+                const font = e.target.value;
+                setTextFormat((prev) => ({ ...prev, font }));
+                applyFormatCommand(tiptapEditor, `font:${font}`);
+              }}
+              onFontSizeChange={(e) => {
+                const fontSize = e.target.value;
+                setTextFormat((prev) => ({ ...prev, fontSize }));
+                applyFormatCommand(tiptapEditor, `size:${fontSize}`);
+              }}
               onChatToggle={() => setRightPanel((prev) => (prev === 'ai' ? null : 'ai'))}
               textFormat={textFormat}
-              disabled={!currentContext}
+              disabled={!currentContext || isReadOnly}
               isZenMode={isZenMode}
               onToggleZen={() => setIsZenMode((prev) => !prev)}
-              onUndo={undo}
-              onRedo={redo}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              onToggleMindMap={() => openMindMap(tiptapEditor, editorScrollRef.current)}
+              // Le texte d'abord (frappe), sinon la structure (déplacement, renommage…)
+              onUndo={() => (editorCan(tiptapEditor, 'undo') ? applyFormatCommand(tiptapEditor, 'undo') : undo())}
+              onRedo={() => (editorCan(tiptapEditor, 'redo') ? applyFormatCommand(tiptapEditor, 'redo') : redo())}
+              canUndo={canUndo || editorCan(tiptapEditor, 'undo')}
+              canRedo={canRedo || editorCan(tiptapEditor, 'redo')}
+              onToggleMindMap={openMindMapSafely}
             />
           )}
 
           <main id="editor-area" ref={editorScrollRef} className={`flex-1 overflow-y-auto relative flex flex-col ${isMindMapOpen ? 'bg-transparent' : 'bg-gray-50/50 p-4 lg:p-12'}`}>
-            {isMindMapOpen ? (
+            {isMindMapOpen && (
               <MindMapWorkspace
+                ref={mindMapRef}
                 projectName={projectData?.pr_name || projectName || ''}
                 projectId={projectData?.pr_id || ''}
                 parts={structure as any[]}
-                onClose={closeMindMap}
+                onClose={closeMindMapSafely}
+                readOnly={isReadOnly}
                 selectedGranuleId={contextGranuleId(currentContext) ?? null}
                 initialView={mindMapViewRef.current}
                 onViewChange={(view) => { mindMapViewRef.current = view; }}
-                onSaveContent={async (granuleId: string, html: string) => {
-                  if (!projectName) return;
-                  const type = (['notion', 'paragraph', 'chapter', 'part'] as GranuleType[])
-                    .find((t) => resolveGranuleById(structure, t, granuleId, projectLabel));
-                  if (!type) return;
-                  const field = { part: 'part_intro', chapter: 'chapter_intro', paragraph: 'para_intro', notion: 'notion_content' }[type];
-                  try {
-                    await structureService.updateGranuleById(projectName, granuleId, { [field]: html, force_ydoc: true });
-                    // Le granule modifié est ouvert dans l'éditeur : afficher le nouveau contenu
-                    if (contextGranuleId(currentContext) === granuleId) {
-                      setEditorContent(html);
-                      setHasUnsavedChanges(false);
-                      remountEditor();
-                    }
-                    await loadProject(true);
-                    toast.success('Contenu enregistré');
-                  } catch (err: any) {
-                    toast.error(err?.message || "Échec de l'enregistrement");
-                  }
-                }}
+                onSaveContent={saveGranuleHtml}
                 onUpdateContext={(type: string, id: string) => {
                   if (type === 'project') return;
                   selectGranule(type as GranuleType, id, { saveFirst: true });
@@ -547,37 +577,39 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 onDelete={(type: string, id: string, title: string) => handleDelete(type as any, id, title)}
                 onMove={handleMove}
               />
-            ) : (
-              <div className="max-w-4xl mx-auto min-h-full w-full">
-                {notionId && (
-                  <BlameBadge entry={blameMap[notionId]} onOpenHistory={() => setShowHistoryPanel(true)} />
-                )}
-                <EditorArea
-                  key={editorKey}
-                  content={editorContent}
-                  textFormat={textFormat}
-                  onChange={(val, meta) => {
-                    setEditorContent(val);
-                    // Contenu chargé ou modifié par un autre auteur : déjà enregistré de son côté
-                    if (meta?.isRemote) return;
-                    // Éditeur vidé alors que la base contient du texte : pas une vraie modification
-                    const dbHtml = lookupDbHtmlForContext(structure, currentContext);
-                    if (isEmptyEditorHtml(val) && hasSubstantialHtml(dbHtml)) return;
-                    setHasUnsavedChanges(true);
-                  }}
-                  onEditorReady={setTiptapEditor}
-                  onDrop={importer.handleDropGranule}
-                  editorRef={editorRef}
-                  placeholder={editorPlaceholder(currentContext?.type, structure.length > 0)}
-                  collaboration={collab.collaborationData}
-                  socraticFeedback={mappedSocraticFeedback as any}
-                  currentContext={currentContext}
-                  saveError={saveError}
-                  onRetrySave={() => handleSave(false)}
-                  onRefNotion={() => setIsNotionPickerOpen(true)}
-                />
-              </div>
             )}
+            {/* L'éditeur reste monté sous la carte : un texte modifié dans la carte
+                est écrit dans le document collaboratif ouvert (voir saveGranuleHtml). */}
+            <div className={`max-w-4xl mx-auto min-h-full w-full ${isMindMapOpen ? 'hidden' : ''}`} aria-hidden={isMindMapOpen || undefined}>
+              {notionId && (
+                <BlameBadge entry={blameMap[notionId]} onOpenHistory={() => setShowHistoryPanel(true)} />
+              )}
+              <EditorArea
+                key={editorKey}
+                content={editorContent}
+                textFormat={textFormat}
+                onChange={(val, meta) => {
+                  setEditorContent(val);
+                  // Contenu chargé ou modifié par un autre auteur : déjà enregistré de son côté
+                  if (meta?.isRemote || isReadOnly) return;
+                  // Éditeur vidé alors que la base contient du texte : pas une vraie modification
+                  const dbHtml = lookupDbHtmlForContext(structure, currentContext);
+                  if (isEmptyEditorHtml(val) && hasSubstantialHtml(dbHtml)) return;
+                  setHasUnsavedChanges(true);
+                }}
+                onEditorReady={setTiptapEditor}
+                onDrop={isReadOnly ? () => {} : importer.handleDropGranule}
+                editorRef={editorRef}
+                readOnly={isReadOnly}
+                placeholder={editorPlaceholder(currentContext?.type, structure.length > 0)}
+                collaboration={collab.collaborationData}
+                socraticFeedback={mappedSocraticFeedback as any}
+                currentContext={currentContext}
+                saveError={saveError}
+                onRetrySave={() => handleSave('manual')}
+                onRefNotion={() => setIsNotionPickerOpen(true)}
+              />
+            </div>
           </main>
         </div>
 
@@ -627,7 +659,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
               setEditorContent(content);
               setHasUnsavedChanges(true);
             }}
-            onNavigateToGranule={(ctx: any) => selectByTitles(ctx)}
+            onNavigateToGranule={(ctx: any) => selectByTitles(ctx, userNavigation)}
           />
         )}
 

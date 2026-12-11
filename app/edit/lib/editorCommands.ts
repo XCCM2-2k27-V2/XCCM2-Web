@@ -7,6 +7,15 @@ export function applyFormatCommand(editor: any, cmd: string) {
     chain.setColor(cmd.split(':')[1]).run();
     return;
   }
+  // Police et taille : appliquées à la sélection (focus() la restaure après le clic sur la liste)
+  if (cmd.startsWith('font:')) {
+    chain.setFontFamily(cmd.slice('font:'.length)).run();
+    return;
+  }
+  if (cmd.startsWith('size:')) {
+    chain.setFontSize(cmd.slice('size:'.length)).run();
+    return;
+  }
 
   switch (cmd) {
     case 'bold': chain.toggleBold().run(); break;
@@ -24,6 +33,16 @@ export function applyFormatCommand(editor: any, cmd: string) {
     case 'undo': chain.undo().run(); break;
     case 'redo': chain.redo().run(); break;
     default: console.warn('Unknown command:', cmd);
+  }
+}
+
+/** L'éditeur peut-il annuler / rétablir une frappe ? (false si la commande n'existe pas) */
+export function editorCan(editor: any, action: 'undo' | 'redo'): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  try {
+    return !!editor.can()[action]?.();
+  } catch {
+    return false;
   }
 }
 

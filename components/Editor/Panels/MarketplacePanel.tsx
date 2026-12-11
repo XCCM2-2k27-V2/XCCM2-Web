@@ -42,8 +42,15 @@ const MarketplacePanel: React.FC<MarketplacePanelProps> = ({ onDragStart }) => {
         loadItems();
     };
 
-    const handleDownload = async (item: MarketplaceItem) => {
-        await marketplaceService.recordDownload(item.id);
+    /** Un granule glissé dans le cours compte comme un téléchargement (une fois par session). */
+    const countedDownloads = React.useRef(new Set<string>());
+    const handleDragStart = (e: React.DragEvent, granule: GranuleData) => {
+        onDragStart(e, granule);
+        if (countedDownloads.current.has(granule.id)) return;
+        countedDownloads.current.add(granule.id);
+        marketplaceService.recordDownload(granule.id)
+            .then(() => setItems(prev => prev.map(i => i.id === granule.id ? { ...i, downloads: (i.downloads || 0) + 1 } : i)))
+            .catch(() => countedDownloads.current.delete(granule.id));
     };
 
     // Convertir MarketplaceItem en GranuleData
@@ -119,10 +126,10 @@ const MarketplacePanel: React.FC<MarketplacePanelProps> = ({ onDragStart }) => {
                         <Loader2 className="w-8 h-8 text-[#99334C] mx-auto mb-3 animate-spin" />
                         <p className="text-gray-400 text-sm">Chargement de la marketplace...</p>
                     </div>
-                ) : marketplaceGranules.length > 0 ? (
-                    marketplaceGranules.map((granule) => (
-                        <div key={granule.id} onClick={() => items.find(i => i.id === granule.id) && handleDownload(items.find(i => i.id === granule.id)!)}>
-                            <Granule granule={granule} onDragStart={onDragStart} />
+                ) : filteredGranules.length > 0 ? (
+                    filteredGranules.map((granule) => (
+                        <div key={granule.id}>
+                            <Granule granule={granule} onDragStart={handleDragStart} />
                         </div>
                     ))
                 ) : (

@@ -3,7 +3,7 @@
  */
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo, forwardRef, useImperativeHandle } from 'react';
 import {
     X, FileText, BookOpen, Layout, AlignLeft,
     HelpCircle, GitFork, Minimize2, ZoomIn, ZoomOut, RotateCcw,
@@ -403,8 +403,11 @@ export interface MindMapWorkspaceProps {
     projectId: string;
     parts: any[];
     onClose: () => void;
-    onSaveContent: (granuleId: string, html: string) => void;
-    
+    /** Enregistre le texte du panneau d'édition. false = échec (le texte reste dans le panneau). */
+    onSaveContent: (granuleId: string, html: string) => Promise<boolean | void> | boolean | void;
+    /** Lecteur seul : pas de panneau d'édition. */
+    readOnly?: boolean;
+
     // CRUD propagation
     onUpdateContext: (type: string, id: string) => void;
     onCreatePart: (partTitle?: string) => void;
@@ -424,16 +427,64 @@ export interface MindMapWorkspaceProps {
     onViewChange?: (view: MindMapViewState) => void;
 }
 
-export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
-    projectName, projectId, parts, onClose, onSaveContent,
+/** Actions de la carte appelées par l'éditeur (Ctrl+S, fermeture, Alt+M). */
+export interface MindMapWorkspaceHandle {
+    /**
+     * Enregistre le texte du panneau d'édition s'il a été modifié.
+     * Renvoie false si l'enregistrement a échoué : ne pas fermer la carte.
+     */
+    flushDraft: () => Promise<boolean>;
+}
+
+/** Texte du panneau d'édition en cours de saisie. */
+interface DrawerDraft { granuleId: string; html: string; dirty: boolean; }
+
+export const MindMapWorkspace = forwardRef<MindMapWorkspaceHandle, MindMapWorkspaceProps>(function MindMapWorkspace({
+    projectName, projectId, parts, onClose, onSaveContent, readOnly = false,
     onUpdateContext, onCreatePart, onCreateChapter, onCreateParagraph, onCreateNotion, onRename, onDelete, onMove,
     selectedGranuleId = null, initialView = null, onViewChange
-}) => {
+}, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [transform, setTransformState] = useState(initialView?.transform ?? { x: 0, y: 100, scale: DEFAULT_SCALE });
     const [isPanning, setIsPanning] = useState(false);
     const [panStart, setPanStart] = useState({ x: 0, y: 0, tx: 0, ty: 0 });
     const [editingNode, setEditingNode] = useState<NodeDef | null>(null);
+
+    // Brouillon du panneau d'édition : jamais perdu par Ctrl+S, Alt+M, Échap ou « Fermer Vue »
+    const draftRef = useRef<DrawerDraft | null>(null);
+    const onSaveContentRef = useRef(onSaveContent);
+    onSaveContentRef.current = onSaveContent;
+    const flushDraft = useCallback(async () => {
+        const draft = draftRef.current;
+        if (!draft || !draft.dirty) return true;
+        const html = draft.html;
+        const ok = (await onSaveContentRef.current(draft.granuleId, html)) !== false;
+        // Texte retapé pendant l'envoi : il reste à enregistrer
+        if (ok && draftRef.current === draft && draft.html === html) draft.dirty = false;
+        return ok;
+    }, []);
+    useImperativeHandle(ref, () => ({ flushDraft }), [flushDraft]);
+
+    /** Ouvre le panneau d'édition (après avoir enregistré celui en cours). */
+    const openDrawer = useCallback(async (node: NodeDef) => {
+        if (readOnly) return;
+        if (!(await flushDraft())) return;
+        draftRef.current = { granuleId: node.granuleId, html: node.editContent || '', dirty: false };
+        setEditingNode(node);
+    }, [readOnly, flushDraft]);
+
+    /** Ferme le panneau sans enregistrer (confirmation si du texte serait perdu). */
+    const discardDrawer = useCallback(() => {
+        if (draftRef.current?.dirty && !window.confirm('Abandonner les modifications non enregistrées ?')) return;
+        draftRef.current = null;
+        setEditingNode(null);
+    }, []);
+
+    const saveDrawer = useCallback(async () => {
+        if (!(await flushDraft())) return;
+        draftRef.current = null;
+        setEditingNode(null);
+    }, [flushDraft]);
     // Nœuds repliés retrouvés, sauf les ancêtres du granule ouvert (il doit rester visible)
     const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(() => {
         const ancestors = new Set(granuleAncestorIds(parts, selectedGranuleId));
@@ -546,7 +597,7 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
 
                 {nodes.map(node => (
                     <MapNode key={node.id} node={node} transform={transform} 
-                        onDoubleClick={setEditingNode} 
+                        onDoubleClick={openDrawer}
                         onToggleCollapse={(id, e) => { e.stopPropagation(); setCollapsedNodes(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; }); }}
                         onContextMenu={(e, n) => setContextMenu({ x: e.clientX, y: e.clientY, node: n })}
                         onDragStart={(e, n) => setDraggedNode(n)}
@@ -581,7 +632,7 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
                             <span className="text-[10px] font-bold text-[#99334C] uppercase tracking-wider">{editingNode.type}</span>
                             <h3 className="text-base font-bold text-gray-900 dark:text-white truncate mt-0.5">{editingNode.label}</h3>
                         </div>
-                        <button onClick={() => setEditingNode(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg text-gray-500 transition-colors">
+                        <button onClick={discardDrawer} aria-label="Fermer sans enregistrer" className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg text-gray-500 transition-colors">
                             <X size={18} />
                         </button>
                     </div>
@@ -613,19 +664,23 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
                             </div>
                         )}
                         <div className="w-full max-w-[500px] border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 p-4 mb-4" style={{ minHeight: '300px' }}>
-                            <TiptapEditor 
-                               content={editingNode.editContent || ''} 
-                               onChange={(v: string) => { editingNode.editContent = v }}
+                            <TiptapEditor
+                               key={editingNode.id}
+                               content={editingNode.editContent || ''}
+                               onChange={(v: string) => {
+                                   const draft = draftRef.current;
+                                   if (draft && draft.granuleId === editingNode.granuleId) { draft.html = v; draft.dirty = true; }
+                               }}
                                onReady={setTiptapEditor}
                                placeholder={`Rédigez le contenu pour ${editingNode.label}...`}
                             />
                         </div>
                     </div>
                     <div className="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2 bg-white dark:bg-gray-900">
-                        <button onClick={() => setEditingNode(null)} className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800">
+                        <button onClick={discardDrawer} className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800">
                             Annuler
                         </button>
-                        <button onClick={() => { onSaveContent(editingNode.granuleId, editingNode.editContent || ''); setEditingNode(null); }} className="px-5 py-2 rounded-lg bg-[#99334C] hover:bg-[#80293f] text-white text-sm font-medium transition-colors shadow-sm">
+                        <button onClick={saveDrawer} className="px-5 py-2 rounded-lg bg-[#99334C] hover:bg-[#80293f] text-white text-sm font-medium transition-colors shadow-sm">
                             Enregistrer
                         </button>
                     </div>
@@ -643,6 +698,6 @@ export const MindMapWorkspace: React.FC<MindMapWorkspaceProps> = ({
             )}
         </div>
     );
-};
+});
 
 export default MindMapWorkspace;

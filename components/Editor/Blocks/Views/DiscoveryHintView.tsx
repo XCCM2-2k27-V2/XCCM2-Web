@@ -2,7 +2,7 @@ import { NodeViewWrapper, NodeViewContent, NodeViewProps } from '@tiptap/react';
 import React from 'react';
 import { BookOpen, BookMarked, Trash2 } from 'lucide-react';
 
-export const DiscoveryHintView: React.FC<NodeViewProps> = ({ node, updateAttributes, deleteNode }) => {
+export const DiscoveryHintView: React.FC<NodeViewProps> = ({ editor, node, updateAttributes, deleteNode }) => {
     const { title, isOpen } = node.attrs;
 
     return (
@@ -32,6 +32,16 @@ export const DiscoveryHintView: React.FC<NodeViewProps> = ({ node, updateAttribu
                 {/* Editable content zone */}
                 {isOpen && (
                     <div className="px-5 py-4 bg-white">
+                        {editor.isEditable && (
+                            <input
+                                type="text"
+                                value={title || ''}
+                                onChange={(e) => updateAttributes({ title: e.target.value })}
+                                placeholder="Titre de l'indice"
+                                aria-label="Titre de l'indice"
+                                className="w-full mb-3 px-2 py-1 text-xs font-semibold text-gray-600 border border-dashed border-gray-200 rounded focus:border-blue-300 focus:outline-none"
+                            />
+                        )}
                         <NodeViewContent className="discovery-hint-content focus:outline-none text-sm text-gray-600" />
                     </div>
                 )}

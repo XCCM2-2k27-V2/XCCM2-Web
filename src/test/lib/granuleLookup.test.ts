@@ -82,10 +82,19 @@ describe('identifiants de documents collaboratifs', () => {
     expect(parseSynapseDocId('part-p1')).toEqual({ type: 'part', id: 'p1' });
   });
 
-  it('n attribue pas de document collaboratif aux chapitres et paragraphes', () => {
-    expect(synapseDocIdFor(resolveGranuleById(structure, 'chapter', 'c1', '')!.context)).toBe('');
+  it('donne aussi un document collaboratif aux chapitres et paragraphes (pas d écrasement entre auteurs)', () => {
+    const chapterCtx = resolveGranuleById(structure, 'chapter', 'c1', '')!.context;
+    const paraCtx = resolveGranuleById(structure, 'paragraph', 'pa1', '')!.context;
+    expect(synapseDocIdFor(chapterCtx)).toBe('chapter-c1');
+    expect(synapseDocIdFor(paraCtx)).toBe('paragraph-pa1');
+    expect(parseSynapseDocId('chapter-c1')).toEqual({ type: 'chapter', id: 'c1' });
+    expect(parseSynapseDocId('paragraph-pa1')).toEqual({ type: 'paragraph', id: 'pa1' });
+  });
+
+  it('refuse les identifiants inconnus ou vides', () => {
     expect(synapseDocIdFor(null)).toBe('');
-    expect(parseSynapseDocId('chapter-c1')).toBeNull();
+    expect(parseSynapseDocId('exercise-e1')).toBeNull();
+    expect(parseSynapseDocId('notion-')).toBeNull();
   });
 });
 

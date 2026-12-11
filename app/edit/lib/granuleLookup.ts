@@ -96,20 +96,27 @@ export function resolveGranuleByTitles(
 
 /**
  * Identifiant du document collaboratif (Synapse) d'un granule :
- * « notion-<id> » ou « part-<id> ». Les chapitres et paragraphes n'en ont pas.
+ * « notion-<id> », « part-<id> », « chapter-<id> » ou « paragraph-<id> »
+ * (noms attendus par le serveur Synapse). Tous les granules sont collaboratifs :
+ * deux auteurs sur la même introduction ne s'écrasent plus.
  */
 export function synapseDocIdFor(context: EditorContext | null): string {
   if (!context) return '';
   if (context.type === 'notion' && context.notion?.notion_id) return `notion-${context.notion.notion_id}`;
   if (context.type === 'part' && context.part?.part_id) return `part-${context.part.part_id}`;
+  if (context.type === 'chapter' && context.chapterId) return `chapter-${context.chapterId}`;
+  if (context.type === 'paragraph' && context.paraId) return `paragraph-${context.paraId}`;
   return '';
 }
 
+const SYNAPSE_PREFIXES: GranuleType[] = ['notion', 'part', 'chapter', 'paragraph'];
+
 /** Inverse de synapseDocIdFor : « notion-<id> » → { type: 'notion', id }. */
 export function parseSynapseDocId(docId: string): { type: GranuleType; id: string } | null {
-  if (docId.startsWith('notion-')) return { type: 'notion', id: docId.slice('notion-'.length) };
-  if (docId.startsWith('part-')) return { type: 'part', id: docId.slice('part-'.length) };
-  return null;
+  const type = SYNAPSE_PREFIXES.find((t) => docId.startsWith(`${t}-`));
+  if (!type) return null;
+  const id = docId.slice(type.length + 1);
+  return id ? { type, id } : null;
 }
 
 /** Identifiant de l'élément courant, quel que soit son type. */
