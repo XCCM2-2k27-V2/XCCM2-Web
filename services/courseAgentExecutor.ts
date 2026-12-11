@@ -25,6 +25,7 @@ export interface AgentProgress {
 export interface ExecuteCallbacks {
   onProgress?: (progress: AgentProgress) => void;
   onContentChanged?: (content: string) => void;
+  onActionResult?: (actionIndex: number, success: boolean, summary: string) => void;
   signal?: AbortSignal;
 }
 
@@ -105,6 +106,37 @@ export function normalizeStructurePayload(data: Record<string, unknown> | undefi
   })).filter((p) => p.title.length >= 3);
 }
 
+export function validateStructurePayload(
+  parts: ReturnType<typeof normalizeStructurePayload>
+): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  if (!parts.length) return { valid: false, errors: ['Aucune partie valide'] };
+
+  for (const part of parts) {
+    if (!part.title) errors.push('Partie sans titre');
+    if (part.intro.replace(/<[^>]+>/g, '').trim().length < 15) {
+      errors.push(`Introduction manquante pour la partie « ${part.title} »`);
+    }
+    if (!part.chapters?.length) errors.push(`Partie « ${part.title} » sans chapitre`);
+    for (const chapter of part.chapters || []) {
+      if (chapter.intro.replace(/<[^>]+>/g, '').trim().length < 15) {
+        errors.push(`Introduction manquante pour le chapitre « ${chapter.title} »`);
+      }
+      for (const paragraph of chapter.paragraphs || []) {
+        if (paragraph.intro.replace(/<[^>]+>/g, '').trim().length < 10) {
+          errors.push(`Introduction manquante pour le paragraphe « ${paragraph.title} »`);
+        }
+        for (const notion of paragraph.notions || []) {
+          if (notion.content.replace(/<[^>]+>/g, ' ').trim().length < 30) {
+            errors.push(`Contenu insuffisant pour la notion « ${notion.title} »`);
+          }
+        }
+      }
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
 function emitStructureProgress(
   parts: ReturnType<typeof normalizeStructurePayload>,
   onProgress: ExecuteCallbacks['onProgress'],
@@ -171,6 +203,10 @@ export async function executeAIAction(
         throw new Error(
           'Structure vide reçue de l\'IA. Réessayez ou précisez le sujet du cours.'
         );
+      }
+      const validation = validateStructurePayload(parts);
+      if (!validation.valid) {
+        throw new Error(`Sortie IA invalide : ${validation.errors.slice(0, 3).join(' ; ')}`);
       }
 
       emitStructureProgress(parts, onProgress, 'preview', ['✅ Structure validée — détail :']);
@@ -319,6 +355,46 @@ export async function executeAIAction(
       const ex = { ...action.data } as Record<string, unknown>;
       const title = String(ex.title || 'Exercice');
       const type = String(ex.type || 'QCM');
+      const path = (ex.notionPath || ex.notion_path) as {
+        partTitle?: string;
+        chapterTitle?: string;
+        paraName?: string;
+        notionName?: string;
+      } | undefined;
+      const parameters = ex.parameters as Record<string, unknown> | undefined;
+      const exerciseErrors: string[] = [];
+      if (!title.trim()) exerciseErrors.push('titre manquant');
+      if (!path
+        || !String(path.partTitle || '').trim()
+        || !String(path.chapterTitle || '').trim()
+        || !String(path.paraName || '').trim()
+        || !String(path.notionName || '').trim()) {
+        exerciseErrors.push('notionPath incomplet');
+      }
+      if (type === 'FILL_BLANKS') {
+        if (typeof parameters?.text !== 'string' || !parameters.text.includes('___')
+          || !Array.isArray(parameters?.blanks) || parameters.blanks.length === 0) {
+          exerciseErrors.push('texte à trous incomplet');
+        }
+      } else if (type === 'QRO') {
+        if (!String(parameters?.question || '').trim()
+          || typeof parameters?.expectedAnswer !== 'string') {
+          exerciseErrors.push('réponse ouverte incomplète');
+        }
+      } else if (type === 'QCU' || type === 'QCM') {
+        const options = Array.isArray(parameters?.options) ? parameters!.options : [];
+        const correct = options.filter((option) => (
+          option && typeof option === 'object'
+          && (option as { isCorrect?: boolean }).isCorrect === true
+        ));
+        if (options.length < 2 || correct.length < 1
+          || (type === 'QCU' && correct.length !== 1)) {
+          exerciseErrors.push('options ou réponses correctes invalides');
+        }
+      }
+      if (exerciseErrors.length) {
+        throw new Error(`Exercice IA invalide : ${exerciseErrors.join(', ')}`);
+      }
       onProgress?.({
         phase: 'exercise',
         message: `Génération d'exercices — ${type} « ${title} »…`,
@@ -327,13 +403,6 @@ export async function executeAIAction(
       if (project?.pr_id) ex.project_id = project.pr_id;
 
       // Rattacher à la notion (sinon invisible dans ExercisePanel au niveau notion)
-      const path = (ex.notionPath || ex.notion_path) as {
-        partTitle?: string;
-        chapterTitle?: string;
-        paraName?: string;
-        notionName?: string;
-      } | undefined;
-
       if (path?.partTitle && path?.chapterTitle && path?.paraName && path?.notionName) {
         const ids = await resolveNotionIds(projectName, {
           partTitle: path.partTitle,
@@ -453,12 +522,14 @@ export async function executeAllActions(
       }
 
       if (result.stats) stats = result.stats;
+      callbacks.onActionResult?.(i, true, result.summary);
       succeeded++;
     } catch (error: unknown) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;
       failed++;
       const errMsg = error instanceof Error ? error.message : 'Erreur inconnue';
       summaries.push(errMsg);
+      callbacks.onActionResult?.(i, false, errMsg);
       if (action.type === 'create_exercise' || action.type === 'create_structure') {
         liveSteps[liveSteps.length - 1] = `❌ ${errMsg}`;
         callbacks.onProgress?.({

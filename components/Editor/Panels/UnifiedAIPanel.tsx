@@ -98,6 +98,10 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
   const [panelMode, setPanelMode] = useState<PanelMode>('chat');
   const [showScores, setShowScores] = useState(true);
   const [input, setInput] = useState('');
+  const [agentAudience, setAgentAudience] = useState('');
+  const [agentLevel, setAgentLevel] = useState('');
+  const [agentDuration, setAgentDuration] = useState('');
+  const [agentObjectives, setAgentObjectives] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
 
   const {
@@ -201,7 +205,20 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
       paraName: currentContext?.paraName,
       notionName: currentContext?.notionName,
       projectName: resolvedProjectName || currentContext?.projectName,
+      audience: agentAudience,
+      level: agentLevel,
+      duration: agentDuration,
+      objectives: agentObjectives,
     };
+    const framedPrompt = panelMode === 'agent'
+      ? [
+          userText.trim(),
+          agentAudience ? `Public cible : ${agentAudience}.` : '',
+          agentLevel ? `Niveau : ${agentLevel}.` : '',
+          agentDuration ? `Durée souhaitée : ${agentDuration}.` : '',
+          agentObjectives ? `Objectifs pédagogiques : ${agentObjectives}.` : '',
+        ].filter(Boolean).join('\n')
+      : userText.trim();
 
     try {
       abortControllerRef.current = startAbortController();
@@ -213,7 +230,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
           ));
         };
 
-        const result = await runFullAgent(userText.trim(), chatHistory, context, {
+        const result = await runFullAgent(framedPrompt, chatHistory, context, {
           onLiveMessage: updateLiveMessage,
         });
 
@@ -531,6 +548,35 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
             <Zap size={14} />
             Agent
           </button>
+        </div>
+      )}
+
+      {isAuthorMode && activeTab === 'chat' && panelMode === 'agent' && (
+        <div className="mx-4 mt-2 grid grid-cols-2 gap-2">
+          <input
+            value={agentAudience}
+            onChange={(e) => setAgentAudience(e.target.value)}
+            placeholder="Public cible"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
+          <input
+            value={agentLevel}
+            onChange={(e) => setAgentLevel(e.target.value)}
+            placeholder="Niveau"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
+          <input
+            value={agentDuration}
+            onChange={(e) => setAgentDuration(e.target.value)}
+            placeholder="Durée"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
+          <input
+            value={agentObjectives}
+            onChange={(e) => setAgentObjectives(e.target.value)}
+            placeholder="Objectifs"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
         </div>
       )}
 

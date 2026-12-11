@@ -27,6 +27,10 @@ export interface AgentContext {
   paraName?: string;
   notionName?: string;
   notionContent?: string;
+  audience?: string;
+  level?: string;
+  duration?: string;
+  objectives?: string;
 }
 
 export interface UseCourseAgentOptions {
@@ -116,7 +120,8 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
   const executeActions = useCallback(async (
     actions: AIAction[],
     projectName: string,
-    onLiveMessage?: (content: string) => void
+    onLiveMessage?: (content: string) => void,
+    onActionResult?: (actionIndex: number, success: boolean, summary: string) => void
   ) => {
     if (!actions.length) return { succeeded: 0, failed: 0, summaries: [] as string[] };
 
@@ -138,6 +143,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
             }
           },
           onContentChanged,
+          onActionResult,
           signal: abortRef.current?.signal,
         }
       );
@@ -160,10 +166,51 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
     setIsRunning(true);
     onAgentRunningChange?.(true);
     stepsRef.current = [];
+    let executionId: string | null = null;
+
+    const checkpoint = async (payload: Record<string, unknown>) => {
+      if (!executionId) return;
+      try {
+        await fetch(`${API_BASE_URL}/api/ai/agent`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authService.getAuthToken() || ''}`,
+          },
+          body: JSON.stringify({ operation: 'checkpoint', executionId, ...payload }),
+          signal: abortRef.current?.signal,
+        });
+      } catch (err) {
+        console.warn('[Agent] checkpoint failed:', err);
+      }
+    };
 
     pushLiveStep('⏳ Analyse de votre demande…', onLiveMessage);
 
     try {
+      try {
+        const createResponse = await fetch(`${API_BASE_URL}/api/ai/agent`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authService.getAuthToken() || ''}`,
+          },
+          body: JSON.stringify({
+            operation: 'createExecution',
+            projectName: context.projectName,
+            prompt: userPrompt,
+            steps: [{ label: 'Analyse de la demande', status: 'running' }],
+          }),
+        });
+        if (createResponse.ok) {
+          const created = await createResponse.json();
+          executionId = created.execution?.id || null;
+          if (executionId) localStorage.setItem(`xccm-agent:${context.projectName}`, executionId);
+        }
+      } catch (err) {
+        console.warn('[Agent] impossible de créer le suivi:', err);
+      }
+
       const intent = detectAgentIntent(userPrompt);
       const genLabel = intent.wantsCourse && intent.wantsExercises
         ? '⏳ Génération du cours et des exercices avec Mistral…'
@@ -220,7 +267,24 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
           : '⏳ Injection dans le projet…';
       pushLiveStep(injectLabel, onLiveMessage);
 
-      const execution = await executeActions(actions, projectName, onLiveMessage);
+      const execution = await executeActions(
+        actions,
+        projectName,
+        onLiveMessage,
+        async (actionIndex, success, summary) => {
+          await checkpoint({
+            status: success ? 'running' : 'error',
+            currentStep: actionIndex + 1,
+            steps: [
+              { label: 'Analyse de la demande', status: 'done' },
+              { label: 'Génération du cours', status: 'done' },
+              { label: 'Insertion des actions', status: success ? 'done' : 'error' },
+            ],
+            result: { actionIndex, success, summary },
+            error: success ? null : summary,
+          });
+        }
+      );
 
       const exCount = actions.filter((a) => a.type === 'create_exercise').length;
       pushLiveStep(
@@ -229,6 +293,17 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
         + (execution.failed ? `, ${execution.failed} échec(s)` : ''),
         onLiveMessage
       );
+      await checkpoint({
+        status: execution.failed ? 'error' : 'done',
+        currentStep: actions.length,
+        steps: [
+          { label: 'Analyse de la demande', status: 'done' },
+          { label: 'Génération du cours', status: 'done' },
+          { label: 'Insertion des actions', status: execution.failed ? 'error' : 'done' },
+        ],
+        result: execution,
+        error: execution.failed ? `${execution.failed} action(s) en échec` : null,
+      });
 
       return { text, plan, actions, execution };
     } catch (error: unknown) {
@@ -238,6 +313,12 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
       const msg = error instanceof Error ? error.message : 'Erreur agent';
       pushLiveStep(`❌ ${msg}`, onLiveMessage);
       setProgress({ phase: 'error', message: msg });
+      await checkpoint({
+        status: 'error',
+        currentStep: 1,
+        steps: [{ label: 'Analyse de la demande', status: 'error' }],
+        error: msg,
+      });
       throw error;
     } finally {
       setIsRunning(false);
