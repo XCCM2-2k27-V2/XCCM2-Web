@@ -35,6 +35,8 @@ export interface Assignment {
   type: 'TEXT' | 'FILE';
   attachment_url?: string;
   attachment_name?: string;
+  /** Barème (« noté sur ») ; null ou absent = 20. */
+  max_points?: number | null;
   created_at: string;
   _count: { submissions: number };
   submissions: AssignmentSubmission[];
@@ -51,7 +53,7 @@ export interface AssignmentSubmission {
 
 export interface Notification {
   id: string;
-  type: 'NEW_ASSIGNMENT' | 'COURSE_UPDATE' | 'NEW_ANNOUNCEMENT' | 'PROJECT_INVITATION';
+  type: 'NEW_ASSIGNMENT' | 'COURSE_UPDATE' | 'NEW_ANNOUNCEMENT' | 'PROJECT_INVITATION' | 'DROPOUT_ALERT' | 'DROPOUT_REMINDER';
   message: string;
   link?: string;
   is_read: boolean;
@@ -112,7 +114,7 @@ class ClassroomStreamService {
 
   async createAssignment(
     classId: string,
-    payload: { title: string; description?: string; due_date?: string; type: 'TEXT' | 'FILE'; attachment_url?: string; attachment_name?: string }
+    payload: { title: string; description?: string; due_date?: string; type: 'TEXT' | 'FILE'; attachment_url?: string; attachment_name?: string; max_points?: number }
   ): Promise<Assignment> {
     const res = await authenticatedFetch(`${API_BASE}/api/classrooms/${classId}/assignments`, {
       method: 'POST',

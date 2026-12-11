@@ -267,6 +267,9 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
     const [fillText, setFillText] = useState('');
     const [isBlocking, setIsBlocking] = useState(false);
     const [maxAttempts, setMaxAttempts] = useState(3);
+    /** Barème (points) et seuil de réussite propre (%, vide = seuil de la classe). */
+    const [points, setPoints] = useState('10');
+    const [passThreshold, setPassThreshold] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isReordering, setIsReordering] = useState(false);
     
@@ -418,7 +421,7 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
         setSelectedType(null); setTitle(''); setQuestion('');
         setOptions([{ id: 'opt_1', text: '', isCorrect: false }, { id: 'opt_2', text: '', isCorrect: false }]);
         setExpectedAnswer(''); setEvaluationPrompt(''); setStarterCode(''); setLanguage('python');
-        setFillText(''); setIsBlocking(false); setMaxAttempts(3); setShowCreator(false);
+        setFillText(''); setIsBlocking(false); setMaxAttempts(3); setPoints('10'); setPassThreshold(''); setShowCreator(false);
         setImageUrl('');
     };
 
@@ -486,6 +489,12 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
     const validateForm = (): boolean => {
         if (!title.trim()) { toast.error("Donnez un titre"); return false; }
         if (!selectedType) { toast.error("Choisissez un type"); return false; }
+        const pts = Number(points);
+        if (!Number.isFinite(pts) || pts <= 0 || pts > 1000) { toast.error("Le barème doit être compris entre 1 et 1000 points"); return false; }
+        if (passThreshold.trim() !== '') {
+            const t = Number(passThreshold);
+            if (!Number.isInteger(t) || t < 1 || t > 100) { toast.error("Le seuil de réussite doit être un entier entre 1 et 100 %"); return false; }
+        }
         if (!question.trim() && selectedType !== 'FILL_BLANKS') { toast.error("Question requise"); return false; }
         if ((selectedType === 'QCU' || selectedType === 'QCM') && options.filter(o => o.text.trim()).length < 2) { toast.error("Au moins 2 options"); return false; }
         if ((selectedType === 'QCU' || selectedType === 'QCM') && !options.some(o => o.isCorrect)) { toast.error("Cochez une bonne réponse"); return false; }
@@ -493,6 +502,13 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
         if (selectedType === 'FILL_BLANKS' && !fillText.includes('{{')) { toast.error("Utilisez {{mot}} pour les trous"); return false; }
         return true;
     };
+
+    const buildSettings = () => ({
+        isBlocking,
+        maxAttempts,
+        points: Number(points),
+        passThreshold: passThreshold.trim() === '' ? null : Number(passThreshold),
+    });
 
     const handleSubmit = async () => {
         if (!validateForm()) return;
@@ -504,7 +520,7 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
                 const updatedEx = await exerciseService.updateExercise(editingExerciseId, {
                     title,
                     parameters: params,
-                    settings: { isBlocking, maxAttempts, points: 10 }
+                    settings: buildSettings()
                 });
                 setExercises(prev => prev.map(e => e.id === editingExerciseId ? updatedEx : e));
                 toast.success("Exercice modifié !");
@@ -515,7 +531,7 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
                     type: selectedType!,
                     title,
                     parameters: params,
-                    settings: { isBlocking, maxAttempts, points: 10 },
+                    settings: buildSettings(),
                     ...target
                 });
                 toast.success("Exercice créé !");
@@ -549,6 +565,8 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
         const settings = exercise.settings || {};
         setIsBlocking(!!settings.isBlocking);
         setMaxAttempts(settings.maxAttempts || 3);
+        setPoints(String(settings.points ?? 10));
+        setPassThreshold(settings.passThreshold ? String(settings.passThreshold) : '');
         
         setShowCreator(true);
     };
@@ -716,6 +734,18 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
                                             <label className="text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">Tentatives max :</label>
                                             <input type="number" value={maxAttempts} onChange={(e) => setMaxAttempts(parseInt(e.target.value) || 1)} min={1} max={99}
                                                 className="w-16 px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-center dark:bg-gray-800 dark:border-gray-700 dark:text-white" />
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            <label htmlFor="exercise-points" className="text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">Barème (points) :</label>
+                                            <input id="exercise-points" type="number" value={points} onChange={(e) => setPoints(e.target.value)} min={1} max={1000}
+                                                className="w-20 px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-center dark:bg-gray-800 dark:border-gray-700 dark:text-white" />
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            <label htmlFor="exercise-threshold" className="text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">Seuil de réussite (%) :</label>
+                                            <input id="exercise-threshold" type="number" value={passThreshold} onChange={(e) => setPassThreshold(e.target.value)} min={1} max={100}
+                                                placeholder="classe"
+                                                title="Laisser vide pour appliquer le seuil de réussite de la classe (50 % par défaut)"
+                                                className="w-20 px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-center dark:bg-gray-800 dark:border-gray-700 dark:text-white" />
                                         </div>
                                     </div>
                                 </motion.div>

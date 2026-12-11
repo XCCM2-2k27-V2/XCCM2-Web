@@ -46,6 +46,8 @@ export interface ExerciseSettings {
     isBlocking?: boolean;
     maxAttempts?: number;
     points?: number;
+    /** Seuil de réussite propre à l'exercice, en % (absent ou null = seuil de la classe). */
+    passThreshold?: number | null;
     timeLimit?: number; // en secondes
 }
 

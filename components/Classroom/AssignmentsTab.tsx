@@ -21,7 +21,7 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
   classId, assignments, isTeacher, onAssignmentCreated,
 }) => {
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', due_date: '', type: 'TEXT' as 'TEXT' | 'FILE' });
+  const [form, setForm] = useState({ title: '', description: '', due_date: '', type: 'TEXT' as 'TEXT' | 'FILE', max_points: '20' });
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -33,6 +33,11 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
 
   const handleCreate = async () => {
     if (!form.title.trim()) return toast.error('Le titre est requis');
+    const maxPoints = Number(form.max_points);
+    if (!Number.isFinite(maxPoints) || maxPoints <= 0 || maxPoints > 1000) {
+      toast.error('Le barème doit être compris entre 1 et 1000 points');
+      return;
+    }
     try {
       setIsCreating(true);
       let attachment_url: string | undefined;
@@ -53,9 +58,10 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
         type: form.type,
         attachment_url,
         attachment_name,
+        max_points: maxPoints,
       });
       onAssignmentCreated(assignment);
-      setForm({ title: '', description: '', due_date: '', type: 'TEXT' });
+      setForm({ title: '', description: '', due_date: '', type: 'TEXT', max_points: '20' });
       setAttachmentFile(null);
       setShowCreateForm(false);
       toast.success('Devoir créé !');
@@ -92,13 +98,17 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
     }
   };
 
-  const handleGrade = async (assignmentId: string, submissionId: string) => {
+  const handleGrade = async (assignmentId: string, submissionId: string, maxPoints: number) => {
     const g = grading[submissionId];
     if (!g?.score) return toast.error('Score requis');
+    const value = parseFloat(g.score.replace(',', '.'));
+    if (!Number.isFinite(value) || value < 0 || value > maxPoints) {
+      return toast.error(`La note doit être comprise entre 0 et ${maxPoints}`);
+    }
     try {
       await classroomStreamService.gradeSubmission(
         classId, assignmentId, submissionId,
-        parseFloat(g.score), g.feedback
+        value, g.feedback
       );
       setSavedGrades(prev => ({ ...prev, [submissionId]: true }));
       toast.success('Note enregistrée');
@@ -156,7 +166,7 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
                       className="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm resize-none outline-none focus:ring-2 focus:ring-[#99334C]/30"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Date limite</label>
                       <input
@@ -176,6 +186,19 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
                         <option value="TEXT">Texte libre</option>
                         <option value="FILE">Fichier (PDF)</option>
                       </select>
+                    </div>
+                    <div>
+                      <label htmlFor="assignment-max-points" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Noté sur</label>
+                      <input
+                        id="assignment-max-points"
+                        type="number"
+                        min="1"
+                        max="1000"
+                        step="1"
+                        value={form.max_points}
+                        onChange={(e) => setForm(p => ({ ...p, max_points: e.target.value }))}
+                        className="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#99334C]/30"
+                      />
                     </div>
                   </div>
                   <div>
@@ -304,7 +327,7 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
                               <p className="text-xs text-green-600 dark:text-green-400 break-all">{mySubmission.content}</p>
                               {mySubmission.score !== undefined && mySubmission.score !== null && (
                                 <div className="mt-3 p-3 bg-white dark:bg-gray-900 rounded-lg border">
-                                  <p className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1"><Star className="w-4 h-4 text-amber-400" /> Note: {mySubmission.score}/20</p>
+                                  <p className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1"><Star className="w-4 h-4 text-amber-400" /> Note : {mySubmission.score}/{assignment.max_points ?? 20}</p>
                                   {mySubmission.feedback && <p className="text-xs text-gray-500 mt-1">{mySubmission.feedback}</p>}
                                 </div>
                               )}
@@ -397,8 +420,9 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
                                   <input
                                     type="number"
                                     min="0"
-                                    max="20"
-                                    placeholder="Note /20"
+                                    max={assignment.max_points ?? 20}
+                                    step="0.25"
+                                    placeholder={`Note /${assignment.max_points ?? 20}`}
                                     defaultValue={sub.score ?? ''}
                                     onChange={(e) => setGrading(p => ({ ...p, [sub.id]: { ...p[sub.id], score: e.target.value } }))}
                                     className="col-span-1 px-3 py-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#99334C]/30"
@@ -413,7 +437,7 @@ const AssignmentsTab: React.FC<AssignmentsTabProps> = ({
                                 </div>
                                 <div className="flex justify-end mt-2">
                                   <button
-                                    onClick={() => handleGrade(assignment.id, sub.id)}
+                                    onClick={() => handleGrade(assignment.id, sub.id, assignment.max_points ?? 20)}
                                     className="flex items-center gap-1.5 px-3 py-1.5 bg-[#99334C] text-white rounded-lg text-xs font-bold hover:bg-[#7a283d] transition-all"
                                   >
                                     {savedGrades[sub.id] ? <CheckCircle className="w-3.5 h-3.5" /> : <Star className="w-3.5 h-3.5" />}
