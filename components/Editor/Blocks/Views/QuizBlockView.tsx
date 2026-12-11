@@ -6,6 +6,8 @@ export const QuizBlockView: React.FC<NodeViewProps> = (props) => {
     const { node, updateAttributes, deleteNode } = props;
     const { question, options, correctIndex } = node.attrs;
     const [isEditing, setIsEditing] = useState(false);
+    /** Réponse choisie pour tester le quiz (non enregistrée dans le cours). */
+    const [answer, setAnswer] = useState<number | null>(null);
 
     const handleAddOption = () => {
         updateAttributes({
@@ -37,7 +39,7 @@ export const QuizBlockView: React.FC<NodeViewProps> = (props) => {
                     </div>
                     <div className="flex items-center gap-3">
                         <button
-                            onClick={() => setIsEditing(!isEditing)}
+                            onClick={() => { setIsEditing(!isEditing); setAnswer(null); }}
                             className="text-xs font-semibold text-[#99334C] hover:underline"
                         >
                             {isEditing ? 'Terminer' : 'Modifier le Quiz'}
@@ -100,22 +102,47 @@ export const QuizBlockView: React.FC<NodeViewProps> = (props) => {
                 ) : (
                     <div>
                         <h3 className="text-base font-bold text-gray-800 mb-4">{question || 'Question non définie'}</h3>
-                        <div className="space-y-2">
-                            {options.map((opt: string, idx: number) => (
-                                <div
-                                    key={idx}
-                                    className="p-3 border border-gray-200 rounded-lg text-sm text-gray-600 flex items-center gap-3 cursor-default hover:bg-white hover:border-[#99334C22]"
-                                >
-                                    <div className="w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center text-[10px] font-bold text-gray-400">
-                                        {String.fromCharCode(65 + idx)}
-                                    </div>
-                                    {opt}
-                                </div>
-                            ))}
+                        <div className="space-y-2" role="radiogroup" aria-label={question || 'Quiz'}>
+                            {options.map((opt: string, idx: number) => {
+                                const answered = answer !== null;
+                                const isChosen = answer === idx;
+                                const isCorrect = idx === correctIndex;
+                                const state = !answered ? 'idle' : isCorrect ? 'correct' : isChosen ? 'wrong' : 'idle';
+                                return (
+                                    <button
+                                        key={idx}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={isChosen}
+                                        disabled={answered}
+                                        onClick={() => setAnswer(idx)}
+                                        className={`w-full text-left p-3 border rounded-lg text-sm flex items-center gap-3 transition-colors ${
+                                            state === 'correct' ? 'border-green-400 bg-green-50 text-green-800'
+                                            : state === 'wrong' ? 'border-red-300 bg-red-50 text-red-700'
+                                            : 'border-gray-200 text-gray-600 hover:bg-white hover:border-[#99334C]/40 disabled:hover:bg-transparent'}`}
+                                    >
+                                        <div className="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[10px] font-bold opacity-70">
+                                            {String.fromCharCode(65 + idx)}
+                                        </div>
+                                        {opt}
+                                    </button>
+                                );
+                            })}
                         </div>
-                        <p className="mt-4 text-[10px] text-gray-400 italic font-medium">
-                            * Les apprenants pourront tester leurs connaissances ici.
-                        </p>
+                        <div className="mt-4 flex items-center justify-between">
+                            <p className="text-xs font-medium" aria-live="polite">
+                                {answer === null
+                                    ? <span className="text-gray-400 italic">Choisissez une réponse pour tester le quiz.</span>
+                                    : answer === correctIndex
+                                        ? <span className="text-green-600">Bonne réponse !</span>
+                                        : <span className="text-red-600">Mauvaise réponse. La bonne réponse est {String.fromCharCode(65 + correctIndex)}.</span>}
+                            </p>
+                            {answer !== null && (
+                                <button type="button" onClick={() => setAnswer(null)} className="text-xs font-semibold text-[#99334C] hover:underline">
+                                    Réessayer
+                                </button>
+                            )}
+                        </div>
                     </div>
                 )}
             </div>

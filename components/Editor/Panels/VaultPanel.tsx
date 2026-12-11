@@ -10,11 +10,16 @@ interface VaultPanelProps {
     onDragStart: (e: React.DragEvent, granule: GranuleData) => void;
 }
 
+/** Nombre de granules affichés dans l'onglet « Récents ». */
+const RECENT_COUNT = 10;
+
 const VaultPanel: React.FC<VaultPanelProps> = ({ onDragStart }) => {
     const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState<any>('all');
+    /** Favoris : tout le coffre-fort (A→Z). Récents : les derniers ajouts. */
+    const [tab, setTab] = useState<'favorites' | 'recent'>('favorites');
 
     useEffect(() => {
         loadVaultItems();
@@ -33,14 +38,24 @@ const VaultPanel: React.FC<VaultPanelProps> = ({ onDragStart }) => {
         }
     };
 
+    const ordered = tab === 'recent'
+        ? [...vaultItems].sort((a, b) => new Date(b.added_at).getTime() - new Date(a.added_at).getTime()).slice(0, RECENT_COUNT)
+        : [...vaultItems].sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+
     // Convertir VaultItem en GranuleData pour le drag & drop
-    const vaultGranules: GranuleData[] = vaultItems.map(item => ({
+    const vaultGranules: GranuleData[] = ordered.map(item => ({
         id: item.id,
         type: item.type as any,
         content: item.title,
-        icon: item.type === 'notion' ? 'File' : item.type === 'paragraph' ? 'FileText' : 'Folder',
+        icon: item.type === 'notion' ? 'File' : item.type === 'paragraph' ? 'FileText' : item.type === 'chapter' ? 'Book' : 'Folder',
+        // Contenu transmis à l'import (glisser dans le cours) et à l'aperçu
+        previewContent: item.content,
         savedAt: new Date(item.added_at).toLocaleDateString('fr-FR')
     }));
+    const visibleGranules = vaultGranules.filter(g =>
+        (filterType === 'all' || g.type === filterType) &&
+        g.content.toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
     return (
         <div className="flex flex-col h-full">
@@ -51,13 +66,23 @@ const VaultPanel: React.FC<VaultPanelProps> = ({ onDragStart }) => {
                 </div>
                 <p className="text-sm text-gray-500 mb-4">Vos granules enregistrés pour une réutilisation rapide.</p>
 
-                <div className="flex gap-2 border-b border-gray-100 mb-4">
-                    <button className="pb-2 px-1 text-sm font-bold text-[#99334C] border-b-2 border-[#99334C] flex items-center gap-1.5">
-                        <Heart className="w-4 h-4" /> Favoris
-                    </button>
-                    <button className="pb-2 px-1 text-sm font-medium text-gray-400 hover:text-gray-600 flex items-center gap-1.5">
-                        <Clock className="w-4 h-4" /> Récents
-                    </button>
+                <div className="flex gap-2 border-b border-gray-100 mb-4" role="tablist">
+                    {([
+                        { id: 'favorites' as const, label: 'Favoris', icon: Heart },
+                        { id: 'recent' as const, label: 'Récents', icon: Clock },
+                    ]).map(t => (
+                        <button
+                            key={t.id}
+                            role="tab"
+                            aria-selected={tab === t.id}
+                            onClick={() => setTab(t.id)}
+                            className={`pb-2 px-1 text-sm flex items-center gap-1.5 transition-colors ${tab === t.id
+                                ? 'font-bold text-[#99334C] border-b-2 border-[#99334C]'
+                                : 'font-medium text-gray-400 hover:text-gray-600 border-b-2 border-transparent'}`}
+                        >
+                            <t.icon className="w-4 h-4" /> {t.label}
+                        </button>
+                    ))}
                 </div>
 
                 <div className="relative mb-3">
@@ -102,14 +127,8 @@ const VaultPanel: React.FC<VaultPanelProps> = ({ onDragStart }) => {
                         <Loader2 className="w-8 h-8 text-[#99334C] mx-auto mb-3 animate-spin" />
                         <p className="text-gray-400 text-sm">Chargement...</p>
                     </div>
-                ) : vaultGranules.filter(g => 
-                    (filterType === 'all' || g.type === filterType) && 
-                    g.content.toLowerCase().includes(searchTerm.toLowerCase())
-                ).length > 0 ? (
-                    vaultGranules.filter(g => 
-                        (filterType === 'all' || g.type === filterType) && 
-                        g.content.toLowerCase().includes(searchTerm.toLowerCase())
-                    ).map((granule) => (
+                ) : visibleGranules.length > 0 ? (
+                    visibleGranules.map((granule) => (
                         <div key={granule.id}>
                             <Granule granule={granule} onDragStart={onDragStart} />
                         </div>
@@ -117,8 +136,8 @@ const VaultPanel: React.FC<VaultPanelProps> = ({ onDragStart }) => {
                 ) : (
                     <div className="text-center py-10 border-2 border-dashed border-gray-100 rounded-2xl">
                         <Lock className="w-12 h-12 text-gray-100 mx-auto mb-3" />
-                        <p className="text-gray-400 text-sm">Votre coffre-fort est vide</p>
-                        <p className="text-xs text-gray-400 mt-2">Ajoutez des granules depuis le Book Reader</p>
+                        <p className="text-gray-400 text-sm">{vaultItems.length === 0 ? 'Votre coffre-fort est vide' : 'Aucun granule ne correspond'}</p>
+                        {vaultItems.length === 0 && <p className="text-xs text-gray-400 mt-2">Ajoutez des granules depuis le Book Reader</p>}
                     </div>
                 )}
             </div>

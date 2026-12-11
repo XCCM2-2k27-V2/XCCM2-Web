@@ -122,13 +122,11 @@ export function useSynapseSync(options: SynapseSyncOptions): SynapseSyncResult {
             document: yDoc,
             token: resolvedToken,
             onConnect: () => {
-                console.log(`[Synapse] Connected to ${documentId}`);
                 setIsConnected(true);
                 setConnectionStatus('connected');
                 onConnect?.();
             },
             onDisconnect: () => {
-                console.log(`[Synapse] Disconnected from ${documentId}`);
                 setIsConnected(false);
                 setConnectionStatus('disconnected');
                 onDisconnect?.();
@@ -136,7 +134,6 @@ export function useSynapseSync(options: SynapseSyncOptions): SynapseSyncResult {
             onSynced: ({ state }) => {
                 setIsSynced(state);
                 if (state) {
-                    console.log(`[Synapse] Synced: ${documentId}`);
                     onSynced?.();
                 }
             },
@@ -182,7 +179,6 @@ export function useSynapseSync(options: SynapseSyncOptions): SynapseSyncResult {
         awareness.on('change', handleAwarenessChange);
 
         return () => {
-            console.log(`[Synapse] Cleaning up connection for ${documentId}`);
             awareness.off('change', handleAwarenessChange);
             hp.disconnect();
             providerRef.current = null;
