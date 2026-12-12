@@ -71,7 +71,7 @@ export function ChatMessageItem({
         </div>
         {isAssistant && msg.refused && (
           <div className="px-1 text-[11px] text-amber-600 dark:text-amber-400">
-            Le cours ne contient pas la réponse à cette question.
+            Demande refusée : hors du cours ou du cadre pédagogique.
           </div>
         )}
         {isAssistant && msg.notInCourse && (

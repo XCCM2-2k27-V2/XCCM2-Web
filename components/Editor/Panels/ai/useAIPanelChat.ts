@@ -221,6 +221,7 @@ export function useAIPanelChat({
                 actions: actions.length > 0 ? actions : undefined,
                 sources: sources.length > 0 ? sources : undefined,
                 notInCourse: data.notInCourse === true,
+                refused: data.refused === true,
               }
             : m
         ));

@@ -42,7 +42,7 @@ describe("ChatMessageItem", () => {
         const { rerender } = render(
             <ChatMessageItem {...itemProps} msg={{ id: "a", role: "assistant", content: "Non", refused: true }} />
         );
-        expect(screen.getByText(/ne contient pas la réponse/)).toBeInTheDocument();
+        expect(screen.getByText(/Demande refusée/)).toBeInTheDocument();
         rerender(<ChatMessageItem {...itemProps} msg={{ id: "a", role: "assistant", content: "Oui", notInCourse: true }} />);
         expect(screen.getByText(/pas encore dans le cours/)).toBeInTheDocument();
     });
@@ -121,5 +121,20 @@ describe("useAIPanelChat", () => {
         });
         const last = result.current.messages[result.current.messages.length - 1];
         expect(last.content).toMatch(/Accès au projet refusé/);
+    });
+
+    it("marque la réponse comme refus quand l'éditeur refuse une demande hors cadre", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(
+            new Response(JSON.stringify({ text: "Je suis limité aux questions liées au cours.", actions: [], refused: true }), {
+                status: 200, headers: { "Content-Type": "application/json" },
+            })
+        );
+        const { result } = renderHook(() => useAIPanelChat(options));
+        await act(async () => {
+            await result.current.sendChatMessage("Qui a gagné la Coupe du monde ?");
+        });
+        const last = result.current.messages[result.current.messages.length - 1];
+        expect(last.refused).toBe(true);
+        expect(last.notInCourse).toBe(false);
     });
 });
