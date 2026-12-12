@@ -27,12 +27,36 @@ export const QuizBlock = Node.create({
         return [
             {
                 tag: 'div[data-type="quiz-block"]',
+                getAttrs: (element) => {
+                    const el = element as HTMLElement;
+                    let options: string[] = [];
+                    try {
+                        options = JSON.parse(el.getAttribute('data-options') || '[]');
+                    } catch {
+                        options = [];
+                    }
+                    const correctIndex = Number(el.getAttribute('data-correct-index'));
+                    return {
+                        question: el.getAttribute('data-question') || '',
+                        options,
+                        correctIndex: Number.isFinite(correctIndex) ? correctIndex : 0,
+                    };
+                },
             },
         ];
     },
 
-    renderHTML({ HTMLAttributes }) {
-        return ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'quiz-block' })];
+    renderHTML({ node, HTMLAttributes }) {
+        const { question, options, correctIndex } = node.attrs;
+        return [
+            'div',
+            mergeAttributes(HTMLAttributes, {
+                'data-type': 'quiz-block',
+                'data-question': question,
+                'data-options': JSON.stringify(options ?? []),
+                'data-correct-index': String(correctIndex ?? 0),
+            }),
+        ];
     },
 
     addNodeView() {

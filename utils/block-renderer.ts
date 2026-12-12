@@ -1,6 +1,100 @@
 import * as katex from 'katex';
 
 /**
+ * Hôtes autorisés pour les contenus externes (miroir du middleware CSP).
+ * Une iframe dont la source n'est pas listée est retirée du rendu.
+ */
+const ALLOWED_FRAME_HOSTS = new Set([
+    'www.youtube-nocookie.com',
+    'www.youtube.com',
+    'youtube.com',
+    'youtu.be',
+    'player.vimeo.com',
+    'vimeo.com',
+    'www.dailymotion.com',
+    'dailymotion.com',
+    'geo.dailymotion.com',
+    'www.loom.com',
+    'loom.com',
+    'docs.google.com',
+]);
+
+function isHttpUrl(value: string): boolean {
+    try {
+        const url = new URL(value, window.location.origin);
+        return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch {
+        return false;
+    }
+}
+
+function isSafeHref(value: string): boolean {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    if (trimmed.startsWith('#') || trimmed.startsWith('/')) return true;
+    if (/^(mailto:|tel:)/i.test(trimmed)) return true;
+    return isHttpUrl(trimmed);
+}
+
+function isSafeSrc(value: string): boolean {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    if (trimmed.startsWith('/') || trimmed.startsWith('blob:') || trimmed.startsWith('data:image/')) {
+        return true;
+    }
+    return isHttpUrl(trimmed);
+}
+
+function isAllowedFrame(src: string): boolean {
+    if (!isHttpUrl(src)) return false;
+    try {
+        return ALLOWED_FRAME_HOSTS.has(new URL(src, window.location.origin).hostname.toLowerCase());
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Nettoyage défensif côté lecture : les contenus enregistrés avant la mise en
+ * place de l'assainissement serveur peuvent encore contenir des éléments actifs.
+ */
+function sanitizeRenderedDom(root: HTMLElement): void {
+    root.querySelectorAll('script, object, embed, base, meta, link').forEach((node) => node.remove());
+
+    root.querySelectorAll('*').forEach((node) => {
+        for (const attribute of Array.from(node.attributes)) {
+            const name = attribute.name.toLowerCase();
+            if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction') {
+                node.removeAttribute(attribute.name);
+                continue;
+            }
+            if ((name === 'href' || name === 'xlink:href') && !isSafeHref(attribute.value)) {
+                node.removeAttribute(attribute.name);
+                continue;
+            }
+            if (name === 'src' && !isSafeSrc(attribute.value)) {
+                node.removeAttribute(attribute.name);
+            }
+        }
+    });
+
+    root.querySelectorAll('iframe').forEach((frame) => {
+        const src = frame.getAttribute('src') || '';
+        if (!isAllowedFrame(src)) {
+            frame.remove();
+            return;
+        }
+        frame.setAttribute(
+            'sandbox',
+            'allow-scripts allow-same-origin allow-presentation allow-popups'
+        );
+        frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        frame.setAttribute('loading', 'lazy');
+        frame.setAttribute('title', frame.getAttribute('title') || 'Contenu externe');
+    });
+}
+
+/**
  * Renders Tiptap HTML content with KaTeX support for non-editor environments.
  * It searches for data-tex attributes or specific block tags and replaces them with rendered Math.
  */
@@ -9,6 +103,9 @@ export function renderBlockContent(html: string): string {
 
     const div = document.createElement('div');
     div.innerHTML = html;
+
+    // Sécurité : neutralise les contenus actifs avant tout traitement.
+    sanitizeRenderedDom(div);
 
     // Render MathBlocks and MathInlines
     // Tiptap might render them as spans or divs with data-type
@@ -193,13 +290,66 @@ export function renderBlockContent(html: string): string {
         `;
     });
 
-    // Handle NoteBlocks
+    // Handle Media blocks (vidéo / audio)
+    const mediaNodes = div.querySelectorAll('[data-type="media-block"], .media-block');
+    mediaNodes.forEach(node => {
+        const el = node as HTMLElement;
+        el.classList.add('media-block');
+
+        el.querySelectorAll('video, audio').forEach(media => {
+            const element = media as HTMLElement;
+            element.setAttribute('controls', '');
+            element.setAttribute('preload', 'metadata');
+            if (!element.getAttribute('title')) {
+                element.setAttribute('title', 'Média');
+            }
+        });
+    });
+
+    // Handle Embed blocks : cadre responsive + iframe déjà validée/sandboxée.
+    const embedNodes = div.querySelectorAll('[data-type="embed-block"], .embed-block');
+    embedNodes.forEach(node => {
+        const el = node as HTMLElement;
+        el.classList.add('embed-block');
+
+        const frame = el.querySelector('iframe');
+        if (!frame) return;
+
+        let wrapper = el.querySelector('.embed-frame') as HTMLElement | null;
+        if (!wrapper) {
+            wrapper = document.createElement('div');
+            wrapper.className = 'embed-frame';
+            frame.replaceWith(wrapper);
+            wrapper.appendChild(frame);
+        }
+        wrapper.style.aspectRatio = el.getAttribute('data-aspect-ratio') || '16 / 9';
+
+        const caption = el.getAttribute('data-caption');
+        if (caption && !el.querySelector('figcaption')) {
+            const figcaption = document.createElement('figcaption');
+            figcaption.textContent = caption;
+            el.appendChild(figcaption);
+        }
+    });
+
+    // Handle NoteBlocks (avec variantes)
+    const noteThemes: Record<string, { background: string; border: string; color: string; icon: string; title: string }> = {
+        note: { background: '#fdf2f4', border: '#99334C', color: '#99334C', icon: '📝', title: 'Note' },
+        definition: { background: '#eff6ff', border: '#2563eb', color: '#1d4ed8', icon: '📘', title: 'Définition' },
+        exemple: { background: '#ecfdf5', border: '#059669', color: '#047857', icon: '💡', title: 'Exemple' },
+        attention: { background: '#fffbeb', border: '#d97706', color: '#b45309', icon: '⚠️', title: 'Attention' },
+        'a-retenir': { background: '#f5f3ff', border: '#7c3aed', color: '#6d28d9', icon: '🎯', title: 'À retenir' },
+    };
+
     const noteNodes = div.querySelectorAll('[data-type="note-block"], .note-block');
     noteNodes.forEach(node => {
         const el = node as HTMLElement;
+        const variant = el.getAttribute('data-variant') || 'note';
+        const theme = noteThemes[variant] || noteThemes.note;
+
         el.classList.add('note-block');
-        el.style.background = '#fdf2f4';
-        el.style.borderLeft = '4px solid #99334C';
+        el.style.background = theme.background;
+        el.style.borderLeft = `4px solid ${theme.border}`;
         el.style.padding = '1.5rem';
         el.style.margin = '2rem 0';
         el.style.borderRadius = '0 4px 4px 0';
@@ -209,11 +359,11 @@ export function renderBlockContent(html: string): string {
             const header = document.createElement('div');
             header.className = 'note-block-header';
             header.style.fontWeight = 'bold';
-            header.style.color = '#99334C';
+            header.style.color = theme.color;
             header.style.fontSize = '0.8rem';
             header.style.textTransform = 'uppercase';
             header.style.marginBottom = '0.5rem';
-            header.innerHTML = '📝 Note / Remarque';
+            header.innerHTML = `${theme.icon} ${theme.title}`;
             el.prepend(header);
         }
     });
