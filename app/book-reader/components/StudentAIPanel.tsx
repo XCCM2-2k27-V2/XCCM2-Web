@@ -1,9 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { authService } from '@/services/authService';
+import { socraticService } from '@/services/socraticService';
 import { motion, AnimatePresence } from 'framer-motion';
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 import {
     X, Send, Sparkles, User,
     Bot, Loader2, Maximize2, Minimize2
@@ -59,47 +57,25 @@ const StudentAIPanel: React.FC<StudentAIPanelProps> = ({ isOpen, onClose, docId,
             }));
             chatHistory.push({ role: 'user', content: userText.trim() });
 
-            const response = await fetch(`${API_BASE_URL}/api/ai/socratic`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${authService.getAuthToken() || ''}`,
+            const { sources, refused } = await socraticService.sendMessage(
+                chatHistory,
+                {
+                    docId,
+                    docName: context.docName,
+                    paraName: context.activeSectionName,
+                    notionContent: context.activeSectionContent
                 },
-                body: JSON.stringify({
-                    messages: chatHistory,
-                    context: {
-                        docId,
-                        docName: context.docName,
-                        paraName: context.activeSectionName,
-                        notionContent: context.activeSectionContent
-                    }
-                }),
-                signal: abortControllerRef.current.signal,
-            });
-
-            if (!response.ok) {
-                const errText = await response.text();
-                throw new Error(`Erreur serveur (${response.status}): ${errText}`);
-            }
-
-            if (response.body) {
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let fullText = '';
-
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-
-                    const chunk = decoder.decode(value, { stream: true });
-                    // toTextStreamResponse might send raw text chunks, but some Vercel AI SDK versions might prefix them.
-                    fullText += chunk;
-
-                    setMessages(prev => prev.map(m =>
-                        m.id === assistantMsg.id ? { ...m, content: fullText } : m
-                    ));
+                {
+                    signal: abortControllerRef.current.signal,
+                    onChunk: (fullText) =>
+                        setMessages(prev => prev.map(m =>
+                            m.id === assistantMsg.id ? { ...m, content: fullText } : m
+                        )),
                 }
-            }
+            );
+            setMessages(prev => prev.map(m =>
+                m.id === assistantMsg.id ? { ...m, sources, refused } : m
+            ));
         } catch (error: any) {
             if (error.name === 'AbortError') return;
             console.error('Socratic UI Error:', error);
@@ -168,11 +144,18 @@ const StudentAIPanel: React.FC<StudentAIPanelProps> = ({ isOpen, onClose, docId,
                             <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center ${m.role === 'user' ? 'bg-gray-100 dark:bg-gray-800' : 'bg-[#99334C]/10 text-[#99334C]'}`}>
                                 {m.role === 'user' ? <User size={14} /> : <Bot size={14} />}
                             </div>
-                            <div className={`p-3 rounded-2xl text-sm leading-relaxed ${m.role === 'user'
+                                <div className={`p-3 rounded-2xl text-sm leading-relaxed ${m.role === 'user'
                                     ? 'bg-[#99334C] text-white rounded-tr-none'
-                                    : 'bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-100 dark:border-gray-800 rounded-tl-none'
+                                    : m.refused
+                                        ? 'bg-amber-50 dark:bg-amber-950/30 text-gray-800 dark:text-gray-200 border border-amber-400 dark:border-amber-500 rounded-tl-none'
+                                        : 'bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-100 dark:border-gray-800 rounded-tl-none'
                                 }`}>
                                 {m.content || m.parts?.map((p: any) => p.text).join('\n')}
+                                {m.role === 'assistant' && m.sources?.length > 0 && (
+                                    <div className="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700 text-[11px] text-gray-500">
+                                        Sources : {m.sources.map((s: any) => `${s.notionName} (${s.paraName})`).join(' · ')}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>

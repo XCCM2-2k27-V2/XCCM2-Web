@@ -12,8 +12,25 @@ import {
     Palette,
     AlignLeft,
     AlignCenter,
-    AlignRight
+    AlignRight,
+    Sparkles
 } from 'lucide-react';
+
+export type AIStyle = 'simple' | 'formal' | 'summary' | 'detailed' | 'correct' | 'english' | 'example';
+
+export const AI_ACTIONS: ReadonlyArray<readonly [AIStyle, string]> = [
+    ['simple', 'Simplifier'],
+    ['formal', 'Reformuler'],
+    ['detailed', 'Développer'],
+    ['summary', 'Résumer'],
+    ['correct', 'Corriger'],
+    ['english', 'Traduire (EN)'],
+    ['example', 'Exemple'],
+];
+
+/** Raison affichée quand les actions IA ne peuvent pas s'appliquer à la sélection. */
+export const AI_DISABLED_NON_TEXT =
+    "Sélection non textuelle (formule, image, quiz, plusieurs paragraphes) : l'IA la remplacerait par du texte brut";
 
 interface FloatingToolbarProps {
     isVisible: boolean;
@@ -25,6 +42,10 @@ interface FloatingToolbarProps {
         underline: boolean;
         strikethrough: boolean;
     };
+    onAIAction?: (style: AIStyle) => void;
+    aiBusy?: boolean;
+    /** Si défini, les actions IA sont désactivées et ce texte explique pourquoi. */
+    aiDisabledReason?: string;
 }
 
 import GlassPanel from '../UI/GlassPanel';
@@ -33,7 +54,10 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
     isVisible,
     position,
     onFormat,
-    activeFormats
+    activeFormats,
+    onAIAction,
+    aiBusy = false,
+    aiDisabledReason
 }) => {
     return (
         <AnimatePresence>
@@ -119,6 +143,24 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                     >
                         <AlignRight size={16} />
                     </button>
+
+                    {onAIAction && (
+                        <>
+                            <div className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1"></div>
+                            {AI_ACTIONS.map(([style, label]) => (
+                                <button
+                                    key={style}
+                                    disabled={aiBusy || !!aiDisabledReason}
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => onAIAction(style)}
+                                    className={`px-2 py-1 text-xs rounded-full hover:bg-[#99334C]/10 text-[#99334C] dark:text-[#ff4d7d] transition-colors flex items-center gap-1 disabled:opacity-50 ${aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'}`}
+                                    title={aiDisabledReason || `${label} avec l'IA`}
+                                >
+                                    <Sparkles size={12} />{label}
+                                </button>
+                            ))}
+                        </>
+                    )}
                 </GlassPanel>
             )}
         </AnimatePresence>
