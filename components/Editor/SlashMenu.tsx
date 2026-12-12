@@ -14,13 +14,20 @@ import {
     FileText,
     PlusCircle,
     Maximize,
-    Info,
     Sigma,
     HelpCircle,
     Eye,
     Code,
     Link,
-    GitFork
+    GitFork,
+    Table as TableIcon,
+    BookMarked,
+    Lightbulb,
+    AlertTriangle,
+    Target,
+    Video,
+    AudioLines,
+    Globe
 } from 'lucide-react';
 import GlassPanel from '../UI/GlassPanel';
 
@@ -88,6 +95,42 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
             aliases: ['ol', 'num', 'ordered']
         },
         {
+            id: 'video',
+            label: 'Vidéo',
+            description: 'Insérer une vidéo (MP4, WebM, Ogg)',
+            icon: <Video size={18} />,
+            action: () => { },
+            category: 'Média',
+            aliases: ['video', 'vidéo', 'film', 'mp4', 'clip']
+        },
+        {
+            id: 'audio',
+            label: 'Audio',
+            description: 'Insérer un fichier audio (MP3, WAV, Ogg, M4A)',
+            icon: <AudioLines size={18} />,
+            action: () => { },
+            category: 'Média',
+            aliases: ['audio', 'son', 'musique', 'mp3', 'wav', 'podcast']
+        },
+        {
+            id: 'embed',
+            label: 'Contenu externe',
+            description: 'Intégrer YouTube, Vimeo, Dailymotion, Loom, Google Slides',
+            icon: <Globe size={18} />,
+            action: () => { },
+            category: 'Média',
+            aliases: ['embed', 'iframe', 'youtube', 'vimeo', 'dailymotion', 'loom', 'slides', 'externe', 'integrer', 'intégrer']
+        },
+        {
+            id: 'table',
+            label: 'Tableau',
+            description: 'Insérer un tableau 3 × 3 éditable',
+            icon: <TableIcon size={18} />,
+            action: () => { },
+            category: 'Structure',
+            aliases: ['table', 'tableau', 'tab', 'grille', 'grid']
+        },
+        {
             id: 'image',
             label: 'Image',
             description: 'Insérer une image depuis votre PC',
@@ -151,13 +194,40 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
             aliases: ['capt', 'capture', 'zone', 'screen']
         },
         {
-            id: 'note',
-            label: 'Bloc Note',
-            description: 'Encadré bleu pour remarques',
-            icon: <Info size={18} />,
+            id: 'note-definition',
+            label: 'Encadré : Définition',
+            description: 'Mettre en avant une définition',
+            icon: <BookMarked size={18} />,
             action: () => { },
-            category: 'Design',
-            aliases: ['note', 'info', 'remarque', 'bloc']
+            category: 'Encadrés',
+            aliases: ['note', 'definition', 'def', 'info', 'remarque', 'bloc']
+        },
+        {
+            id: 'note-exemple',
+            label: 'Encadré : Exemple',
+            description: 'Illustrer par un exemple',
+            icon: <Lightbulb size={18} />,
+            action: () => { },
+            category: 'Encadrés',
+            aliases: ['exemple', 'example', 'illustration', 'cas']
+        },
+        {
+            id: 'note-attention',
+            label: 'Encadré : Attention',
+            description: 'Signaler un piège ou une erreur fréquente',
+            icon: <AlertTriangle size={18} />,
+            action: () => { },
+            category: 'Encadrés',
+            aliases: ['attention', 'warning', 'erreur', 'piege', 'piège']
+        },
+        {
+            id: 'note-a-retenir',
+            label: 'Encadré : À retenir',
+            description: 'Résumer l’essentiel à mémoriser',
+            icon: <Target size={18} />,
+            action: () => { },
+            category: 'Encadrés',
+            aliases: ['a-retenir', 'retenir', 'essentiel', 'resume', 'résumé', 'key']
         },
         {
             id: 'math',

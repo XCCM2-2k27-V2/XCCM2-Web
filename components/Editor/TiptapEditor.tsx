@@ -1,6 +1,7 @@
 "use client";
 
-import { useEditor, EditorContent, Extension } from '@tiptap/react';
+import { useEditor, EditorContent, Extension, ReactNodeViewRenderer } from '@tiptap/react';
+import { mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Image from '@tiptap/extension-image';
@@ -10,9 +11,16 @@ import { Color } from '@tiptap/extension-color';
 import { FontFamily } from '@tiptap/extension-font-family';
 import { TextAlign } from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
+import Table from '@tiptap/extension-table';
+import TableRow from '@tiptap/extension-table-row';
+import TableHeader from '@tiptap/extension-table-header';
+import TableCell from '@tiptap/extension-table-cell';
 import React, { useEffect, useRef } from 'react';
 import { hasSubstantialHtml, isEmptyEditorHtml } from '@/lib/editorContentUtils';
 import { NoteBlock } from './Blocks/NoteBlock';
+import { MediaBlock } from './Blocks/MediaBlock';
+import { EmbedBlock } from './Blocks/EmbedBlock';
+import { ImageBlockView } from './Blocks/Views/ImageBlockView';
 import { CaptureZoneBlock } from './Blocks/CaptureZoneBlock';
 import { MathBlock } from './Blocks/MathBlock';
 import { QuizBlock } from './Blocks/QuizBlockExtension';
@@ -46,8 +54,55 @@ const CustomImage = Image.extend({
           if (!attributes.width) return {};
           return { width: attributes.width };
         }
+      },
+      caption: {
+        default: null,
+        parseHTML: element => element.getAttribute('data-caption') || element.closest('figure')?.querySelector('figcaption')?.textContent || null,
+        renderHTML: attributes => {
+          if (!attributes.caption) return {};
+          return { 'data-caption': attributes.caption };
+        }
       }
     };
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageBlockView);
+  },
+  parseHTML() {
+    return [
+      {
+        tag: 'figure[data-type="image"]',
+        getAttrs: (element: HTMLElement) => {
+          const img = element.querySelector('img');
+          return {
+            src: img?.getAttribute('src') || null,
+            alt: img?.getAttribute('alt') || null,
+            title: img?.getAttribute('title') || null,
+            width: img?.getAttribute('width') || null,
+            style: img?.getAttribute('style') || null,
+            caption:
+              element.querySelector('figcaption')?.textContent ||
+              element.getAttribute('data-caption') ||
+              null,
+          };
+        },
+      },
+      ...((this.parent?.() as any[]) ?? []),
+    ];
+  },
+  renderHTML({ HTMLAttributes }) {
+    const img = ['img', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)];
+    const caption = HTMLAttributes['data-caption'];
+
+    // Sans légende, on conserve un <img> simple (compatibilité avec l'existant).
+    if (!caption) return img;
+
+    return [
+      'figure',
+      { 'data-type': 'image', class: 'image-block' },
+      img,
+      ['figcaption', {}, caption],
+    ] as any;
   },
 });
 
@@ -57,7 +112,7 @@ declare module '@tiptap/core' {
       setFontSize: (size: string) => ReturnType;
       unsetFontSize: () => ReturnType;
     };
-    setNoteBlock: () => ReturnType;
+    setNoteBlock: (variant?: string) => ReturnType;
     toggleNoteBlock: () => ReturnType;
     setCaptureZoneBlock: () => ReturnType;
     setMathBlock: (tex?: string) => ReturnType;
@@ -67,6 +122,8 @@ declare module '@tiptap/core' {
     toggleDiscoveryHint: () => ReturnType;
     setCoderunnerBlock: () => ReturnType;
     setDiagramBlock: () => ReturnType;
+    setMediaBlock: (attrs: { src: string; mediaType?: 'video' | 'audio'; poster?: string | null; caption?: string | null; title?: string | null }) => ReturnType;
+    setEmbedBlock: (attrs?: Record<string, any>) => ReturnType;
   }
 }
 
@@ -195,11 +252,21 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
         alignments: ['left', 'center', 'right', 'justify'],
         defaultAlignment: 'left',
       }),
+      // Tableaux : nœud natif Tiptap (aucun bloc dédié à créer)
+      Table.configure({
+        resizable: true,
+        allowTableNodeSelection: true,
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
       Placeholder.configure({
         placeholder,
         emptyEditorClass: 'is-editor-empty',
       }),
       NoteBlock,
+      MediaBlock,
+      EmbedBlock,
       CaptureZoneBlock,
       MathBlock,
       QuizBlock,
@@ -356,6 +423,252 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
         .tiptap img.ProseMirror-selectednode {
           outline: 3px solid #99334C;
         }
+        .tiptap .image-block {
+          margin: 1.5rem 0;
+          text-align: center;
+        }
+        .tiptap .image-block.is-selected img {
+          outline: 3px solid #99334C;
+          outline-offset: 2px;
+        }
+        .tiptap .image-block figcaption {
+          margin-top: 0.5rem;
+          font-size: 0.85rem;
+          font-style: italic;
+          color: #6b7280;
+        }
+
+        /* Bloc média (vidéo / audio) */
+        .tiptap .media-block {
+          margin: 2rem 0;
+          padding: 0.75rem;
+          border: 1px solid #e5e7eb;
+          border-radius: 10px;
+          background: #f9fafb;
+        }
+        .tiptap .media-block.is-selected {
+          outline: 2px solid #99334C;
+          outline-offset: 2px;
+        }
+        .media-block-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 0.5rem;
+          color: #6b7280;
+        }
+        .media-block-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          font-size: 0.7rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+        }
+        .media-block-delete {
+          opacity: 0;
+          padding: 0.15rem;
+          border-radius: 4px;
+          color: #99334C;
+          transition: opacity 0.15s ease, background 0.15s ease;
+        }
+        .media-block:hover .media-block-delete {
+          opacity: 1;
+        }
+        .media-block-delete:hover {
+          background: rgba(153, 51, 76, 0.1);
+        }
+        .tiptap .media-block video,
+        .tiptap .media-block audio {
+          width: 100%;
+          max-width: 100%;
+          border-radius: 6px;
+          display: block;
+          background: #000;
+        }
+        .tiptap .media-block audio {
+          background: transparent;
+        }
+        .media-block-caption {
+          width: 100%;
+          margin-top: 0.5rem;
+          padding: 0.25rem 0.5rem;
+          font-size: 0.8rem;
+          font-style: italic;
+          text-align: center;
+          color: #4b5563;
+          background: transparent;
+          border: 1px dashed transparent;
+          border-radius: 4px;
+        }
+        .media-block-caption:hover,
+        .media-block-caption:focus {
+          border-color: #d1d5db;
+          background: #fff;
+          outline: none;
+        }
+
+        /* Bloc contenu externe */
+        .tiptap .embed-block {
+          margin: 2rem 0;
+          padding: 0.75rem;
+          border: 1px solid #e5e7eb;
+          border-radius: 10px;
+          background: #f9fafb;
+        }
+        .tiptap .embed-block.is-selected {
+          outline: 2px solid #99334C;
+          outline-offset: 2px;
+        }
+        .embed-block-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 0.5rem;
+          color: #6b7280;
+        }
+        .embed-block-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          font-size: 0.7rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+        }
+        .embed-block-actions {
+          display: flex;
+          align-items: center;
+          gap: 0.25rem;
+        }
+        .embed-block-actions button {
+          opacity: 0;
+          padding: 0.15rem;
+          border-radius: 4px;
+          color: #99334C;
+          transition: opacity 0.15s ease, background 0.15s ease;
+        }
+        .embed-block:hover .embed-block-actions button {
+          opacity: 1;
+        }
+        .embed-block-actions button:hover {
+          background: rgba(153, 51, 76, 0.1);
+        }
+        .embed-frame {
+          position: relative;
+          width: 100%;
+          background: #000;
+          border-radius: 6px;
+          overflow: hidden;
+        }
+        .embed-frame iframe {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          border: 0;
+        }
+        .embed-block-form {
+          padding: 0.5rem 0;
+        }
+        .embed-block-input-row {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+        .embed-block-input {
+          flex: 1;
+          min-width: 0;
+          padding: 0.4rem 0.6rem;
+          font-size: 0.8rem;
+          border: 1px solid #d1d5db;
+          border-radius: 6px;
+          background: #fff;
+          outline: none;
+        }
+        .embed-block-input:focus {
+          border-color: #99334C;
+        }
+        .embed-block-submit {
+          padding: 0.4rem;
+          border-radius: 6px;
+          background: #99334C;
+          color: #fff;
+        }
+        .embed-block-error {
+          margin-top: 0.4rem;
+          font-size: 0.75rem;
+          color: #b91c1c;
+        }
+        .embed-block-caption {
+          width: 100%;
+          margin-top: 0.5rem;
+          padding: 0.25rem 0.5rem;
+          font-size: 0.8rem;
+          font-style: italic;
+          text-align: center;
+          color: #4b5563;
+          background: transparent;
+          border: 1px dashed transparent;
+          border-radius: 4px;
+        }
+        .embed-block-caption:hover,
+        .embed-block-caption:focus {
+          border-color: #d1d5db;
+          background: #fff;
+          outline: none;
+        }
+
+        /* Tableaux */
+        .tiptap .tableWrapper {
+          overflow-x: auto;
+          margin: 1.5rem 0;
+        }
+        .tiptap table {
+          border-collapse: collapse;
+          table-layout: fixed;
+          width: 100%;
+          margin: 0;
+          overflow: hidden;
+        }
+        .tiptap table td,
+        .tiptap table th {
+          border: 1px solid #d1d5db;
+          padding: 0.5rem 0.75rem;
+          vertical-align: top;
+          position: relative;
+          min-width: 1rem;
+        }
+        .tiptap table th {
+          background: #f9fafb;
+          font-weight: 700;
+          text-align: left;
+        }
+        .tiptap table .selectedCell::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: rgba(153, 51, 76, 0.12);
+          pointer-events: none;
+          z-index: 2;
+        }
+        .tiptap table .column-resize-handle {
+          position: absolute;
+          right: -2px;
+          top: 0;
+          bottom: -2px;
+          width: 4px;
+          background: #99334C;
+          pointer-events: none;
+          z-index: 3;
+        }
+        .tiptap.resize-cursor {
+          cursor: col-resize;
+        }
+        .tiptap table p {
+          margin-bottom: 0;
+        }
 
         /* Styles pour les Blocs Pédagogiques */
         .note-block {
@@ -380,6 +693,46 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
         }
         .note-content {
           color: #4b5563;
+        }
+
+        /* Variantes d'encadré (définition, exemple, attention, à retenir) */
+        .note-block--definition {
+          background: #eff6ff;
+          border-left-color: #2563eb;
+        }
+        .note-block--definition .note-header {
+          color: #1d4ed8;
+        }
+        .note-block--exemple {
+          background: #ecfdf5;
+          border-left-color: #059669;
+        }
+        .note-block--exemple .note-header {
+          color: #047857;
+        }
+        .note-block--attention {
+          background: #fffbeb;
+          border-left-color: #d97706;
+        }
+        .note-block--attention .note-header {
+          color: #b45309;
+        }
+        .note-block--a-retenir {
+          background: #f5f3ff;
+          border-left-color: #7c3aed;
+        }
+        .note-block--a-retenir .note-header {
+          color: #6d28d9;
+        }
+        .note-block--note {
+          background: #fdf2f4;
+          border-left-color: #99334C;
+        }
+        .note-block--note .note-header {
+          color: #99334C;
+        }
+        .note-block .note-header select {
+          color: inherit;
         }
 
         .capture-zone-block {

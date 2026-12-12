@@ -183,3 +183,147 @@ header {
   --series-1: #338ced;
   --series-2: #e76624;
 }
+
+/* ============================================================
+   Blocs de contenu (P3) — rendu hors éditeur
+   (lecteur de livre, lecteur de classe, aperçu, marketplace)
+   ============================================================ */
+
+/* Encadrés pédagogiques */
+.prose .note-block {
+  background: #fdf2f4;
+  border-left: 4px solid #99334c;
+  padding: 1.5rem;
+  margin: 2rem 0;
+  border-radius: 0 8px 8px 0;
+}
+.prose .note-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+  color: #99334c;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+}
+.prose .note-content {
+  color: #4b5563;
+}
+.prose .note-content > :last-child {
+  margin-bottom: 0;
+}
+.prose .note-block--definition {
+  background: #eff6ff;
+  border-left-color: #2563eb;
+}
+.prose .note-block--definition .note-header {
+  color: #1d4ed8;
+}
+.prose .note-block--exemple {
+  background: #ecfdf5;
+  border-left-color: #059669;
+}
+.prose .note-block--exemple .note-header {
+  color: #047857;
+}
+.prose .note-block--attention {
+  background: #fffbeb;
+  border-left-color: #d97706;
+}
+.prose .note-block--attention .note-header {
+  color: #b45309;
+}
+.prose .note-block--a-retenir {
+  background: #f5f3ff;
+  border-left-color: #7c3aed;
+}
+.prose .note-block--a-retenir .note-header {
+  color: #6d28d9;
+}
+/* Variantes appliquées par attribut (contenus générés par l'IA, imports) */
+.prose .note-block[data-variant="definition"] {
+  background: #eff6ff;
+  border-left-color: #2563eb;
+}
+.prose .note-block[data-variant="exemple"] {
+  background: #ecfdf5;
+  border-left-color: #059669;
+}
+.prose .note-block[data-variant="attention"] {
+  background: #fffbeb;
+  border-left-color: #d97706;
+}
+.prose .note-block[data-variant="a-retenir"] {
+  background: #f5f3ff;
+  border-left-color: #7c3aed;
+}
+
+/* Tableaux */
+.prose table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 1.5rem 0;
+}
+.prose table td,
+.prose table th {
+  border: 1px solid #d1d5db;
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+}
+.prose table th {
+  background: #f9fafb;
+  font-weight: 700;
+  text-align: left;
+}
+
+/* Images avec légende */
+.prose figure[data-type="image"],
+.prose .image-block {
+  margin: 1.5rem 0;
+  text-align: center;
+}
+.prose figure[data-type="image"] img,
+.prose .image-block img {
+  max-width: 100%;
+  height: auto;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Médias et contenus externes */
+.prose .media-block,
+.prose .embed-block {
+  margin: 2rem 0;
+}
+.prose .media-block video,
+.prose .media-block audio {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+.prose .embed-block .embed-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+}
+.prose .embed-block iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.prose figure figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: #6b7280;
+  text-align: center;
+  font-style: italic;
+}
