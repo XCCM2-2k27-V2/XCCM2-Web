@@ -1,3 +1,6 @@
+import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Selection } from "@tiptap/pm/state";
+
 /** Utilitaires partagés pour détecter contenu vide vs substantiel dans l'éditeur HTML */
 
 export function stripHtml(html: string): string {
@@ -121,4 +124,30 @@ export function wordDiff(before: string, after: string): DiffToken[] {
     }
   }
   return tokens;
+}
+/** Document et sélection ProseMirror (un EditorState convient). */
+interface SelectionStateLike {
+  doc: PMNode;
+  selection: Selection;
+}
+
+/**
+ * Vrai si la sélection n'est que du texte simple dans un seul paragraphe ou titre.
+ * Une action IA remplace la sélection par du texte brut : si elle contient une formule,
+ * une image, un quiz, un saut de ligne ou s'étend sur plusieurs blocs, accepter la
+ * proposition les effacerait. L'action est alors désactivée.
+ */
+export function isPlainTextSelection(state: SelectionStateLike | null | undefined): boolean {
+  if (!state) return false;
+  const { selection, doc } = state;
+  if (selection.empty) return false;
+  if (!selection.$from.parent.isTextblock || !selection.$from.sameParent(selection.$to)) return false;
+  let plain = true;
+  doc.nodesBetween(selection.from, selection.to, (node) => {
+    if (!plain) return false;
+    if (node.isTextblock) return true; // le paragraphe parent
+    if (!node.isText) plain = false;
+    return false;
+  });
+  return plain;
 }

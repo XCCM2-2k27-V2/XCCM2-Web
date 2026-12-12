@@ -3,7 +3,9 @@
 import { AlignLeft, AlignCenter, AlignRight, Trash2, X, Command } from 'lucide-react';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { SlashMenu } from './SlashMenu';
-import { FloatingToolbar, type AIStyle } from './FloatingToolbar';
+import { FloatingToolbar, AI_DISABLED_NON_TEXT, type AIStyle } from './FloatingToolbar';
+import { isPlainTextSelection } from '@/lib/editorContentUtils';
+import { TextSelection } from '@tiptap/pm/state';
 import { AIPreview } from './AIPreview';
 import { chatbotService } from '@/services/chatbotService';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -99,7 +101,9 @@ const EditorArea: React.FC<EditorAreaProps> = ({
   // Instance de l'éditeur Tiptap pour les commandes externes
   const [tiptapInstance, setTiptapInstance] = useState<any>(null);
   // --- Reformulation IA sur la sélection ---
-  const [aiPreview, setAiPreview] = useState<null | { from: number; to: number; original: string; proposed: string }>(null);
+  const [aiPreview, setAiPreview] = useState<null | {
+    from: number; to: number; original: string; proposed: string; style: AIStyle;
+  }>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const canUseAI = !readOnly && currentContext?.type === 'notion';
 
@@ -107,12 +111,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
     setInternalPlaceholder(placeholder);
   }, [placeholder]);
 
-  const handleAIAction = async (style: AIStyle) => {
-    if (!tiptapInstance || !canUseAI || aiBusy) return;
-    const { from, to } = tiptapInstance.state.selection;
-    const original = tiptapInstance.state.doc.textBetween(from, to, ' ');
-    if (!original.trim()) return;
-
+  const requestAI = async (style: AIStyle, from: number, to: number, original: string) => {
     setAiBusy(true);
     try {
       const { rephrased_content } = await chatbotService.rephraseNotion(
@@ -124,7 +123,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
         style,
         original
       );
-      setAiPreview({ from, to, original, proposed: (rephrased_content || '').trim() });
+      setAiPreview({ from, to, original, proposed: (rephrased_content || '').trim(), style });
     } catch (e: any) {
       toast.error(e?.message || "La reformulation a échoué");
     } finally {
@@ -132,11 +131,36 @@ const EditorArea: React.FC<EditorAreaProps> = ({
     }
   };
 
+  const handleAIAction = async (style: AIStyle) => {
+    if (!tiptapInstance || !canUseAI || aiBusy) return;
+    // Le remplacement se fait en texte brut : formules, images, quiz seraient effacés
+    if (!isPlainTextSelection(tiptapInstance.state)) {
+      toast.error(AI_DISABLED_NON_TEXT);
+      return;
+    }
+    const { from, to } = tiptapInstance.state.selection;
+    const original = tiptapInstance.state.doc.textBetween(from, to, ' ');
+    if (!original.trim()) return;
+    await requestAI(style, from, to, original);
+  };
+
+  // « Une autre proposition » : même sélection, même action
+  const retryAI = () => {
+    if (!aiPreview || aiBusy) return;
+    const { style, from, to, original } = aiPreview;
+    void requestAI(style, from, to, original);
+  };
+
   const acceptAI = () => {
     if (!aiPreview || !tiptapInstance) return;
     const { from, to, original, proposed } = aiPreview;
-    // en collaboratif, le texte peut avoir bougé pendant l'appel : on revérifie
-    if (tiptapInstance.state.doc.textBetween(from, to, ' ') !== original) {
+    // en collaboratif, le texte peut avoir bougé pendant l'appel : on revérifie,
+    // y compris qu'aucune formule, image ou quiz n'a été inséré dans la plage entre-temps
+    const sel = TextSelection.create(tiptapInstance.state.doc, from, to);
+    if (
+      tiptapInstance.state.doc.textBetween(from, to, ' ') !== original ||
+      !isPlainTextSelection({ doc: tiptapInstance.state.doc, selection: sel })
+    ) {
       toast.error("Le texte a changé pendant la reformulation : remplacement annulé.");
       setAiPreview(null);
       return;
@@ -556,6 +580,11 @@ const EditorArea: React.FC<EditorAreaProps> = ({
           activeFormats={activeFormats}
           onAIAction={canUseAI ? handleAIAction : undefined}
           aiBusy={aiBusy}
+          aiDisabledReason={
+            canUseAI && tiptapInstance && !isPlainTextSelection(tiptapInstance.state)
+              ? AI_DISABLED_NON_TEXT
+              : undefined
+          }
         />
 
         {aiPreview && (
@@ -564,6 +593,8 @@ const EditorArea: React.FC<EditorAreaProps> = ({
             proposed={aiPreview.proposed}
             onAccept={acceptAI}
             onReject={() => setAiPreview(null)}
+            onRetry={retryAI}
+            retrying={aiBusy}
           />
         )}
 

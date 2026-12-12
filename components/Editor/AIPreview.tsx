@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo } from "react";
-import { Check, X, Sparkles } from "lucide-react";
+import { Check, X, Sparkles, RefreshCw } from "lucide-react";
 import { wordDiff } from "@/lib/editorContentUtils";
 
 interface AIPreviewProps {
@@ -9,9 +9,12 @@ interface AIPreviewProps {
     proposed: string;
     onAccept: () => void;
     onReject: () => void;
+    /** Demande une autre proposition pour la même sélection. */
+    onRetry?: () => void;
+    retrying?: boolean;
 }
 
-export function AIPreview({ original, proposed, onAccept, onReject }: AIPreviewProps) {
+export function AIPreview({ original, proposed, onAccept, onReject, onRetry, retrying = false }: AIPreviewProps) {
     const tokens = useMemo(() => wordDiff(original, proposed), [original, proposed]);
 
     useEffect(() => {
@@ -69,9 +72,20 @@ export function AIPreview({ original, proposed, onAccept, onReject }: AIPreviewP
                         <X className="w-4 h-4" />
                         Refuser
                     </button>
+                    {onRetry && (
+                        <button
+                            onClick={onRetry}
+                            disabled={retrying}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium border border-[#99334C]/40 text-[#99334C] dark:text-[#ff4d7d] hover:bg-[#99334C]/10 transition-colors disabled:opacity-50 disabled:cursor-wait"
+                        >
+                            <RefreshCw className={`w-4 h-4 ${retrying ? "animate-spin" : ""}`} />
+                            Une autre proposition
+                        </button>
+                    )}
                     <button
                         onClick={onAccept}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-[#99334C] hover:bg-[#7d2a3f] text-white transition-colors"
+                        disabled={retrying}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-[#99334C] hover:bg-[#7d2a3f] text-white transition-colors disabled:opacity-50"
                     >
                         <Check className="w-4 h-4" />
                         Accepter

@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
-import { socraticService, type ChatSource } from '@/services/socraticService';
+import { socraticService, parseSourcesHeader, type ChatSource } from '@/services/socraticService';
 import { authService } from '@/services/authService';
 import { executeAIAction, type AIAction } from '@/services/courseAgentExecutor';
 import { useCourseAgent, type PanelMode } from '@/hooks/useCourseAgent';
@@ -70,6 +70,8 @@ interface ChatMessage {
   isActionExecuted?: boolean;
   sources?: ChatSource[];
   refused?: boolean;
+  /** Le sujet de la question n'est pas encore dans le cours (réponse non tirée du cours). */
+  notInCourse?: boolean;
 }
 
 const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
@@ -296,10 +298,19 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                 content: aiContent,
                 actions: actions.length > 0 ? actions : undefined,
                 sources: sources.length > 0 ? sources : undefined,
+                notInCourse: data.notInCourse === true,
               }
             : m
         ));
       } else if (response.body) {
+        // Mode socratique (flux texte) : sources et refus arrivent dans les en-têtes
+        const sources = parseSourcesHeader(response.headers);
+        const refused = response.headers.get('X-Refused') === '1';
+        setMessages(prev => prev.map(m =>
+          m.id === assistantMessage.id
+            ? { ...m, sources: sources.length > 0 ? sources : undefined, refused }
+            : m
+        ));
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let fullText = '';
@@ -584,6 +595,16 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                           </button>
                         )}
                       </div>
+                      {msg.role === 'assistant' && msg.refused && (
+                        <div className="px-1 text-[11px] text-amber-600 dark:text-amber-400">
+                          Le cours ne contient pas la réponse à cette question.
+                        </div>
+                      )}
+                      {msg.role === 'assistant' && msg.notInCourse && (
+                        <div className="px-1 text-[11px] text-amber-600 dark:text-amber-400">
+                          Ce sujet n&apos;est pas encore dans le cours : la réponse ne s&apos;appuie sur aucune notion existante.
+                        </div>
+                      )}
                       {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
                         <div className="px-1 text-[11px] text-gray-500 dark:text-gray-400">
                           Sources : {msg.sources.map((s) => `${s.notionName} (${s.paraName})`).join(' · ')}
