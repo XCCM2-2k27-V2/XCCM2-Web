@@ -104,4 +104,11 @@ describe("projectService.createProject", () => {
         mockFetch.mockResolvedValue(makeResponse({ message: "Nom déjà pris" }, 409));
         await expect(projectService.createProject({ pr_name: "Dup" })).rejects.toThrow();
     });
+
+    it("affiche le détail du champ refusé plutôt que le message général", async () => {
+        mockFetch.mockResolvedValue(
+            makeResponse({ message: "Erreur de validation", errors: { pr_name: ["Nom invalide"] } }, 422)
+        );
+        await expect(projectService.createProject({ pr_name: "50%" })).rejects.toThrow("Nom invalide");
+    });
 });

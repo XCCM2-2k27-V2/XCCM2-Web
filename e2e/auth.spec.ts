@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3001";
+// Même adresse par défaut que playwright.config.ts (front sur 3000, l'API étant sur 3001).
+const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
 
 test.describe("Authentification — Golden Path", () => {
     test("login valide → dashboard → déconnexion", async ({ page }) => {

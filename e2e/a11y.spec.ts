@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3001";
+// Même adresse par défaut que playwright.config.ts (front sur 3000, l'API étant sur 3001).
+const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
 
 /** Routes accessible without authentication */
 const PUBLIC_ROUTES = [
