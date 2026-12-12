@@ -47,7 +47,7 @@ describe("fetchWithRetry", () => {
 
         await expect(
             fetchWithRetry("/api/test", { retries: 2, retryDelay: 0 })
-        ).rejects.toThrow("network error");
+        ).rejects.toThrow("Impossible de joindre le serveur");
         expect(mockFetch).toHaveBeenCalledTimes(3); // 1 + 2 retries
     });
 
@@ -84,6 +84,6 @@ describe("fetchJSONWithRetry", () => {
 
     it("throw si la réponse n'est pas ok", async () => {
         mockFetch.mockResolvedValue(new Response("Not Found", { status: 404 }));
-        await expect(fetchJSONWithRetry("/api/test")).rejects.toThrow("HTTP 404");
+        await expect(fetchJSONWithRetry("/api/test")).rejects.toThrow("introuvable");
     });
 });

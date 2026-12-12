@@ -30,7 +30,8 @@ import { useAuth } from '@/context/AuthContext';
 import { projectService } from '@/services/projectService';
 import { structureService, Part } from '@/services/structureService';
 import { publishService } from '@/services/publishService';
-import { exportService } from '@/services/exportService';
+import { exportService, DEFAULT_EXPORT_LAYOUT, ExportLayoutOptions } from '@/services/exportService';
+import { showApiError } from '@/components/UI/ErrorToast';
 import { templateService } from '@/services/templateService';
 import toast from 'react-hot-toast';
 import { renderBlockContent } from '@/utils/block-renderer';
@@ -47,6 +48,7 @@ const PreviewPage = () => {
     const [projectData, setProjectData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isExporting, setIsExporting] = useState(false);
+    const [exportLayout, setExportLayout] = useState<ExportLayoutOptions>(DEFAULT_EXPORT_LAYOUT);
     const [showPublishMenu, setShowPublishMenu] = useState(false);
     const [showFormatDialog, setShowFormatDialog] = useState(false);
     const [publishFormat, setPublishFormat] = useState<'pdf' | 'docx'>('pdf');
@@ -211,35 +213,26 @@ const PreviewPage = () => {
         }
     };
 
-    const handleExportProjectPDF = async () => {
-        if (!projectName) return;
+    const runExport = async (format: 'pdf' | 'docx') => {
+        if (!projectName || isExporting) return;
+        const label = format === 'pdf' ? 'PDF' : 'Word';
 
-        const toastId = toast.loading("Préparation de votre PDF...");
+        setIsExporting(true);
+        const toastId = toast.loading(format === 'pdf' ? "Préparation de votre PDF..." : "Préparation de votre document Word...");
         try {
-            await exportService.exportAndDownload(projectName, 'pdf');
-            toast.success("Téléchargement du PDF lancé !", { id: toastId });
+            await exportService.exportAndDownload(projectName, format, exportLayout);
+            toast.success(format === 'pdf' ? "Téléchargement du PDF lancé !" : "Téléchargement Word lancé !", { id: toastId });
         } catch (error) {
-            console.error('Erreur lors de l\'export PDF:', error);
-            toast.error("Échec de l'export PDF", { id: toastId });
+            console.error(`Erreur lors de l'export ${label}:`, error);
+            toast.dismiss(toastId);
+            showApiError(error, { title: `Export ${label} impossible`, retry: () => runExport(format) });
         } finally {
             setIsExporting(false);
         }
     };
 
-    const handleExportProjectDOCX = async () => {
-        if (!projectName) return;
-
-        const toastId = toast.loading("Préparation de votre document Word...");
-        try {
-            await exportService.exportAndDownload(projectName, 'docx');
-            toast.success("Téléchargement Word lancé !", { id: toastId });
-        } catch (error) {
-            console.error('Erreur lors de l\'export DOCX:', error);
-            toast.error("Échec de l'export Word", { id: toastId });
-        } finally {
-            setIsExporting(false);
-        }
-    };
+    const handleExportProjectPDF = () => runExport('pdf');
+    const handleExportProjectDOCX = () => runExport('docx');
 
     const handleCreateTemplate = async () => {
         if (!projectName) return;
@@ -875,6 +868,46 @@ const PreviewPage = () => {
                                         {!isOwner && <div className="text-[10px] text-red-500 font-medium">Réservé au propriétaire</div>}
                                     </div>
                                 </button>
+
+                                <div className="px-3 pt-2 pb-3 mb-1 border-b border-gray-100">
+                                    <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Mise en page de l'export</div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <label className="text-xs text-gray-600">
+                                            Page
+                                            <select
+                                                value={exportLayout.pageSize}
+                                                onChange={e => setExportLayout(l => ({ ...l, pageSize: e.target.value as ExportLayoutOptions['pageSize'] }))}
+                                                className="mt-1 w-full rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#99334C]/40"
+                                            >
+                                                <option value="A4">A4</option>
+                                                <option value="Letter">Letter</option>
+                                            </select>
+                                        </label>
+                                        <label className="text-xs text-gray-600">
+                                            Sens
+                                            <select
+                                                value={exportLayout.orientation}
+                                                onChange={e => setExportLayout(l => ({ ...l, orientation: e.target.value as ExportLayoutOptions['orientation'] }))}
+                                                className="mt-1 w-full rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#99334C]/40"
+                                            >
+                                                <option value="portrait">Portrait</option>
+                                                <option value="landscape">Paysage</option>
+                                            </select>
+                                        </label>
+                                        <label className="text-xs text-gray-600">
+                                            Marges
+                                            <select
+                                                value={exportLayout.margins}
+                                                onChange={e => setExportLayout(l => ({ ...l, margins: e.target.value as ExportLayoutOptions['margins'] }))}
+                                                className="mt-1 w-full rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#99334C]/40"
+                                            >
+                                                <option value="narrow">Étroites</option>
+                                                <option value="normal">Normales</option>
+                                                <option value="wide">Larges</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                </div>
 
                                 <button
                                     onClick={handleExportProjectPDF}
