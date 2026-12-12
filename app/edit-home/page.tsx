@@ -40,6 +40,7 @@ import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
 import { showToast } from '@/components/UI/CustomToast';
 import { showApiError } from '@/components/UI/ErrorToast';
+import { exportService } from '@/services/exportService';
 import { TEMPLATE_DATA, GENERIC_TEMPLATE } from '@/app/templates/TemplateData';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { editHomeTour } from '@/data/tours/edit-home.tour';
@@ -365,32 +366,10 @@ const EditHomePage = () => {
   const handleDownloadProject = async (projectName: string, projectId: string) => {
     try {
       setDownloadingProjectId(projectId);
-
-      const token = (`; ${document.cookie}`).split(`; auth_token=`).pop()?.split(';').shift();
-      if (!token) throw new Error('Non authentifié');
-
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/projects/${encodeURIComponent(projectName)}/export?format=pdf`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Erreur lors de l\'exportation');
-      }
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${projectName.replace(/[^a-z0-9]/gi, '_')}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
+      await exportService.exportAndDownload(projectName, 'pdf');
       toast.success('Exportation PDF réussie');
     } catch (err: any) {
-      toast.error(err.message || 'Erreur lors de l\'exportation');
+      showApiError(err, { title: 'Export PDF impossible' });
     } finally {
       setDownloadingProjectId(null);
     }
