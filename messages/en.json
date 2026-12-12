@@ -23,7 +23,10 @@
         "none": "None",
         "success": "Success",
         "error": "Error",
-        "and": "and"
+        "and": "and",
+        "links": {
+            "community": "Community"
+        }
     },
     "header": {
         "links": {
@@ -125,6 +128,12 @@
                 "desc": "Fast, responsive UI for a smooth creation experience."
             }
         },
+        "tabs": {
+            "organizations": "Organizations",
+            "home": "Individual",
+            "education": "Education"
+        },
+        "preview": "Preview",
         "testimonials": {
             "title": "Trusted by",
             "subtitle": "See what our users say about XCCM 2"
@@ -186,6 +195,7 @@
         "levels": {
             "Debutant": "Beginner",
             "Intermediaire": "Intermediate",
+            "Intermédiaire": "Intermediate",
             "Avance": "Advanced",
             "NA": "N/A"
         },

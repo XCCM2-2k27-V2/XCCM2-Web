@@ -64,6 +64,12 @@ export function useRealtimeSync({
                     headers: getAuthHeaders(),
                 });
 
+                // 503 : temps réel non configuré sur le serveur, l'éditeur fonctionne sans.
+                if (response.status === 503) {
+                    console.info('Synchronisation temps réel non configurée sur ce serveur.');
+                    return;
+                }
+
                 if (!response.ok) {
                     console.error('❌ Failed to get Ably token:', response.status);
                     return;
