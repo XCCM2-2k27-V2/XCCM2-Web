@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { Language } from '@/services/locales';
+import { Language, SUPPORTED_LANGUAGES, isSupportedLanguage } from '@/services/locales';
 import {
   Settings as SettingsIcon,
   Bell,
@@ -25,11 +25,29 @@ import {
 import { useRouter } from 'next/navigation';
 import { getAuthHeaders } from '@/lib/apiHelper';
 
+/**
+ * Nom affiché de chaque langue du sélecteur.
+ * Typé Record<Language, string> : TypeScript refuse de compiler si une langue
+ * est ajoutée à SUPPORTED_LANGUAGES sans nom ici, et le sélecteur ne peut plus
+ * proposer une langue que l'API refuse (l'ancienne option « Español » bloquait
+ * l'enregistrement de toute la page : PUT /api/user/settings répondait 400).
+ */
+const LANGUAGE_NAMES: Record<Language, string> = {
+  fr: 'Français',
+  en: 'English',
+};
+
 const SettingsPage = () => {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const { language, setLanguage } = useLanguage();
   const router = useRouter();
+
+  // Langue actuelle de l'interface, lisible dans le chargement asynchrone ci-dessous
+  // sans le relancer (la valeur capturée au premier rendu serait déjà périmée
+  // quand la réponse de l'API arrive).
+  const languageRef = useRef<Language>(language);
+  languageRef.current = language;
 
   const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
@@ -43,9 +61,16 @@ const SettingsPage = () => {
         if (response.ok) {
           const data = await response.json();
           if (data.data?.settings) {
+            const loaded = data.data.settings;
             setSettings(prev => ({
               ...prev,
-              ...data.data.settings
+              ...loaded,
+              // Langue absente ou non prise en charge (ex. « es », ancienne option du
+              // sélecteur, déjà enregistrée dans certains profils) : on prend la langue
+              // actuelle de l'interface. Sinon la page renverrait « es » à chaque
+              // sauvegarde et l'API la refuserait. Cela évite aussi que l'enregistrement
+              // d'un autre réglage repasse l'interface en français par défaut.
+              language: isSupportedLanguage(loaded.language) ? loaded.language : languageRef.current,
             }));
           }
         }
@@ -524,11 +549,12 @@ const SettingsPage = () => {
                       <select
                         value={settings.language}
                         onChange={(e) => handleSettingChange('language', e.target.value)}
+                        aria-label="Langue" // le libellé visible est un simple <p> : sans ceci, les lecteurs d'écran annoncent une liste sans nom
                         className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C] transition-all"
                       >
-                        <option value="fr">Français</option>
-                        <option value="en">English</option>
-                        <option value="es">Español</option>
+                        {SUPPORTED_LANGUAGES.map((code) => (
+                          <option key={code} value={code}>{LANGUAGE_NAMES[code]}</option>
+                        ))}
                       </select>
                     </div>
 
