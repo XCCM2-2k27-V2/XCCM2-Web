@@ -197,6 +197,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
           },
           body: JSON.stringify({
             operation: 'createExecution',
+            projectId: project?.pr_id,
             projectName: context.projectName,
             prompt: userPrompt,
             steps: [{ label: 'Analyse de la demande', status: 'running' }],
@@ -273,8 +274,8 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
         onLiveMessage,
         async (actionIndex, success, summary) => {
           await checkpoint({
-            status: success ? 'running' : 'error',
-            currentStep: actionIndex + 1,
+            status: 'running',
+            currentStep: Math.min(actionIndex + 1, 3),
             steps: [
               { label: 'Analyse de la demande', status: 'done' },
               { label: 'Génération du cours', status: 'done' },
@@ -294,8 +295,8 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
         onLiveMessage
       );
       await checkpoint({
-        status: execution.failed ? 'error' : 'done',
-        currentStep: actions.length,
+        status: execution.failed ? 'failed' : 'completed',
+        currentStep: Math.min(actions.length, 3),
         steps: [
           { label: 'Analyse de la demande', status: 'done' },
           { label: 'Génération du cours', status: 'done' },
@@ -314,7 +315,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
       pushLiveStep(`❌ ${msg}`, onLiveMessage);
       setProgress({ phase: 'error', message: msg });
       await checkpoint({
-        status: 'error',
+        status: 'failed',
         currentStep: 1,
         steps: [{ label: 'Analyse de la demande', status: 'error' }],
         error: msg,
