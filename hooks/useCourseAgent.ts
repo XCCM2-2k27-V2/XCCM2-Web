@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { authService } from '@/services/authService';
 import {
+  AgentExecutionSnapshot,
   AIAction,
   AgentProgress,
   executeAllActions,
@@ -35,6 +36,7 @@ export interface AgentContext {
 
 export interface UseCourseAgentOptions {
   project?: { pr_id?: string };
+  projectName?: string;
   onStructureChanged?: () => void;
   onContentChanged?: (content: string) => void;
   onAgentRunningChange?: (running: boolean) => void;
@@ -45,13 +47,114 @@ export interface RunFullAgentOptions {
   onLiveMessage?: (content: string) => void;
 }
 
+function executionStorageKey(projectName: string): string {
+  return `xccm-agent:${projectName}`;
+}
+
+function responseError(status: number, message?: string): Error {
+  if (status === 401) return new Error('Votre session a expiré. Reconnectez-vous.');
+  if (status === 403) return new Error('Vous n’avez pas accès à cette exécution.');
+  if (status === 404) return new Error('Cette exécution est introuvable.');
+  if (status === 409) return new Error(message || 'Cette action n’est plus disponible pour cette exécution.');
+  if (status === 503) return new Error('Le service IA est indisponible pour le moment. Réessayez plus tard.');
+  if (status === 400 && message === 'Choisissez une notion') return new Error(message);
+  if (status === 400) return new Error(message || 'La demande est invalide. Vérifiez les informations saisies.');
+  return new Error(message || 'La requête de l’agent a échoué. Réessayez.');
+}
+
+async function postAgentOperation(payload: Record<string, unknown>) {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/ai/agent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authService.getAuthToken() || ''}`,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error('Connexion impossible au serveur. Vérifiez votre réseau puis réessayez.');
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw responseError(response.status, data.error);
+  return data;
+}
+
 export function useCourseAgent(options: UseCourseAgentOptions) {
-  const { project, onStructureChanged, onContentChanged, onAgentRunningChange } = options;
+  const { project, projectName, onStructureChanged, onContentChanged, onAgentRunningChange } = options;
 
   const [isRunning, setIsRunning] = useState(false);
+  const [isWorkflowBusy, setIsWorkflowBusy] = useState(false);
   const [progress, setProgress] = useState<AgentProgress | null>(null);
+  const [activeExecution, setActiveExecution] = useState<AgentExecutionSnapshot | null>(null);
+  const [workflowError, setWorkflowError] = useState<string | null>(null);
+  const [isRestoredExecution, setIsRestoredExecution] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const stepsRef = useRef<string[]>([]);
+  const activeExecutionRef = useRef<AgentExecutionSnapshot | null>(null);
+  const workflowBusyRef = useRef(false);
+  const cancelRequestedRef = useRef(false);
+
+  const updateExecution = useCallback((execution: AgentExecutionSnapshot | null) => {
+    activeExecutionRef.current = execution;
+    setActiveExecution(execution);
+  }, []);
+
+  const removeStoredExecution = useCallback(() => {
+    if (!projectName || typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem(executionStorageKey(projectName));
+    } catch {
+      // Le suivi serveur reste disponible même si le stockage local est bloqué.
+    }
+  }, [projectName]);
+
+  const loadStoredExecution = useCallback(async () => {
+    if (!projectName || typeof window === 'undefined') return null;
+    let executionId: string | null = null;
+    try {
+      executionId = localStorage.getItem(executionStorageKey(projectName));
+    } catch {
+      return null;
+    }
+    if (!executionId) {
+      updateExecution(null);
+      setIsRestoredExecution(false);
+      return null;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/ai/agent?executionId=${encodeURIComponent(executionId)}`,
+        { headers: { Authorization: `Bearer ${authService.getAuthToken() || ''}` } },
+      );
+      if (response.status === 403 || response.status === 404) {
+        removeStoredExecution();
+        updateExecution(null);
+        setIsRestoredExecution(false);
+        return null;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw responseError(response.status, data.error);
+
+      const execution = data.execution as AgentExecutionSnapshot;
+      if (execution.status === 'completed' || execution.status === 'cancelled') {
+        removeStoredExecution();
+        updateExecution(null);
+        setIsRestoredExecution(false);
+        return null;
+      }
+      updateExecution(execution);
+      setIsRestoredExecution(true);
+      setWorkflowError(null);
+      return execution;
+    } catch (error) {
+      setWorkflowError(error instanceof Error ? error.message : 'Impossible de reprendre cette exécution.');
+      return null;
+    }
+  }, [projectName, removeStoredExecution, updateExecution]);
 
   const pushLiveStep = useCallback((
     line: string,
@@ -122,7 +225,8 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
     actions: AIAction[],
     projectName: string,
     onLiveMessage?: (content: string) => void,
-    onActionResult?: (actionIndex: number, success: boolean, summary: string) => void
+    onActionResult?: (actionIndex: number, success: boolean, summary: string) => void,
+    signalOverride?: AbortSignal | null,
   ) => {
     if (!actions.length) return { succeeded: 0, failed: 0, summaries: [] as string[] };
 
@@ -145,7 +249,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
           },
           onContentChanged,
           onActionResult,
-          signal: abortRef.current?.signal,
+          signal: signalOverride === undefined ? abortRef.current?.signal : signalOverride || undefined,
         }
       );
 
@@ -156,6 +260,141 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
     }
   }, [project, onStructureChanged, onContentChanged, pushLiveStep]);
 
+  const runExecutionLoop = useCallback(async (
+    initialExecution: AgentExecutionSnapshot,
+    context: AgentContext,
+  ) => {
+    if (workflowBusyRef.current) return;
+    workflowBusyRef.current = true;
+    cancelRequestedRef.current = false;
+    setIsWorkflowBusy(true);
+    setWorkflowError(null);
+    let execution = initialExecution;
+
+    try {
+      while (true) {
+        if (cancelRequestedRef.current) {
+          const cancelled = await postAgentOperation({
+            operation: 'cancel',
+            executionId: execution.id,
+          });
+          execution = cancelled.execution as AgentExecutionSnapshot;
+          updateExecution(execution);
+          removeStoredExecution();
+          setIsRestoredExecution(false);
+          break;
+        }
+
+        const nextStepIndex = execution.steps.findIndex((step) => step.status !== 'done');
+        const nextStep = nextStepIndex >= 0 ? execution.steps[nextStepIndex] : null;
+        if (nextStep) {
+          setProgress({
+            phase: nextStep.type,
+            message: `Étape ${nextStepIndex + 1} sur ${execution.steps.length} : ${nextStep.title}`,
+            current: nextStepIndex + 1,
+            total: execution.steps.length,
+          });
+        }
+
+        const result = await postAgentOperation({
+          operation: 'runStep',
+          executionId: execution.id,
+          context,
+        });
+        if (cancelRequestedRef.current) {
+          const cancelled = await postAgentOperation({
+            operation: 'cancel',
+            executionId: execution.id,
+          });
+          execution = cancelled.execution as AgentExecutionSnapshot;
+          updateExecution(execution);
+          removeStoredExecution();
+          setIsRestoredExecution(false);
+          break;
+        }
+        execution = result.execution as AgentExecutionSnapshot;
+        updateExecution(execution);
+        const finishedStep = result.step as AgentExecutionSnapshot['steps'][number] | null;
+        const actions = (result.actions || []) as AIAction[];
+
+        if (finishedStep?.status === 'done' && actions.length) {
+          const insertion = await executeActions(
+            actions,
+            projectName || context.projectName || '',
+            undefined,
+            undefined,
+            null,
+          );
+          if (insertion.failed > 0) {
+            setWorkflowError(insertion.summaries.find(Boolean) || 'Une action n’a pas pu être insérée dans le cours.');
+            break;
+          }
+        }
+
+        if (cancelRequestedRef.current) continue;
+        if (execution.status === 'completed' || execution.status === 'cancelled') {
+          removeStoredExecution();
+          setIsRestoredExecution(false);
+          break;
+        }
+        if (finishedStep?.status === 'failed' || execution.status === 'failed' || !finishedStep) {
+          break;
+        }
+      }
+    } catch (error) {
+      setWorkflowError(error instanceof Error ? error.message : 'L’exécution a échoué. Réessayez.');
+    } finally {
+      workflowBusyRef.current = false;
+      setIsWorkflowBusy(false);
+    }
+  }, [executeActions, projectName, removeStoredExecution, updateExecution]);
+
+  const approveAndRunPlan = useCallback(async (context: AgentContext) => {
+    let execution = activeExecutionRef.current;
+    if (!execution) return;
+    setWorkflowError(null);
+    try {
+      if (execution.status === 'planning') {
+        const approved = await postAgentOperation({
+          operation: 'approvePlan',
+          executionId: execution.id,
+        });
+        execution = approved.execution as AgentExecutionSnapshot;
+        updateExecution(execution);
+      }
+      if (execution.status === 'completed' || execution.status === 'cancelled') return;
+      await runExecutionLoop(execution, context);
+    } catch (error) {
+      setWorkflowError(error instanceof Error ? error.message : 'Impossible de lancer le plan.');
+    }
+  }, [runExecutionLoop, updateExecution]);
+
+  const retryFailedStep = useCallback(async (context: AgentContext) => {
+    const execution = activeExecutionRef.current;
+    if (!execution || execution.status !== 'failed') return;
+    await runExecutionLoop(execution, context);
+  }, [runExecutionLoop]);
+
+  const cancelPlan = useCallback(async () => {
+    const execution = activeExecutionRef.current;
+    if (!execution) return;
+    cancelRequestedRef.current = true;
+    if (workflowBusyRef.current) return;
+
+    setWorkflowError(null);
+    try {
+      const cancelled = await postAgentOperation({
+        operation: 'cancel',
+        executionId: execution.id,
+      });
+      updateExecution(cancelled.execution as AgentExecutionSnapshot);
+      removeStoredExecution();
+      setIsRestoredExecution(false);
+    } catch (error) {
+      setWorkflowError(error instanceof Error ? error.message : 'Impossible d’annuler cette exécution.');
+    }
+  }, [removeStoredExecution, updateExecution]);
+
   const runFullAgent = useCallback(async (
     userPrompt: string,
     chatHistory: Array<{ role: string; content: string }>,
@@ -163,6 +402,78 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
     agentOptions: RunFullAgentOptions = {}
   ) => {
     const { onLiveMessage } = agentOptions;
+    const intent = detectAgentIntent(userPrompt);
+
+    if (intent.wantsCourse) {
+      setWorkflowError(null);
+      setIsRunning(true);
+      workflowBusyRef.current = true;
+      cancelRequestedRef.current = false;
+      setIsWorkflowBusy(true);
+      onAgentRunningChange?.(true);
+      let executionId: string | null = null;
+      try {
+        const created = await postAgentOperation({
+          operation: 'createExecution',
+          projectId: project?.pr_id,
+          projectName: context.projectName,
+          prompt: userPrompt,
+          steps: [],
+        });
+        const initialExecution = created.execution as AgentExecutionSnapshot;
+        executionId = initialExecution.id;
+        updateExecution(initialExecution);
+        setIsRestoredExecution(false);
+        if (projectName && typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(executionStorageKey(projectName), executionId);
+          } catch {
+            // Le plan reste utilisable pendant la session si le stockage local est bloqué.
+          }
+        }
+
+        const planned = await postAgentOperation({
+          operation: 'plan',
+          executionId,
+          userText: userPrompt,
+          context,
+        });
+        const execution = planned.execution as AgentExecutionSnapshot;
+        updateExecution(execution);
+        if (cancelRequestedRef.current) {
+          const cancelled = await postAgentOperation({ operation: 'cancel', executionId });
+          updateExecution(cancelled.execution as AgentExecutionSnapshot);
+          removeStoredExecution();
+          setIsRestoredExecution(false);
+          return {
+            text: 'Plan annulé.',
+            plan: '',
+            actions: [] as AIAction[],
+            execution: null,
+            workflowExecution: cancelled.execution as AgentExecutionSnapshot,
+          };
+        }
+        return {
+          text: 'Plan prêt à valider.',
+          plan: execution.steps.map((step) => step.title).join('\n'),
+          actions: [] as AIAction[],
+          execution: null,
+          workflowExecution: execution,
+        };
+      } catch (error) {
+        if (executionId) {
+          removeStoredExecution();
+          updateExecution(null);
+        }
+        throw error;
+      } finally {
+        workflowBusyRef.current = false;
+        setIsWorkflowBusy(false);
+        setIsRunning(false);
+        onAgentRunningChange?.(false);
+      }
+    }
+
     abortRef.current = new AbortController();
     setIsRunning(true);
     onAgentRunningChange?.(true);
@@ -213,7 +524,6 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
         console.warn('[Agent] impossible de créer le suivi:', err);
       }
 
-      const intent = detectAgentIntent(userPrompt);
       const genLabel = intent.wantsCourse && intent.wantsExercises
         ? '⏳ Génération du cours et des exercices avec Mistral…'
         : intent.wantsExercises
@@ -233,7 +543,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
             : '⚠️ Aucune structure générée — précisez le sujet du cours',
           onLiveMessage
         );
-        return { text, plan, actions, execution: null };
+        return { text, plan, actions, execution: null, workflowExecution: null };
       }
 
       const structureAction = actions.find((a) => a.type === 'create_structure');
@@ -307,7 +617,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
         error: execution.failed ? `${execution.failed} action(s) en échec` : null,
       });
 
-      return { text, plan, actions, execution };
+      return { text, plan, actions, execution, workflowExecution: null };
     } catch (error: unknown) {
       if (error instanceof DOMException && error.name === 'AbortError') {
         return { text: '', actions: [], execution: null, aborted: true };
@@ -327,15 +637,23 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
       onAgentRunningChange?.(false);
       abortRef.current = null;
     }
-  }, [runAgent, executeActions, pushLiveStep, onAgentRunningChange]);
+  }, [runAgent, executeActions, pushLiveStep, onAgentRunningChange, project, projectName, removeStoredExecution, updateExecution]);
 
   return {
     isRunning,
+    isWorkflowBusy,
     progress,
+    activeExecution,
+    workflowError,
+    isRestoredExecution,
     stop,
     runAgent,
     executeActions,
     runFullAgent,
+    loadStoredExecution,
+    approveAndRunPlan,
+    retryFailedStep,
+    cancelPlan,
     startAbortController: () => {
       abortRef.current = new AbortController();
       return abortRef.current;

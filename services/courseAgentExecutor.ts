@@ -13,6 +13,36 @@ export interface AIAction {
   error?: string;
 }
 
+export type AgentExecutionStatus = 'planning' | 'running' | 'completed' | 'failed' | 'cancelled';
+export type AgentStepStatus = 'pending' | 'done' | 'failed';
+
+export interface AgentExecutionStep {
+  id: string;
+  type: 'structure' | 'exercise';
+  title: string;
+  status: AgentStepStatus;
+  actions: AIAction[];
+  error: string | null;
+  dependsOn?: string;
+  notionPaths?: Array<{
+    partTitle: string;
+    chapterTitle: string;
+    paraName: string;
+    notionName: string;
+  }>;
+}
+
+export interface AgentExecutionSnapshot {
+  id: string;
+  projectName?: string;
+  prompt: string;
+  status: AgentExecutionStatus;
+  currentStep: number;
+  steps: AgentExecutionStep[];
+  error?: string | null;
+  completedAt?: string | Date | null;
+}
+
 export interface AgentProgress {
   phase: 'planning' | 'structure' | 'content' | 'exercise' | 'done' | 'error';
   message: string;

@@ -29,7 +29,7 @@ import { useAuth } from '@/context/AuthContext';
 import { socraticService } from '@/services/socraticService';
 import { authService } from '@/services/authService';
 import { executeAIAction, type AIAction } from '@/services/courseAgentExecutor';
-import { useCourseAgent, type PanelMode } from '@/hooks/useCourseAgent';
+import { useCourseAgent, type AgentContext, type PanelMode } from '@/hooks/useCourseAgent';
 import { formatCourseCreatedSummary } from '@/lib/agentUxHelpers';
 import toast from 'react-hot-toast';
 
@@ -103,14 +103,36 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
   const [agentDuration, setAgentDuration] = useState('');
   const [agentObjectives, setAgentObjectives] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const agentContext: AgentContext = {
+    projectName: resolvedProjectName || currentContext?.projectName,
+    partTitle: currentContext?.partTitle,
+    chapterTitle: currentContext?.chapterTitle,
+    paraName: currentContext?.paraName,
+    notionName: currentContext?.notionName,
+    notionContent: editorContent,
+    audience: agentAudience,
+    level: agentLevel,
+    duration: agentDuration,
+    objectives: agentObjectives,
+  };
 
   const {
     isRunning: isAgentRunning,
+    isWorkflowBusy,
+    progress,
+    activeExecution,
+    workflowError,
+    isRestoredExecution,
     stop: stopAgent,
     runFullAgent,
     startAbortController,
+    loadStoredExecution,
+    approveAndRunPlan,
+    retryFailedStep,
+    cancelPlan,
   } = useCourseAgent({
     project,
+    projectName: resolvedProjectName,
     onStructureChanged,
     onContentChanged,
     onAgentRunningChange,
@@ -137,6 +159,12 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
     ));
   }, [isAuthorMode]);
 
+  useEffect(() => {
+    if (panelMode === 'agent' && resolvedProjectName) {
+      void loadStoredExecution();
+    }
+  }, [panelMode, resolvedProjectName, loadStoredExecution]);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const streamingMessageIdRef = useRef<string | null>(null);
@@ -149,6 +177,12 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
 
   // ═══════ STOP GENERATION ═══════
   const handleStop = useCallback(() => {
+    if (activeExecution && ['planning', 'running', 'failed'].includes(activeExecution.status)) {
+      void cancelPlan();
+      setIsStreaming(false);
+      toast.success('Arrêt demandé');
+      return;
+    }
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -156,7 +190,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
     stopAgent();
     setIsStreaming(false);
     toast.success('Génération arrêtée');
-  }, [stopAgent]);
+  }, [activeExecution, isWorkflowBusy, cancelPlan, stopAgent]);
 
   // ═══════ COPY MESSAGE ═══════
   const handleCopy = useCallback(async (messageId: string, content: string) => {
@@ -171,7 +205,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
 
   // ═══════ CHAT / AGENT ═══════
   const sendChatMessage = useCallback(async (userText: string) => {
-    if (!userText.trim() || isStreaming || isAgentRunning) return;
+    if (!userText.trim() || isStreaming || isAgentRunning || isWorkflowBusy) return;
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -198,18 +232,8 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
       content: m.content,
     }));
 
-    const context = {
-      notionContent: editorContent,
-      partTitle: currentContext?.partTitle,
-      chapterTitle: currentContext?.chapterTitle,
-      paraName: currentContext?.paraName,
-      notionName: currentContext?.notionName,
-      projectName: resolvedProjectName || currentContext?.projectName,
-      audience: agentAudience,
-      level: agentLevel,
-      duration: agentDuration,
-      objectives: agentObjectives,
-    };
+      const context = agentContext;
+
     try {
       abortControllerRef.current = startAbortController();
 
@@ -226,7 +250,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
 
         if (result.aborted) return;
 
-        const noActionsHint = result.actions.length === 0
+        const noActionsHint = !result.workflowExecution && result.actions.length === 0
           ? '⚠️ Aucune structure générée. Précisez le sujet : *« Construis un cours sur … »*'
           : '';
 
@@ -234,7 +258,9 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
           if (m.id !== assistantMessage.id) return m;
 
           let finalContent: string;
-          if (result.execution?.succeeded && result.actions.length > 0) {
+          if (result.workflowExecution) {
+            finalContent = 'Plan prêt. Consultez les étapes ci-dessous, puis validez pour lancer la génération.';
+          } else if (result.execution?.succeeded && result.actions.length > 0) {
             finalContent = formatCourseCreatedSummary(result.actions, result.execution.stats);
           } else if (noActionsHint) {
             finalContent = noActionsHint;
@@ -327,7 +353,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
       agentLiveMessageIdRef.current = null;
       abortControllerRef.current = null;
     }
-  }, [messages, isStreaming, isAgentRunning, isAuthorMode, resolvedProjectName, currentContext, editorContent, panelMode, runFullAgent, startAbortController]);
+  }, [messages, isStreaming, isAgentRunning, isWorkflowBusy, isAuthorMode, resolvedProjectName, currentContext, editorContent, panelMode, runFullAgent, startAbortController]);
 
   // ═══════ EXECUTE AI ACTIONS (mode Chat — manuel) ═══════
   const executeAction = useCallback(async (messageId: string, actionIndex: number) => {
@@ -630,6 +656,130 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                     </div>
                   </div>
                 ))}
+                {panelMode === 'agent' && activeExecution && (
+                  <section className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 space-y-3" aria-label="Plan d’exécution">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                          {isRestoredExecution ? 'Exécution à reprendre' : 'Plan du cours'}
+                        </h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {activeExecution.status === 'planning' ? 'En attente de validation' :
+                            activeExecution.status === 'running' ? 'En cours' :
+                              activeExecution.status === 'failed' ? 'Une étape a échoué' :
+                                activeExecution.status === 'completed' ? 'Terminé' : 'Annulé'}
+                        </p>
+                      </div>
+                      {isWorkflowBusy && activeExecution.status === 'running' && (
+                        <span className="flex items-center gap-1.5 text-xs text-[#99334C]">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          {progress?.current && progress.total
+                            ? `Étape ${progress.current} sur ${progress.total}`
+                            : progress?.message || 'Préparation…'}
+                        </span>
+                      )}
+                    </div>
+
+                    <ol className="space-y-2">
+                      {activeExecution.steps.map((step, index) => (
+                        <li key={step.id} className="rounded-lg border border-gray-100 dark:border-gray-700 p-2.5">
+                          <div className="flex items-start gap-2">
+                            <span className={`mt-0.5 shrink-0 ${step.status === 'done' ? 'text-green-600' : step.status === 'failed' ? 'text-red-600' : 'text-gray-400'}`}>
+                              {step.status === 'done' ? <CheckCircle2 size={16} /> : step.status === 'failed' ? <AlertCircle size={16} /> : <ListChecks size={16} />}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-medium text-gray-800 dark:text-gray-200">
+                                {index + 1}. {step.title}
+                                <span className="ml-1.5 font-normal text-gray-500">
+                                  {step.type === 'structure' ? 'Cours' : 'Exercices'} · {step.status === 'done' ? 'Terminée' : step.status === 'failed' ? 'Échec' : 'À faire'}
+                                </span>
+                              </p>
+                              {step.error && <p className="mt-1 text-xs text-red-700 dark:text-red-300">{step.error}</p>}
+                              {step.status === 'failed' && activeExecution.status === 'failed' && !isWorkflowBusy && (
+                                <button
+                                  type="button"
+                                  onClick={() => void retryFailedStep(agentContext)}
+                                  className="mt-2 text-xs font-semibold text-[#99334C] hover:underline"
+                                >
+                                  Réessayer cette étape
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+
+                    {workflowError && (
+                      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                        {workflowError}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {activeExecution.status === 'planning' && !isRestoredExecution && !isStreaming && !isAgentRunning && (
+                        <button
+                          type="button"
+                          onClick={() => void approveAndRunPlan(agentContext)}
+                          disabled={isWorkflowBusy || isStreaming || isAgentRunning}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#99334C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#802a3f] disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={14} /> Valider et lancer
+                        </button>
+                      )}
+                      {isRestoredExecution && ['planning', 'running', 'failed'].includes(activeExecution.status) && !isWorkflowBusy && !isStreaming && !isAgentRunning && (
+                        <button
+                          type="button"
+                          onClick={() => void approveAndRunPlan(agentContext)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#99334C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#802a3f]"
+                        >
+                          <CheckCircle2 size={14} /> Reprendre
+                        </button>
+                      )}
+                      {!isRestoredExecution && activeExecution.status === 'running' && !isWorkflowBusy && !isStreaming && !isAgentRunning && (
+                        <button
+                          type="button"
+                          onClick={() => void approveAndRunPlan(agentContext)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#99334C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#802a3f]"
+                        >
+                          <CheckCircle2 size={14} /> Reprendre
+                        </button>
+                      )}
+                      {activeExecution.status === 'running' && isWorkflowBusy && (
+                        <button
+                          type="button"
+                          onClick={() => void cancelPlan()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <Square size={13} /> Arrêter
+                        </button>
+                      )}
+                      {activeExecution.status === 'planning' && isAgentRunning && (
+                        <button
+                          type="button"
+                          onClick={handleStop}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <Square size={13} /> Arrêter
+                        </button>
+                      )}
+                      {['planning', 'running', 'failed'].includes(activeExecution.status) && !isWorkflowBusy && !isStreaming && !isAgentRunning && (
+                        <button
+                          type="button"
+                          onClick={() => void cancelPlan()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                        >
+                          <X size={14} /> {isRestoredExecution ? 'Abandonner' : 'Annuler'}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                )}
+                {panelMode === 'agent' && workflowError && !activeExecution && (
+                  <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                    {workflowError}
+                  </div>
+                )}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -708,10 +858,10 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                       : "Demandez à l'IA de créer, écrire, générer…")
                     : "Posez une question à l'IA…"}
                   className="w-full pl-4 pr-20 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-[#99334C] outline-none text-sm transition-all shadow-sm"
-                  disabled={isStreaming || isAgentRunning}
+                  disabled={isStreaming || isAgentRunning || isWorkflowBusy || !!activeExecution && ['planning', 'running', 'failed'].includes(activeExecution.status)}
                 />
                 <div className="absolute right-2 top-2 flex items-center gap-1">
-                  {isStreaming || isAgentRunning ? (
+                  {isStreaming || isAgentRunning || isWorkflowBusy ? (
                     <button
                       type="button"
                       onClick={handleStop}
