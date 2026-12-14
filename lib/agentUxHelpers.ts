@@ -12,8 +12,9 @@ export function detectAgentIntent(prompt: string): AgentIntent {
 
   const wantsExercises = /exercice|exercices|quiz|qcm|qcu|qro|texte[s]?\s*à\s*trous|texte[s]?\s*a\s*trous|fill[\s_-]?blank|évaluation|evaluation formative|auto[\s-]?évaluation/i.test(lower);
 
-  const wantsCourse = /cours|structure|partie|chapitre|paragraphe|notion|construis|construire|génère un cours|genere un cours|créer un cours|cree un cours|module|leçon|lecon|contenu pédagogique|contenu pedagogique/i.test(lower)
-    || (!wantsExercises);
+  const hasCourseIntent = /\b(?:cours|structure|partie|chapitre|paragraphe|construis|construire|module)\b|leçon|lecon|contenu pédagogique|contenu pedagogique/i.test(lower);
+  const hasFramingOnlyTerms = /\b(?:notion|objectifs?|comprendre|comprends|niveau)\b/i.test(lower);
+  const wantsCourse = hasCourseIntent || (!wantsExercises && !hasFramingOnlyTerms);
 
   const exerciseTypes: string[] = [];
   if (/\bqcu\b/i.test(lower)) exerciseTypes.push('QCU');
@@ -28,7 +29,7 @@ export function detectAgentIntent(prompt: string): AgentIntent {
   }
 
   return {
-    wantsCourse: wantsCourse || !wantsExercises,
+    wantsCourse,
     wantsExercises,
     exerciseTypes,
   };

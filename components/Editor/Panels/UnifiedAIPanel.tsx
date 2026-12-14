@@ -210,16 +210,6 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
       duration: agentDuration,
       objectives: agentObjectives,
     };
-    const framedPrompt = panelMode === 'agent'
-      ? [
-          userText.trim(),
-          agentAudience ? `Public cible : ${agentAudience}.` : '',
-          agentLevel ? `Niveau : ${agentLevel}.` : '',
-          agentDuration ? `Durée souhaitée : ${agentDuration}.` : '',
-          agentObjectives ? `Objectifs pédagogiques : ${agentObjectives}.` : '',
-        ].filter(Boolean).join('\n')
-      : userText.trim();
-
     try {
       abortControllerRef.current = startAbortController();
 
@@ -230,7 +220,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
           ));
         };
 
-        const result = await runFullAgent(framedPrompt, chatHistory, context, {
+        const result = await runFullAgent(userText.trim(), chatHistory, context, {
           onLiveMessage: updateLiveMessage,
         });
 

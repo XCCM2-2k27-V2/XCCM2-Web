@@ -93,6 +93,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
       },
       body: JSON.stringify({
         messages: [...chatHistory, { role: 'user', content: userPrompt }],
+        ...(mode === 'agent' ? { userText: userPrompt } : {}),
         context,
       }),
       signal: abortRef.current?.signal,
