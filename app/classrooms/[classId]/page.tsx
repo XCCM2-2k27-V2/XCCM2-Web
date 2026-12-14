@@ -9,10 +9,12 @@ import {
 } from 'lucide-react';
 import { useRouter, useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useLocale, useTranslations } from 'next-intl';
 import { classroomService, ClassroomDetail } from '@/services/classroomService';
 import { classroomStreamService, Announcement, AnnouncementComment, Assignment } from '@/services/classroomStreamService';
 import { TactileButton } from '@/components/UI/TactileButton';
 import { Skeleton } from '@/components/UI/Skeleton';
+import Dialog from '@/components/UI/Dialog';
 import StreamTab from '@/components/Classroom/StreamTab';
 import AssignmentsTab from '@/components/Classroom/AssignmentsTab';
 import AddCourseModal from '@/components/Classroom/AddCourseModal';
@@ -23,17 +25,21 @@ import { useAuth } from '@/context/AuthContext';
 
 type Tab = 'stream' | 'courses' | 'assignments' | 'students' | 'analytics';
 
-const TABS: { key: Tab; label: string; icon: React.ReactNode; teacherOnly?: boolean }[] = [
-    { key: 'stream',      label: 'Flux',      icon: <Megaphone className="w-4 h-4" /> },
-    { key: 'courses',     label: 'Cours',     icon: <BookOpen className="w-4 h-4" /> },
-    { key: 'assignments', label: 'Devoirs',   icon: <FileText className="w-4 h-4" /> },
-    { key: 'students',    label: 'Élèves',    icon: <Users className="w-4 h-4" />, teacherOnly: true },
-    { key: 'analytics',  label: 'Analytics', icon: <BarChart3 className="w-4 h-4" />, teacherOnly: true },
+const TABS: { key: Tab; labelKey: string; icon: React.ReactNode; teacherOnly?: boolean }[] = [
+    { key: 'stream',      labelKey: 'tabStream', icon: <Megaphone className="w-4 h-4" aria-hidden="true" /> },
+    { key: 'courses',     labelKey: 'tabCourses', icon: <BookOpen className="w-4 h-4" aria-hidden="true" /> },
+    { key: 'assignments', labelKey: 'tabAssignments', icon: <FileText className="w-4 h-4" aria-hidden="true" /> },
+    { key: 'students',    labelKey: 'tabStudents', icon: <Users className="w-4 h-4" aria-hidden="true" />, teacherOnly: true },
+    { key: 'analytics',  labelKey: 'tabAnalytics', icon: <BarChart3 className="w-4 h-4" aria-hidden="true" />, teacherOnly: true },
 ];
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 const ClassroomDetailPage = () => {
+    const t = useTranslations('classroom.detail');
+    const tc = useTranslations('common');
+    // Langue de l'interface : sert à écrire les dates comme le lecteur les attend.
+    const locale = useLocale();
     const router = useRouter();
     const params = useParams();
     const classId = params.classId as string;
@@ -106,7 +112,7 @@ const ClassroomDetailPage = () => {
         if (!classroom) return;
         navigator.clipboard.writeText(classroom.join_code);
         setCopied(true);
-        toast.success("Code d'invitation copié !");
+        toast.success(t('codeCopied'));
         setTimeout(() => setCopied(false), 2000);
     };
 
@@ -116,10 +122,10 @@ const ClassroomDetailPage = () => {
         setIsDeleting(true);
         try {
             await classroomService.deleteClassroom(classroom.id);
-            toast.success("Classe supprimée");
+            toast.success(t('deleted'));
             router.push('/classrooms');
         } catch (err: any) {
-            toast.error(err.message || "Erreur lors de la suppression");
+            toast.error(err.message || t('deleteFailed'));
         } finally {
             setIsDeleting(false);
             setShowDeleteConfirm(false);
@@ -131,13 +137,13 @@ const ClassroomDetailPage = () => {
         setIsRemovingCourse(true);
         try {
             await classroomService.unassignProject(classroom.id, courseToDelete.pr_id);
-            toast.success("Cours retiré de la classe");
+            toast.success(t('courseRemoved'));
             setClassroom({
                 ...classroom,
                 projects: classroom.projects.filter(p => p.project.pr_id !== courseToDelete.pr_id)
             });
         } catch (err: any) {
-            toast.error(err.message || "Erreur lors du retrait du cours");
+            toast.error(err.message || t('removeFailed'));
         } finally {
             setIsRemovingCourse(false);
             setShowCourseDeleteConfirm(false);
@@ -150,12 +156,23 @@ const ClassroomDetailPage = () => {
         setIsSyncing(projectId);
         try {
             await classroomService.syncProject(classroom.id, projectId);
-            toast.success("Cours synchronisé !");
+            toast.success(t('synced'));
             fetchClassroom();
         } catch (err: any) {
-            toast.error(err.message || "Erreur synchronisation");
+            toast.error(err.message || t('syncFailed'));
         } finally {
             setIsSyncing(null);
+        }
+    };
+
+    // Ouvre un cours : l'éditeur pour le professeur, le lecteur pour l'étudiant (si le cours est publié).
+    const openCourse = (cp: ClassroomDetail['projects'][number]) => {
+        if (isTeacher) {
+            router.push(`/edit/${encodeURIComponent(cp.project.pr_name)}`);
+        } else if (cp.doc_id) {
+            router.push(`/classrooms/${classId}/reader/${cp.doc_id}`);
+        } else {
+            toast.error(t('notPublished'));
         }
     };
 
@@ -187,7 +204,8 @@ const ClassroomDetailPage = () => {
         return (
             <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
                 <div className="max-w-7xl mx-auto px-6 py-24">
-                    <div className="space-y-6">
+                    <div className="space-y-6" role="status" aria-busy="true">
+                        <span className="sr-only">{tc('loading')}</span>
                         <Skeleton variant="text" width="40%" height={36} />
                         <Skeleton variant="text" width="60%" height={18} />
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
@@ -208,11 +226,11 @@ const ClassroomDetailPage = () => {
         return (
             <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 flex items-center justify-center">
                 <div className="text-center">
-                    <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Classe non trouvée</h2>
-                    <p className="text-gray-500 mb-6">{error || "Cette classe n'existe pas ou vous n'y avez pas accès."}</p>
+                    <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" aria-hidden="true" />
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{t('notFoundTitle')}</h2>
+                    <p className="text-gray-500 mb-6">{error || t('notFoundText')}</p>
                     <TactileButton variant="primary" onClick={() => router.push('/classrooms')}>
-                        Retour aux classes
+                        {t('backToClasses')}
                     </TactileButton>
                 </div>
             </div>
@@ -238,8 +256,8 @@ const ClassroomDetailPage = () => {
                         onClick={() => router.push('/classrooms')}
                         className="flex items-center gap-2 text-white/70 hover:text-white mb-5 transition-colors text-sm"
                     >
-                        <ArrowLeft className="w-4 h-4" />
-                        Retour aux classes
+                        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                        {t('backToClasses')}
                     </button>
 
                     <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
@@ -248,7 +266,7 @@ const ClassroomDetailPage = () => {
                                 <h1 className="text-4xl md:text-5xl font-bold">{classroom.name}</h1>
                                 {isTeacher && (
                                     <span className="px-3 py-1 bg-white/20 rounded-full text-sm font-semibold backdrop-blur-sm">
-                                        Professeur
+                                        {t('roleTeacher')}
                                     </span>
                                 )}
                             </div>
@@ -270,10 +288,10 @@ const ClassroomDetailPage = () => {
                                 <TactileButton
                                     variant="ghost"
                                     className="!text-white !border-white/30 border hover:!bg-white/10"
-                                    leftIcon={<Trash2 className="w-4 h-4" />}
+                                    leftIcon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
                                     onClick={() => setShowDeleteConfirm(true)}
                                 >
-                                    Supprimer
+                                    {tc('delete')}
                                 </TactileButton>
                             </div>
                         )}
@@ -282,10 +300,10 @@ const ClassroomDetailPage = () => {
                             <TactileButton
                                 variant="ghost"
                                 className="!text-white !border-white/30 border hover:!bg-white/10"
-                                leftIcon={<TrendingUp className="w-4 h-4" />}
+                                leftIcon={<TrendingUp className="w-4 h-4" aria-hidden="true" />}
                                 onClick={() => router.push(`/classrooms/${classId}/progress`)}
                             >
-                                Ma progression
+                                {t('myProgress')}
                             </TactileButton>
                         )}
                     </div>
@@ -293,27 +311,29 @@ const ClassroomDetailPage = () => {
                     {/* Stat pills */}
                     <div className="flex flex-wrap gap-4 mt-6">
                         <div className="flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-xl px-4 py-2">
-                            <Users className="w-4 h-4" />
-                            <span className="text-sm font-semibold">{(classroom._count?.enrollments || 0)} élève{(classroom._count?.enrollments || 0) !== 1 ? 's' : ''}</span>
+                            <Users className="w-4 h-4" aria-hidden="true" />
+                            <span className="text-sm font-semibold">{t('studentsCount', { count: classroom._count?.enrollments || 0 })}</span>
                         </div>
                         <div className="flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-xl px-4 py-2">
-                            <BookOpen className="w-4 h-4" />
-                            <span className="text-sm font-semibold">{classroom.projects?.length || 0} cours</span>
+                            <BookOpen className="w-4 h-4" aria-hidden="true" />
+                            <span className="text-sm font-semibold">{t('coursesCount', { count: classroom.projects?.length || 0 })}</span>
                         </div>
                         <div className="flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-xl px-4 py-2">
-                            <FileText className="w-4 h-4" />
-                            <span className="text-sm font-semibold">{assignments.length} devoir{assignments.length !== 1 ? 's' : ''}</span>
+                            <FileText className="w-4 h-4" aria-hidden="true" />
+                            <span className="text-sm font-semibold">{t('assignmentsCount', { count: assignments.length })}</span>
                         </div>
                         {isTeacher && (
-                            <div
+                            <button
+                                type="button"
                                 onClick={handleCopyCode}
                                 className="flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-xl px-4 py-2 cursor-pointer hover:bg-white/25 transition-colors"
-                                title="Copier le code"
+                                title={t('copyCode')}
+                                aria-label={t('copyCodeLabel', { code: classroom.join_code })}
                             >
-                                <School className="w-4 h-4" />
+                                <School className="w-4 h-4" aria-hidden="true" />
                                 <span className="text-sm font-mono font-bold tracking-widest">{classroom.join_code}</span>
-                                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5 opacity-70" />}
-                            </div>
+                                {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />}
+                            </button>
                         )}
                     </div>
                 </div>
@@ -326,6 +346,7 @@ const ClassroomDetailPage = () => {
                         <button
                             key={tab.key}
                             onClick={() => setActiveTab(tab.key)}
+                            aria-current={activeTab === tab.key ? 'true' : undefined}
                             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
                                 activeTab === tab.key
                                     ? 'bg-[#99334C] text-white shadow-md'
@@ -333,12 +354,12 @@ const ClassroomDetailPage = () => {
                             }`}
                         >
                             {tab.icon}
-                            {tab.label}
+                            {t(tab.labelKey)}
                             {tab.key === 'assignments' && assignments.filter(a => {
                                 const mySubmission = a.submissions[0];
                                 return !mySubmission && a.due_date && new Date(a.due_date) > new Date();
                             }).length > 0 && (
-                                <span className="w-2 h-2 bg-amber-400 rounded-full" />
+                                <span className="w-2 h-2 bg-amber-400 rounded-full"><span className="sr-only">{t('assignmentsDue')}</span></span>
                             )}
                         </button>
                     ))}
@@ -375,21 +396,21 @@ const ClassroomDetailPage = () => {
                                         <div className="flex justify-end">
                                             <TactileButton
                                                 variant="primary"
-                                                leftIcon={<Plus className="w-4 h-4" />}
+                                                leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
                                                 onClick={() => setShowAddCourseModal(true)}
                                             >
-                                                Ajouter un cours
+                                                {t('addCourse')}
                                             </TactileButton>
                                         </div>
                                     )}
 
                                     {classroom.projects?.length === 0 ? (
                                         <div className="text-center py-16 bg-white dark:bg-gray-900 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700">
-                                            <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                                            <p className="font-semibold text-gray-500">Aucun cours associé</p>
+                                            <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" aria-hidden="true" />
+                                            <p className="font-semibold text-gray-500">{t('noCourse')}</p>
                                             {isTeacher && (
                                                 <p className="text-sm text-gray-400 mt-1">
-                                                    Cliquez sur "Ajouter un cours" pour en associer un.
+                                                    {t('noCourseHint')}
                                                 </p>
                                             )}
                                         </div>
@@ -401,45 +422,39 @@ const ClassroomDetailPage = () => {
                                                     whileHover={{ y: -4 }}
                                                     transition={{ type: "spring", stiffness: 400, damping: 17 }}
                                                     className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-lg transition-all p-6 cursor-pointer group relative"
-                                                    onClick={() => {
-                                                        if (isTeacher) {
-                                                            router.push(`/edit/${encodeURIComponent(cp.project.pr_name)}`);
-                                                        } else if (cp.doc_id) {
-                                                            router.push(`/classrooms/${classId}/reader/${cp.doc_id}`);
-                                                        } else {
-                                                            toast.error("Le professeur n'a pas encore publié ce cours.");
-                                                        }
-                                                    }}
+                                                    onClick={() => openCourse(cp)}
                                                 >
                                                     <div className="w-12 h-12 bg-green-50 dark:bg-green-900/20 rounded-xl flex items-center justify-center mb-4 group-hover:bg-green-500 transition-colors">
-                                                        <BookOpen className="w-6 h-6 text-green-600 group-hover:text-white transition-colors" />
+                                                        <BookOpen className="w-6 h-6 text-green-600 group-hover:text-white transition-colors" aria-hidden="true" />
                                                     </div>
 
                                                     {/* Teacher actions */}
                                                     {isTeacher && (
-                                                        <div className="absolute top-4 right-4 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all">
+                                                        <div className="absolute top-4 right-4 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
                                                             <button
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
                                                                     if (cp.doc_id) {
                                                                         router.push(`/classrooms/${classId}/reader/${cp.doc_id}`);
                                                                     } else {
-                                                                        toast.error("Synchronisez d'abord le cours pour pouvoir le prévisualiser.");
+                                                                        toast.error(t('syncFirst'));
                                                                     }
                                                                 }}
                                                                 className="p-1.5 bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-600 hover:text-white transition-all"
-                                                                title="Aperçu étudiant"
+                                                                title={t('studentPreview')}
+                                                                aria-label={t('studentPreviewLabel', { name: cp.project.pr_name })}
                                                             >
-                                                                <Eye className="w-3.5 h-3.5" />
+                                                                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                                                             </button>
                                                             <button
                                                                 onClick={(e) => { e.stopPropagation(); handleSync(cp.project.pr_id); }}
                                                                 className="p-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all"
-                                                                title="Synchroniser"
+                                                                title={t('sync')}
+                                                                aria-label={t('syncLabel', { name: cp.project.pr_name })}
                                                             >
                                                                 {isSyncing === cp.project.pr_id
-                                                                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                                    : <RefreshCw className="w-3.5 h-3.5" />
+                                                                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                                                    : <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                                                                 }
                                                             </button>
                                                             <button
@@ -449,15 +464,23 @@ const ClassroomDetailPage = () => {
                                                                     setShowCourseDeleteConfirm(true);
                                                                 }}
                                                                 className="p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all"
-                                                                title="Retirer"
+                                                                title={t('removeCourse')}
+                                                                aria-label={t('removeCourseLabel', { name: cp.project.pr_name })}
                                                             >
-                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                                             </button>
                                                         </div>
                                                     )}
 
                                                     <h3 className="font-bold text-gray-900 dark:text-white mb-1 group-hover:text-[#99334C] transition-colors">
-                                                        {cp.project.pr_name}
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => { e.stopPropagation(); openCourse(cp); }}
+                                                            aria-label={t('openCourse', { name: cp.project.pr_name })}
+                                                            className="text-left focus:outline-none focus-visible:underline"
+                                                        >
+                                                            {cp.project.pr_name}
+                                                        </button>
                                                     </h3>
                                                     {cp.project.description && (
                                                         <p className="text-sm text-gray-500 line-clamp-2 mb-3">{cp.project.description}</p>
@@ -470,18 +493,19 @@ const ClassroomDetailPage = () => {
                                                     {isTeacher && (
                                                         <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
                                                             <span className={`text-[10px] font-semibold ${cp.doc_id ? 'text-green-500' : 'text-amber-500'}`}>
-                                                                {cp.doc_id ? '✓ Synchronisé' : 'Non synchronisé'}
+                                                                {cp.doc_id ? t('syncedBadge') : t('notSyncedBadge')}
                                                             </span>
                                                             <button
                                                                 onClick={(e) => { e.stopPropagation(); handleSync(cp.project.pr_id); }}
                                                                 disabled={isSyncing === cp.project.pr_id}
+                                                                aria-label={t('syncLabel', { name: cp.project.pr_name })}
                                                                 className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white text-xs font-medium transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                                                             >
                                                                 {isSyncing === cp.project.pr_id
-                                                                    ? <Loader2 className="w-3 h-3 animate-spin" />
-                                                                    : <RefreshCw className="w-3 h-3" />
+                                                                    ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                                                                    : <RefreshCw className="w-3 h-3" aria-hidden="true" />
                                                                 }
-                                                                Synchroniser
+                                                                {t('sync')}
                                                             </button>
                                                         </div>
                                                     )}
@@ -507,9 +531,9 @@ const ClassroomDetailPage = () => {
                                 <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
                                     {classroom.enrollments?.length === 0 ? (
                                         <div className="text-center py-16">
-                                            <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                                            <p className="font-semibold text-gray-500">Aucun élève inscrit</p>
-                                            <p className="text-sm text-gray-400 mt-1">Partagez le code <strong>{classroom.join_code}</strong> à vos élèves.</p>
+                                            <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" aria-hidden="true" />
+                                            <p className="font-semibold text-gray-500">{t('noStudents')}</p>
+                                            <p className="text-sm text-gray-400 mt-1">{t.rich('shareCode', { code: classroom.join_code, strong: (chunks) => <strong>{chunks}</strong> })}</p>
                                         </div>
                                     ) : (
                                         <div className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -533,7 +557,7 @@ const ClassroomDetailPage = () => {
                                                         </div>
                                                     </div>
                                                     <span className="text-xs text-gray-400">
-                                                        Inscrit le {new Date(enrollment.enrolled_at).toLocaleDateString('fr-FR')}
+                                                        {t('enrolledOn', { date: new Date(enrollment.enrolled_at).toLocaleDateString(locale) })}
                                                     </span>
                                                 </motion.div>
                                             ))}
@@ -545,17 +569,17 @@ const ClassroomDetailPage = () => {
                             {/* ── ANALYTICS TAB ── */}
                             {activeTab === 'analytics' && isTeacher && (
                                 <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
-                                    <BarChart3 className="w-12 h-12 text-gray-300 mb-3" />
-                                    <p className="font-semibold text-gray-700 dark:text-gray-200">Suivi et analyse des apprentissages</p>
+                                    <BarChart3 className="w-12 h-12 text-gray-300 mb-3" aria-hidden="true" />
+                                    <p className="font-semibold text-gray-700 dark:text-gray-200">{t('analyticsTitle')}</p>
                                     <p className="text-sm text-gray-500 mt-1 text-center max-w-md">
-                                        Progression, lecture, maîtrise par notion, devoirs et alertes de décrochage de vos étudiants.
+                                        {t('analyticsText')}
                                     </p>
                                     <TactileButton
                                         variant="secondary"
                                         className="mt-4"
                                         onClick={() => router.push(`/classrooms/${classId}/analytics`)}
                                     >
-                                        Ouvrir le tableau de bord
+                                        {t('openDashboard')}
                                     </TactileButton>
                                 </div>
                             )}
@@ -567,66 +591,57 @@ const ClassroomDetailPage = () => {
             {/* ═══════ MODALS ═══════ */}
 
             {/* Delete classroom modal */}
-            <AnimatePresence>
-                {showDeleteConfirm && (
-                    <motion.div
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-                        onClick={() => setShowDeleteConfirm(false)}
-                    >
-                        <motion.div
-                            initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-                            className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-md w-full p-8"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-12 h-12 bg-red-50 dark:bg-red-900/20 rounded-xl flex items-center justify-center">
-                                    <Trash2 className="w-6 h-6 text-red-600" />
-                                </div>
-                                <h2 className="text-xl font-bold text-gray-900 dark:text-white">Supprimer la classe ?</h2>
-                            </div>
-                            <p className="text-gray-500 mb-6">
-                                Cette action est irréversible. Tous les élèves seront désinscrits et les liens de cours supprimés.
-                            </p>
-                            <div className="flex gap-3">
-                                <TactileButton variant="secondary" onClick={() => setShowDeleteConfirm(false)} className="flex-1">Annuler</TactileButton>
-                                <TactileButton variant="danger" onClick={handleDelete} isLoading={isDeleting} leftIcon={<Trash2 className="w-4 h-4" />} className="flex-1">Supprimer</TactileButton>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            {showDeleteConfirm && (
+                <Dialog
+                    titleId="delete-classroom-title"
+                    onClose={() => setShowDeleteConfirm(false)}
+                    closeOnBackdropClick
+                    backdropClassName="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+                    className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-md w-full p-8"
+                >
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="w-12 h-12 bg-red-50 dark:bg-red-900/20 rounded-xl flex items-center justify-center">
+                            <Trash2 className="w-6 h-6 text-red-600" aria-hidden="true" />
+                        </div>
+                        <h2 id="delete-classroom-title" className="text-xl font-bold text-gray-900 dark:text-white">{t('deleteTitle')}</h2>
+                    </div>
+                    <p className="text-gray-500 mb-6">
+                        {t('deleteText')}
+                    </p>
+                    <div className="flex gap-3">
+                        <TactileButton variant="secondary" onClick={() => setShowDeleteConfirm(false)} className="flex-1">{tc('cancel')}</TactileButton>
+                        <TactileButton variant="danger" onClick={handleDelete} isLoading={isDeleting} leftIcon={<Trash2 className="w-4 h-4" aria-hidden="true" />} className="flex-1">{tc('delete')}</TactileButton>
+                    </div>
+                </Dialog>
+            )}
 
             {/* Remove course modal */}
-            <AnimatePresence>
-                {showCourseDeleteConfirm && (
-                    <motion.div
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-                        onClick={() => setShowCourseDeleteConfirm(false)}
-                    >
-                        <motion.div
-                            initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-                            className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-md w-full p-8"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-12 h-12 bg-amber-50 dark:bg-amber-900/20 rounded-xl flex items-center justify-center">
-                                    <BookOpen className="w-6 h-6 text-amber-600" />
-                                </div>
-                                <h2 className="text-xl font-bold text-gray-900 dark:text-white">Retirer le cours ?</h2>
-                            </div>
-                            <p className="text-gray-500 mb-6">
-                                Les élèves ne pourront plus accéder au cours <strong className="text-gray-900 dark:text-white">&quot;{courseToDelete?.pr_name}&quot;</strong> via cette classe.
-                            </p>
-                            <div className="flex gap-3">
-                                <TactileButton variant="secondary" onClick={() => setShowCourseDeleteConfirm(false)} className="flex-1">Annuler</TactileButton>
-                                <TactileButton variant="danger" onClick={handleRemoveCourse} isLoading={isRemovingCourse} leftIcon={<X className="w-4 h-4" />} className="flex-1">Retirer</TactileButton>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            {showCourseDeleteConfirm && (
+                <Dialog
+                    titleId="remove-course-title"
+                    onClose={() => setShowCourseDeleteConfirm(false)}
+                    closeOnBackdropClick
+                    backdropClassName="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+                    className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-md w-full p-8"
+                >
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="w-12 h-12 bg-amber-50 dark:bg-amber-900/20 rounded-xl flex items-center justify-center">
+                            <BookOpen className="w-6 h-6 text-amber-600" aria-hidden="true" />
+                        </div>
+                        <h2 id="remove-course-title" className="text-xl font-bold text-gray-900 dark:text-white">{t('removeTitle')}</h2>
+                    </div>
+                    <p className="text-gray-500 mb-6">
+                        {t.rich('removeText', {
+                            name: courseToDelete?.pr_name ?? '',
+                            strong: (chunks) => <strong className="text-gray-900 dark:text-white">{chunks}</strong>,
+                        })}
+                    </p>
+                    <div className="flex gap-3">
+                        <TactileButton variant="secondary" onClick={() => setShowCourseDeleteConfirm(false)} className="flex-1">{tc('cancel')}</TactileButton>
+                        <TactileButton variant="danger" onClick={handleRemoveCourse} isLoading={isRemovingCourse} leftIcon={<X className="w-4 h-4" aria-hidden="true" />} className="flex-1">{t('removeCourse')}</TactileButton>
+                    </div>
+                </Dialog>
+            )}
 
             {/* Add course modal */}
             <AddCourseModal

@@ -22,6 +22,8 @@ interface DialogProps {
   backdropClassName?: string;
   /** Classes du panneau de la fenêtre. */
   className?: string;
+  /** Un clic sur le fond assombri (hors du panneau) ferme la fenêtre. Désactivé par défaut. */
+  closeOnBackdropClick?: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ const Dialog: React.FC<DialogProps> = ({
   children,
   backdropClassName = 'fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4',
   className = '',
+  closeOnBackdropClick = false,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -96,7 +99,11 @@ const Dialog: React.FC<DialogProps> = ({
   }, []);
 
   return (
-    <div className={backdropClassName}>
+    <div
+      className={backdropClassName}
+      // e.target === e.currentTarget : seul un clic sur le fond lui-même ferme (pas un clic dans le panneau)
+      onClick={closeOnBackdropClick ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
+    >
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={className}>
         {children}
       </div>
