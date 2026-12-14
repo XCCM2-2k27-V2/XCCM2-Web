@@ -208,6 +208,170 @@
         "topCreatorsDesc": "Les auteurs les plus actifs de la communauté",
         "loadError": "Erreur de chargement"
     },
+    "editHome": {
+        "welcome": "Bienvenue sur",
+        "welcomeNamed": "Bienvenue {name} sur",
+        "heroSubtitle": "Commencez à créer vos cours et compositions dès maintenant",
+        "createNew": "Créer une nouvelle composition",
+        "templatesTitle": "Créer avec un template",
+        "seeMore": "Voir plus",
+        "useTemplate": "Utiliser ce modèle",
+        "creating": "Création…",
+        "partsCount": "{count, plural, one {# partie} other {# parties}}",
+        "chaptersCount": "{count, plural, one {# chapitre} other {# chapitres}}",
+        "ratingLabel": "Note : {rating} sur 5",
+        "allProjects": "Toutes mes compositions",
+        "filterLabel": "Filtrer les projets",
+        "filterAll": "Tous",
+        "filterOwned": "Mes projets",
+        "filterShared": "Partagés",
+        "filterPending": "En attente",
+        "pendingCount": "{count, plural, one {# invitation} other {# invitations}}",
+        "searchPlaceholder": "Rechercher…",
+        "searchLabel": "Rechercher un projet",
+        "loading": "Chargement des projets…",
+        "colName": "Nom du projet",
+        "colUpdated": "Modification",
+        "colCreated": "Création",
+        "colActions": "Actions",
+        "noProject": "Aucun projet trouvé",
+        "openProject": "Ouvrir « {name} »",
+        "statusPending": "Invitation en attente",
+        "statusAccepted": "Partagé avec vous",
+        "statusDeclined": "Refusé",
+        "sharedBy": "Par {name}",
+        "accept": "Accepter",
+        "decline": "Refuser",
+        "acceptInvitation": "Accepter l'invitation à « {name} »",
+        "declineInvitation": "Refuser l'invitation à « {name} »",
+        "rename": "Renommer",
+        "renameProject": "Renommer « {name} »",
+        "downloadProject": "Télécharger « {name} » en PDF",
+        "deleteProject": "Supprimer « {name} »",
+        "close": "Fermer",
+        "newProjectTitle": "Nouveau projet",
+        "newProjectPlaceholder": "Ex : Ma super composition",
+        "nameHint": "Entre 3 et 100 caractères. Lettres, chiffres, espaces et ponctuation courante autorisés.",
+        "create": "Créer",
+        "renameTitle": "Renommer le projet",
+        "renameIntro": "Entrez le nouveau nom pour ce projet.",
+        "renameHint": "Minimum 3 caractères.",
+        "save": "Sauvegarder",
+        "saving": "Enregistrement…",
+        "deleteTitle": "Confirmer la suppression",
+        "deleteMessage": "Êtes-vous sûr de vouloir supprimer <strong>« {name} »</strong> ?",
+        "deleteWarning": "Cette action est irréversible.",
+        "deleting": "Suppression…",
+        "overwriteTitle": "Projet existant",
+        "overwriteMessage": "Un projet nommé <strong>« {name} »</strong> existe déjà. Voulez-vous le remplacer ? Cette action supprimera tout le contenu du projet actuel.",
+        "replace": "Remplacer",
+        "loadFailed": "Erreur lors du chargement des projets",
+        "nameTooShort": "Le nom du projet doit contenir au moins 3 caractères",
+        "createFailed": "Erreur lors de la création du projet",
+        "templateCreated": "Projet créé avec succès !",
+        "templateFailed": "Erreur lors de la création : {message}",
+        "unknownError": "Erreur inconnue",
+        "deleted": "Projet supprimé",
+        "deleteFailed": "Erreur lors de la suppression",
+        "renamed": "Projet renommé",
+        "renameFailed": "Erreur lors du renommage",
+        "notAuthenticated": "Non authentifié",
+        "exportFailed": "Erreur lors de l'exportation",
+        "exported": "Exportation PDF réussie",
+        "invitationAccepted": "Invitation acceptée !",
+        "acceptFailed": "Erreur lors de l'acceptation",
+        "invitationDeclined": "Invitation refusée",
+        "declineFailed": "Erreur lors du refus"
+    },
+    "templateCatalog": {
+        "difficulty": {
+            "beginner": "Débutant",
+            "intermediate": "Intermédiaire",
+            "advanced": "Avancé"
+        },
+        "category": {
+            "all": "Tous",
+            "computing": "Informatique",
+            "science": "Sciences",
+            "math": "Mathématiques",
+            "languages": "Langues",
+            "arts": "Arts",
+            "music": "Musique",
+            "medicine": "Médecine",
+            "business": "Business",
+            "documentation": "Documentation"
+        },
+        "items": {
+            "university": {
+                "name": "Cours Universitaire Standard",
+                "description": "Structure complète pour un cours universitaire avec introduction, chapitres théoriques, exercices et conclusion."
+            },
+            "tutorial": {
+                "name": "Tutoriel Pratique",
+                "description": "Template pour créer des tutoriels pas à pas avec exercices pratiques et projets."
+            },
+            "professional": {
+                "name": "Formation Professionnelle",
+                "description": "Structure adaptée pour des formations professionnelles avec études de cas et mises en situation."
+            },
+            "math": {
+                "name": "Cours de Mathématiques",
+                "description": "Template spécialisé pour cours de maths avec théorèmes, démonstrations et exercices corrigés."
+            },
+            "userGuide": {
+                "name": "Guide Utilisateur XCCM2",
+                "description": "Structure officielle pour documenter le flux utilisateur de l'application. Idéal pour vos captures d'écran."
+            },
+            "language": {
+                "name": "Apprentissage des Langues",
+                "description": "Structure pour cours de langue avec vocabulaire, grammaire, dialogues et exercices."
+            },
+            "science": {
+                "name": "Cours de Sciences",
+                "description": "Template pour sciences expérimentales avec hypothèses, protocoles et analyses de résultats."
+            },
+            "creative": {
+                "name": "Atelier Créatif",
+                "description": "Structure pour ateliers artistiques avec projets créatifs et galerie de réalisations."
+            },
+            "medicine": {
+                "name": "Cours de Médecine",
+                "description": "Template pour cours médicaux avec anatomie, pathologies, diagnostics et traitements."
+            },
+            "express": {
+                "name": "Mini-Cours Express",
+                "description": "Structure condensée pour cours rapides et introductions de 1 à 2 heures."
+            }
+        }
+    },
+    "templatesPage": {
+        "heroTitle": "Bibliothèque de Templates",
+        "heroSubtitle": "Gagnez du temps avec nos templates prêts à l'emploi. Structures professionnelles pour tous types de cours.",
+        "searchPlaceholder": "Rechercher un template…",
+        "searchLabel": "Rechercher un template",
+        "categoriesTitle": "Catégories",
+        "categoriesLabel": "Filtrer par catégorie",
+        "difficultyTitle": "Niveau de difficulté",
+        "difficultyLabel": "Filtrer par niveau de difficulté",
+        "resultCount": "{count, plural, one {template trouvé} other {templates trouvés}}",
+        "noResultsTitle": "Aucun template trouvé",
+        "noResultsHint": "Essayez de modifier vos filtres de recherche",
+        "statParts": "Parties",
+        "statChapters": "Chapitres",
+        "statUsed": "Utilisé",
+        "use": "Utiliser",
+        "useTemplate": "Utiliser le template « {name} »",
+        "creating": "Création…",
+        "preview": "Aperçu de « {name} »",
+        "by": "Par {author}",
+        "ratingLabel": "Note : {rating} sur 5",
+        "ctaTitle": "Vous ne trouvez pas le template idéal ?",
+        "ctaText": "Créez votre propre structure de cours à partir de zéro",
+        "ctaButton": "Créer un cours personnalisé",
+        "created": "Projet créé avec succès !",
+        "failed": "Erreur lors de la création du projet : {message}",
+        "unknownError": "Erreur inconnue"
+    },
     "about": {
         "hero": {
             "title": "À propos de XCCM2",

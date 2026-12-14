@@ -208,6 +208,170 @@
         "topCreatorsDesc": "The most active authors in the community",
         "loadError": "Loading error"
     },
+    "editHome": {
+        "welcome": "Welcome to",
+        "welcomeNamed": "Welcome {name}, to",
+        "heroSubtitle": "Start creating your courses and compositions right now",
+        "createNew": "Create a new composition",
+        "templatesTitle": "Create from a template",
+        "seeMore": "See more",
+        "useTemplate": "Use this template",
+        "creating": "Creating…",
+        "partsCount": "{count, plural, one {# part} other {# parts}}",
+        "chaptersCount": "{count, plural, one {# chapter} other {# chapters}}",
+        "ratingLabel": "Rated {rating} out of 5",
+        "allProjects": "All my compositions",
+        "filterLabel": "Filter projects",
+        "filterAll": "All",
+        "filterOwned": "My projects",
+        "filterShared": "Shared",
+        "filterPending": "Pending",
+        "pendingCount": "{count, plural, one {# invitation} other {# invitations}}",
+        "searchPlaceholder": "Search…",
+        "searchLabel": "Search projects",
+        "loading": "Loading projects…",
+        "colName": "Project name",
+        "colUpdated": "Last modified",
+        "colCreated": "Created",
+        "colActions": "Actions",
+        "noProject": "No project found",
+        "openProject": "Open \"{name}\"",
+        "statusPending": "Pending invitation",
+        "statusAccepted": "Shared with you",
+        "statusDeclined": "Declined",
+        "sharedBy": "By {name}",
+        "accept": "Accept",
+        "decline": "Decline",
+        "acceptInvitation": "Accept the invitation to \"{name}\"",
+        "declineInvitation": "Decline the invitation to \"{name}\"",
+        "rename": "Rename",
+        "renameProject": "Rename \"{name}\"",
+        "downloadProject": "Download \"{name}\" as PDF",
+        "deleteProject": "Delete \"{name}\"",
+        "close": "Close",
+        "newProjectTitle": "New project",
+        "newProjectPlaceholder": "E.g. My great composition",
+        "nameHint": "Between 3 and 100 characters. Letters, digits, spaces and common punctuation are allowed.",
+        "create": "Create",
+        "renameTitle": "Rename project",
+        "renameIntro": "Enter the new name for this project.",
+        "renameHint": "Minimum 3 characters.",
+        "save": "Save",
+        "saving": "Saving…",
+        "deleteTitle": "Confirm deletion",
+        "deleteMessage": "Are you sure you want to delete <strong>\"{name}\"</strong>?",
+        "deleteWarning": "This action cannot be undone.",
+        "deleting": "Deleting…",
+        "overwriteTitle": "Project already exists",
+        "overwriteMessage": "A project named <strong>\"{name}\"</strong> already exists. Do you want to replace it? This will delete all the content of the current project.",
+        "replace": "Replace",
+        "loadFailed": "Could not load your projects",
+        "nameTooShort": "The project name must be at least 3 characters long",
+        "createFailed": "Could not create the project",
+        "templateCreated": "Project created successfully!",
+        "templateFailed": "Could not create the project: {message}",
+        "unknownError": "Unknown error",
+        "deleted": "Project deleted",
+        "deleteFailed": "Could not delete the project",
+        "renamed": "Project renamed",
+        "renameFailed": "Could not rename the project",
+        "notAuthenticated": "Not authenticated",
+        "exportFailed": "Could not export the project",
+        "exported": "PDF export successful",
+        "invitationAccepted": "Invitation accepted!",
+        "acceptFailed": "Could not accept the invitation",
+        "invitationDeclined": "Invitation declined",
+        "declineFailed": "Could not decline the invitation"
+    },
+    "templateCatalog": {
+        "difficulty": {
+            "beginner": "Beginner",
+            "intermediate": "Intermediate",
+            "advanced": "Advanced"
+        },
+        "category": {
+            "all": "All",
+            "computing": "Computing",
+            "science": "Sciences",
+            "math": "Mathematics",
+            "languages": "Languages",
+            "arts": "Arts",
+            "music": "Music",
+            "medicine": "Medicine",
+            "business": "Business",
+            "documentation": "Documentation"
+        },
+        "items": {
+            "university": {
+                "name": "Standard University Course",
+                "description": "Complete structure for a university course with an introduction, theory chapters, exercises and a conclusion."
+            },
+            "tutorial": {
+                "name": "Hands-on Tutorial",
+                "description": "Template for creating step-by-step tutorials with practical exercises and projects."
+            },
+            "professional": {
+                "name": "Professional Training",
+                "description": "Structure designed for professional training with case studies and role-plays."
+            },
+            "math": {
+                "name": "Mathematics Course",
+                "description": "Template for maths courses with theorems, proofs and worked exercises."
+            },
+            "userGuide": {
+                "name": "XCCM2 User Guide",
+                "description": "Official structure for documenting the application's user flow. Ideal for your screenshots."
+            },
+            "language": {
+                "name": "Language Learning",
+                "description": "Structure for language courses with vocabulary, grammar, dialogues and exercises."
+            },
+            "science": {
+                "name": "Science Course",
+                "description": "Template for experimental sciences with hypotheses, protocols and analysis of results."
+            },
+            "creative": {
+                "name": "Creative Workshop",
+                "description": "Structure for art workshops with creative projects and a gallery of work."
+            },
+            "medicine": {
+                "name": "Medicine Course",
+                "description": "Template for medical courses with anatomy, pathologies, diagnoses and treatments."
+            },
+            "express": {
+                "name": "Express Mini-Course",
+                "description": "Condensed structure for quick courses and 1 to 2 hour introductions."
+            }
+        }
+    },
+    "templatesPage": {
+        "heroTitle": "Template Library",
+        "heroSubtitle": "Save time with our ready-to-use templates. Professional structures for every kind of course.",
+        "searchPlaceholder": "Search for a template…",
+        "searchLabel": "Search for a template",
+        "categoriesTitle": "Categories",
+        "categoriesLabel": "Filter by category",
+        "difficultyTitle": "Difficulty level",
+        "difficultyLabel": "Filter by difficulty level",
+        "resultCount": "{count, plural, one {template found} other {templates found}}",
+        "noResultsTitle": "No template found",
+        "noResultsHint": "Try changing your search filters",
+        "statParts": "Parts",
+        "statChapters": "Chapters",
+        "statUsed": "Used",
+        "use": "Use",
+        "useTemplate": "Use the \"{name}\" template",
+        "creating": "Creating…",
+        "preview": "Preview of \"{name}\"",
+        "by": "By {author}",
+        "ratingLabel": "Rated {rating} out of 5",
+        "ctaTitle": "Can't find the right template?",
+        "ctaText": "Build your own course structure from scratch",
+        "ctaButton": "Create a custom course",
+        "created": "Project created successfully!",
+        "failed": "Could not create the project: {message}",
+        "unknownError": "Unknown error"
+    },
     "about": {
         "hero": {
             "title": "About XCCM2",
