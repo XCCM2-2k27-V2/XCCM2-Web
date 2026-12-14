@@ -154,7 +154,11 @@ const LoginPage = () => {
           </div>
 
           <p className="text-sm text-white/70">
-            {t('clickingAccept')} <a href="#" className="underline hover:text-white">{t('privacyPolicy')}</a> {tc('and')} <a href="#" className="underline hover:text-white">{t('termsOfUse')}</a>.
+            {/* Les liens pointent vers les vraies pages (ils étaient « # ») et s'ouvrent dans un nouvel onglet pour ne pas perdre la saisie */}
+            {t('clickingAccept')}{' '}
+            <a href="/confidentialite" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{t('privacyPolicy')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>
+            {' '}{tc('and')}{' '}
+            <a href="/conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{t('termsOfUse')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>.
           </p>
         </div>
       </div>
@@ -335,7 +339,10 @@ const LoginPage = () => {
           </form>
 
           <p className="lg:hidden mt-8 text-xs text-center text-gray-500 dark:text-gray-400">
-            {t('clickingAccept')} <a href="#" className="underline">{t('privacyPolicy')}</a> {t('and')} <a href="#" className="underline">{t('termsOfUse')}</a>.
+            {t('clickingAccept')}{' '}
+            <a href="/confidentialite" target="_blank" rel="noopener noreferrer" className="underline">{t('privacyPolicy')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>
+            {' '}{t('and')}{' '}
+            <a href="/conditions" target="_blank" rel="noopener noreferrer" className="underline">{t('termsOfUse')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>.
           </p>
         </div>
       </div>
