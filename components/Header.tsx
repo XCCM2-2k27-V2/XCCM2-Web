@@ -13,6 +13,7 @@ import LanguageToggle from '@/components/LanguageToggle';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useTranslations } from 'next-intl';
 import NotificationBell from '@/components/Classroom/NotificationBell';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 const COLORS = {
   primary: "#99334C",
@@ -43,6 +44,26 @@ export default function Header() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   // État pour le menu mobile (burger)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Menu mobile : le focus reste dans le panneau tant qu'il est ouvert, puis revient au bouton.
+  const mobileMenuRef = useFocusTrap<HTMLDivElement>(isMobileMenuOpen);
+  const userMenuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Touche Échap : ferme le menu mobile ou le menu utilisateur ouvert.
+  useEffect(() => {
+    if (!isMobileMenuOpen && !showUserMenu) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isMobileMenuOpen) {
+        setIsMobileMenuOpen(false);
+      } else {
+        setShowUserMenu(false);
+        userMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isMobileMenuOpen, showUserMenu]);
 
   // Fermer le menu mobile automatiquement quand on change de page
   useEffect(() => {
@@ -138,6 +159,7 @@ export default function Header() {
           ) : isAuthenticated && user ? (
             <div className="relative" ref={userMenuRef}>
               <button
+                ref={userMenuButtonRef}
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 aria-label={tShared('userMenu')}
                 aria-expanded={showUserMenu}
@@ -279,6 +301,7 @@ export default function Header() {
             {/* Panneau Latéral */}
             <motion.div
               id="mobile-menu"
+              ref={mobileMenuRef}
               role="dialog"
               aria-modal="true"
               aria-label={tShared('navMenu')}

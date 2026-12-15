@@ -116,7 +116,6 @@ const Footer = () => {
             <ul className="space-y-4 text-gray-400">
               <li><Link href="/" className="hover:text-[#99334C] transition-colors">{th('links.home')}</Link></li>
               <li><Link href="/library" className="hover:text-[#99334C] transition-colors">{th('links.library')}</Link></li>
-              <li><Link href="/library" className="hover:text-[#99334C] transition-colors">{th('links.library')}</Link></li>
               <li><Link href="/login" className="hover:text-[#99334C] transition-colors">{tAuth('login')}</Link></li>
             </ul>
           </div>
