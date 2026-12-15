@@ -20,7 +20,7 @@ interface UseResumePositionProps {
 async function fetchClassroomPosition(classId: string, docId: string): Promise<string | null> {
     try {
         const res = await authenticatedFetch(
-            `${API_BASE_URL}/api/classrooms/${encodeURIComponent(classId)}/activity?doc_id=${encodeURIComponent(docId)}`
+            `${API_BASE_URL}/api/classrooms/${encodeURIComponent(classId)}/reading-position?doc_id=${encodeURIComponent(docId)}`
         );
         if (!res.ok) return null;
         const json = await res.json();

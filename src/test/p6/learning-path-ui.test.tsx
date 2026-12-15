@@ -56,7 +56,7 @@ describe("reprise de lecture", () => {
         const goToId = vi.fn();
         const { result } = renderHook(() => useResumePosition({ classId: "cls", docId: "doc", playlist, currentIndex: 0, goToId }));
         await waitFor(() => expect(goToId).toHaveBeenCalledWith("n2", "notion"));
-        expect(mockFetch.mock.calls[0][0]).toContain("/api/classrooms/cls/activity?doc_id=doc");
+        expect(mockFetch.mock.calls[0][0]).toContain("/api/classrooms/cls/reading-position?doc_id=doc");
         await waitFor(() => expect(result.current.resumedNotionName).toBe("Cartes"));
     });
 
