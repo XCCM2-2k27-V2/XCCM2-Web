@@ -183,6 +183,44 @@
         "rename": "Rename",
         "delete": "Delete"
     },
+    "shared": {
+        "header": {
+            "mainNav": "Main navigation",
+            "userMenu": "User menu",
+            "openMenu": "Open the menu",
+            "navMenu": "Navigation menu",
+            "closeMenu": "Close the menu",
+            "myClasses": "My Classes",
+            "profilePicture": "Profile picture"
+        },
+        "footer": {
+            "newsletterLoginRequired": "You must be signed in to subscribe to the newsletter",
+            "aboutProject": "The HCI project",
+            "aboutVision": "Our Vision",
+            "aboutTeam": "The team",
+            "audienceTeachers": "Teachers & Trainers",
+            "audienceInstitutions": "Educational institutions",
+            "audienceStudents": "Students",
+            "audienceCreators": "Content creators",
+            "guideAuthors": "Authors' guide",
+            "technicalSupport": "Technical support"
+        },
+        "theme": {
+            "group": "Display theme",
+            "light": "Light mode",
+            "system": "System",
+            "dark": "Dark mode"
+        },
+        "errorBoundary": {
+            "title": "An error occurred",
+            "hint": "Reload the page or contact support.",
+            "retry": "Try again",
+            "inline": "An error occurred in this component.",
+            "fullTitle": "Something went wrong",
+            "fullText": "An unexpected error occurred. You can reload the page or try again.",
+            "reload": "Reload the page"
+        }
+    },
     "library": {
         "title": "University Library",
         "subtitle": "Explore our collection of courses, exercises and pedagogical resources.",
