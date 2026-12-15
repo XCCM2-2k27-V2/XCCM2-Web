@@ -148,6 +148,9 @@
                 "Sans carte bancaire",
                 "Support 24/7"
             ]
+        },
+        "resume": {
+            "cta": "Reprendre « {name} »"
         }
     },
     "editor": {

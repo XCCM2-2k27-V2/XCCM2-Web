@@ -78,9 +78,9 @@ describe('exportService.exportProject', () => {
     expect(mockFetch.mock.calls[0][0]).toContain('format=pdf');
   });
 
-  it('lève "Non authentifié" si pas de token', async () => {
+  it('lève une erreur de session si pas de token', async () => {
     setCookie('');
-    await expect(exportService.exportProject('p')).rejects.toThrow('Non authentifié');
+    await expect(exportService.exportProject('p')).rejects.toThrow('session a expiré');
   });
 
   it('lève une erreur si response not ok', async () => {
@@ -122,6 +122,6 @@ describe('exportService.exportAndDownload', () => {
 
   it('lève une erreur si export échoue', async () => {
     setCookie('');
-    await expect(exportService.exportAndDownload('p')).rejects.toThrow('Non authentifié');
+    await expect(exportService.exportAndDownload('p')).rejects.toThrow('session a expiré');
   });
 });

@@ -106,7 +106,8 @@ vi.mock('@/components/Marketplace/MarketplaceViewer', () => ({
   MarketplaceViewer: () => <div>MarketplaceViewer</div>,
 }));
 
-vi.mock('@/lib/apiHelper', () => ({
+vi.mock('@/lib/apiHelper', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/apiHelper')>()),
   getAuthHeaders: vi.fn().mockReturnValue({ Authorization: 'Bearer tok' }),
   authenticatedFetch: vi.fn().mockResolvedValue({
     ok: true,

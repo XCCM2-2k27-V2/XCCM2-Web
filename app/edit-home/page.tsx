@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus,
   ChevronLeft,
@@ -38,6 +38,9 @@ import { structureService } from '@/services/structureService';
 import { invitationService } from '@/services/invitationService';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
+import { showToast } from '@/components/UI/CustomToast';
+import { showApiError } from '@/components/UI/ErrorToast';
+import { exportService } from '@/services/exportService';
 import { TEMPLATE_DATA, GENERIC_TEMPLATE } from '@/app/templates/TemplateData';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { editHomeTour } from '@/data/tours/edit-home.tour';
@@ -159,7 +162,7 @@ const EditHomePage = () => {
       const projectsData = await projectService.getAllProjects();
       setProjects(projectsData);
     } catch (err: any) {
-      toast.error(err.message || 'Erreur lors du chargement des projets');
+      showApiError(err, { title: 'Chargement impossible', retry: loadProjects });
     } finally {
       setIsLoading(false);
     }
@@ -278,34 +281,56 @@ const EditHomePage = () => {
     }
   };
 
+  // Suppressions en attente (annulables pendant UNDO_DELAY_MS)
+  const pendingDeletions = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const UNDO_DELAY_MS = 6000;
+
   // --- Logique de Suppression ---
   const clickDelete = (project: Project) => {
     setProjectToDelete(project);
     setShowDeleteModal(true);
   };
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     if (!projectToDelete) return;
-    const idToDelete = projectToDelete.pr_id;
-    const nameToDelete = projectToDelete.pr_name;
+    const project = projectToDelete;
+    const index = Math.max(0, projects.findIndex(p => p.pr_id === project.pr_id));
 
-    try {
-      setIsDeleting(true);
-      await projectService.deleteProject(nameToDelete);
-      setProjects(prevProjects => prevProjects.filter(p => p.pr_id !== idToDelete));
-      setShowDeleteModal(false);
-      setProjectToDelete(null);
-      toast.success('Projet supprimé');
-    } catch (err: any) {
-      console.error("Erreur suppression:", err);
-      toast.error(err.message || 'Erreur lors de la suppression');
-      if (err.message && err.message.includes('not found')) {
+    // Le projet disparaît tout de suite de la liste ; la suppression réelle
+    // n'est envoyée au serveur qu'après le délai d'annulation.
+    setProjects(prev => prev.filter(p => p.pr_id !== project.pr_id));
+    setShowDeleteModal(false);
+    setProjectToDelete(null);
+
+    const restore = () =>
+      setProjects(prev => {
+        if (prev.some(p => p.pr_id === project.pr_id)) return prev;
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, project);
+        return next;
+      });
+
+    const timer = setTimeout(async () => {
+      pendingDeletions.current.delete(project.pr_id);
+      try {
+        await projectService.deleteProject(project.pr_name);
+      } catch (err: any) {
+        console.error("Erreur suppression:", err);
+        showApiError(err, { title: 'Suppression impossible' });
         loadProjects();
-        setShowDeleteModal(false);
       }
-    } finally {
-      setIsDeleting(false);
-    }
+    }, UNDO_DELAY_MS);
+    pendingDeletions.current.set(project.pr_id, timer);
+
+    showToast(`« ${project.pr_name} » a été supprimé`, 'success', {
+      label: 'Annuler',
+      onClick: () => {
+        clearTimeout(timer);
+        pendingDeletions.current.delete(project.pr_id);
+        restore();
+        showToast('Suppression annulée', 'info');
+      },
+    }, UNDO_DELAY_MS);
   };
 
   // --- Logique de Renommage ---
@@ -341,32 +366,10 @@ const EditHomePage = () => {
   const handleDownloadProject = async (projectName: string, projectId: string) => {
     try {
       setDownloadingProjectId(projectId);
-
-      const token = (`; ${document.cookie}`).split(`; auth_token=`).pop()?.split(';').shift();
-      if (!token) throw new Error('Non authentifié');
-
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/projects/${encodeURIComponent(projectName)}/export?format=pdf`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Erreur lors de l\'exportation');
-      }
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${projectName.replace(/[^a-z0-9]/gi, '_')}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
+      await exportService.exportAndDownload(projectName, 'pdf');
       toast.success('Exportation PDF réussie');
     } catch (err: any) {
-      toast.error(err.message || 'Erreur lors de l\'exportation');
+      showApiError(err, { title: 'Export PDF impossible' });
     } finally {
       setDownloadingProjectId(null);
     }
@@ -608,6 +611,8 @@ const EditHomePage = () => {
                   <thead className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
                     <tr>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Nom du projet</th>
+                      <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Statut</th>
+                      <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Collaborateurs</th>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Modification</th>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-700 dark:text-gray-300">Création</th>
                       <th className="px-6 py-4 text-center text-sm font-bold text-gray-700 dark:text-gray-300">Actions</th>
@@ -616,7 +621,7 @@ const EditHomePage = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                     {filteredProjects.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                        <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                           Aucun projet trouvé
                         </td>
                       </tr>
@@ -659,7 +664,39 @@ const EditHomePage = () => {
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 text-gray-600">{formatDate(project.updated_at)}</td>
+                          <td className="px-6 py-4">
+                            <span className={clsx(
+                              "text-xs font-semibold px-2 py-1 rounded-full",
+                              project.is_published ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
+                            )}>
+                              {project.is_published ? 'Publié' : 'Brouillon'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            {project.collaborators && project.collaborators.length > 0 ? (
+                              <div
+                                className="flex items-center gap-2"
+                                title={project.collaborators.map(c => `${c.firstname} ${c.lastname}`).join(', ')}
+                              >
+                                <div className="flex -space-x-2" aria-hidden="true">
+                                  {project.collaborators.slice(0, 3).map(c => (
+                                    <span
+                                      key={c.user_id}
+                                      className="w-7 h-7 rounded-full bg-[#99334C]/10 text-[#99334C] text-[10px] font-bold flex items-center justify-center border-2 border-white"
+                                    >
+                                      {(c.firstname?.[0] ?? '') + (c.lastname?.[0] ?? '')}
+                                    </span>
+                                  ))}
+                                </div>
+                                <span className="text-sm text-gray-600">
+                                  {project.collaborators.length} collaborateur{project.collaborators.length > 1 ? 's' : ''}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-gray-400">Aucun</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-gray-600" title={new Date(project.updated_at).toLocaleString('fr-FR')}>{formatDate(project.updated_at)}</td>
                           <td className="px-6 py-4 text-gray-600">{formatDate(project.created_at)}</td>
                           <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-center gap-2">
