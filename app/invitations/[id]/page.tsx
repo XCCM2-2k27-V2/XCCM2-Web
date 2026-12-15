@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Loader2, AlertCircle } from "lucide-react";
 import InviteResponseCard from "@/components/InviteResponseCard";
 import { invitationService } from "@/services/invitationService";
@@ -10,13 +11,20 @@ type Props = {
   params: Promise<{ id: string }>;
 };
 
+// Erreur de page : soit une situation connue (traduite à l'affichage, donc toujours dans
+// la langue courante), soit le message renvoyé par le service ou l'API, affiché tel quel.
+type PageError =
+  | { key: "alreadyAccepted" | "alreadyDeclined" | "notFound" }
+  | { message: string };
+
 export default function InvitationPage({ params }: Props) {
   const router = useRouter();
+  const t = useTranslations("invitation");
   const resolvedParams = use(params);
   const token = resolvedParams.id;
 
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PageError | null>(null);
   const [invitationData, setInvitationData] = useState<{
     projectName: string;
     inviterName: string;
@@ -35,9 +43,9 @@ export default function InvitationPage({ params }: Props) {
         // Vérifier le statut
         if (data.status !== 'Pending') {
           if (data.status === 'Accepted') {
-            setError('Cette invitation a déjà été acceptée');
+            setError({ key: 'alreadyAccepted' });
           } else if (data.status === 'Rejected') {
-            setError('Cette invitation a déjà été déclinée');
+            setError({ key: 'alreadyDeclined' });
           }
           return;
         }
@@ -50,7 +58,7 @@ export default function InvitationPage({ params }: Props) {
         });
       } catch (err: any) {
         console.error('Erreur chargement invitation:', err);
-        setError(err.message || 'Invitation non trouvée ou expirée');
+        setError(err.message ? { message: err.message } : { key: 'notFound' });
       } finally {
         setIsLoading(false);
       }
@@ -62,33 +70,34 @@ export default function InvitationPage({ params }: Props) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 text-[#99334C] animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Chargement de l'invitation...</p>
+        <div className="text-center" role="status">
+          <Loader2 className="w-12 h-12 text-[#99334C] animate-spin mx-auto mb-4" aria-hidden="true" />
+          <p className="text-gray-600">{t('loading')}</p>
         </div>
       </div>
     );
   }
 
   if (error) {
+    const errorText = "key" in error ? t(error.key) : error.message;
     return (
       <div className="min-h-screen bg-gray-50 py-12">
         <div className="max-w-2xl mx-auto px-6">
-          <div className="bg-white rounded-lg border border-red-200 shadow-sm p-8">
+          <div className="bg-white rounded-lg border border-red-200 shadow-sm p-8" role="alert">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <AlertCircle className="w-6 h-6 text-red-600" />
+                <AlertCircle className="w-6 h-6 text-red-600" aria-hidden="true" />
               </div>
               <div className="flex-1">
                 <h2 className="text-xl font-bold text-gray-900 mb-2">
-                  Invitation non valide
+                  {t('invalidTitle')}
                 </h2>
-                <p className="text-gray-600 mb-4">{error}</p>
+                <p className="text-gray-600 mb-4">{errorText}</p>
                 <button
                   onClick={() => router.push('/edit-home')}
                   className="px-4 py-2 bg-[#99334C] text-white rounded-lg hover:bg-[#7a283d] transition-all font-medium"
                 >
-                  Retour à l'accueil
+                  {t('backHome')}
                 </button>
               </div>
             </div>
@@ -107,9 +116,9 @@ export default function InvitationPage({ params }: Props) {
       <div className="max-w-2xl mx-auto px-6">
         {/* Header */}
         <div className="mb-6 text-center">
-          <h2 className="text-xl font-semibold text-gray-900">Invitation</h2>
+          <h2 className="text-xl font-semibold text-gray-900">{t('heading')}</h2>
           <p className="text-sm text-gray-500">
-            Réponds à l'invitation pour accéder au projet
+            {t('subtitle')}
           </p>
         </div>
 
@@ -123,7 +132,7 @@ export default function InvitationPage({ params }: Props) {
 
         {/* Footer */}
         <div className="mt-6 text-center text-xs text-gray-400">
-          Si tu ne connais pas cet invité, contacte le support.
+          {t('footer')}
         </div>
       </div>
     </div>

@@ -16,6 +16,8 @@
         "back": "Back",
         "save": "Save",
         "cancel": "Cancel",
+        "confirm": "Confirm",
+        "close": "Close",
         "delete": "Delete",
         "edit": "Edit",
         "search": "Search...",
@@ -40,6 +42,338 @@
             "help": "Help"
         },
         "menu": "Menu"
+    },
+    "admin": {
+        "nav": {
+            "overview": "Overview",
+            "users": "Users",
+            "projects": "Global Projects",
+            "published": "Published Projects",
+            "templates": "Templates",
+            "marketplace": "Marketplace",
+            "analytics": "Analytics",
+            "settings": "Settings"
+        },
+        "layout": {
+            "administration": "Administration",
+            "backToEditor": "Back to Editor",
+            "closeMenu": "Close the menu",
+            "collapseSidebar": "Collapse the sidebar",
+            "expandSidebar": "Expand the sidebar",
+            "menuTitle": "Administration menu",
+            "navigation": "Administration console navigation",
+            "openMenu": "Open the menu"
+        },
+        "dashboard": {
+            "accessDenied": "Access denied",
+            "allUsers": "See all users",
+            "contentActivity": "Content Activity",
+            "detailedReports": "Detailed Reports",
+            "globalVolume": "Global Volume",
+            "impact": "Impact",
+            "latestProjects": "Latest active projects",
+            "loadError": "Error while loading the statistics",
+            "metrics": {
+                "activeSpaces": "Active Spaces",
+                "conversion": "{rate}% conversion",
+                "publicationIndex": "Publication Index",
+                "retention": "{rate}% retention rate",
+                "socialImpact": "Strong emotional impact",
+                "socialVolume": "Social Volume",
+                "thisMonth": "+{count} this month",
+                "userGrowth": "User Growth"
+            },
+            "newMembers": "New members",
+            "recentUsers": "Recent Users",
+            "refresh": "Refresh the statistics",
+            "subtitle": "Operational Management & Supervision • XCCM2",
+            "titleAccent": "Management Console",
+            "titleBefore": "Global",
+            "usage": "Usage"
+        },
+        "users": {
+            "accessDenied": "Access denied",
+            "cannotDeleteSelf": "You cannot delete yourself",
+            "checkCriteria": "Check your search criteria",
+            "columns": {
+                "actions": "Actions",
+                "activity": "Activity",
+                "registeredOn": "Registration date",
+                "role": "Role",
+                "user": "User"
+            },
+            "confirm": {
+                "cancel": "Cancel",
+                "deleteMessage": "The account “{name}” and its associated data will be permanently deleted. This action cannot be undone.",
+                "deleteTitle": "Delete this user?",
+                "demoteMessage": "This user will lose access to the management functions and to the console dashboard. Are you sure you want to continue?",
+                "demoteTitle": "Demote the administrator?",
+                "promoteMessage": "This user will have full access to the administration console and will be able to manage users and content. Confirm the privilege escalation?",
+                "promoteTitle": "Promote to administrator?"
+            },
+            "delete": "Delete",
+            "deleteFailed": "Deletion failed",
+            "deleted": "User deleted",
+            "demote": "Demote",
+            "demoteTitle": "Demote to User",
+            "loadError": "Error while fetching the users",
+            "noMatch": "No match",
+            "promote": "Promote",
+            "promoteTitle": "Promote to Admin",
+            "publishedCount": "{count} Published",
+            "refresh": "Refresh the list",
+            "roleUpdateFailed": "Update failed",
+            "roleUpdated": "Role updated",
+            "roles": {
+                "admin": "admin",
+                "user": "user"
+            },
+            "searchLabel": "Search for a user",
+            "searchPlaceholder": "Email, Name or ID...",
+            "subtitle": "Access Supervision • {count, plural, one {# User} other {# Users}}",
+            "title": "Account Management",
+            "workspaces": "{count, plural, one {# Workspace} other {# Workspaces}}"
+        },
+        "projects": {
+            "accessDenied": "Access denied",
+            "columns": {
+                "created": "Created",
+                "details": "Details",
+                "owner": "Owner",
+                "status": "Internal Status",
+                "workspace": "Workspace"
+            },
+            "empty": "No project found in the database.",
+            "loadError": "Error while loading the projects",
+            "missingName": "Project name missing",
+            "openInEditor": "Open in the editor",
+            "refresh": "Refresh",
+            "searchLabel": "Search for a project",
+            "searchPlaceholder": "Project, author...",
+            "status": {
+                "inProgress": "In Progress",
+                "published": "Published"
+            },
+            "subtitle": "Monitor all the workspaces that have been created ({count}).",
+            "title": "Global Projects"
+        },
+        "published": {
+            "accessDenied": "Access denied",
+            "columns": {
+                "author": "Author",
+                "control": "Controls",
+                "impact": "Real Impact",
+                "snapshot": "Published Snapshot",
+                "status": "Status"
+            },
+            "confirm": {
+                "cancel": "Cancel",
+                "confirm": "Unpublish",
+                "message": "Are you sure you want to remove “{name}” from the public library? It will no longer be accessible to other users.",
+                "title": "Unpublish the document?"
+            },
+            "defaultCategory": "General",
+            "emptyText": "The library is currently empty",
+            "emptyTitle": "No active publication",
+            "exports": "Exports",
+            "loadError": "Error while loading the publications",
+            "newTab": "opens in a new tab",
+            "openReader": "Open the Reader",
+            "pagesAndSize": "{pages} Pages • {size} KB",
+            "refresh": "Refresh",
+            "searchLabel": "Search for a publication",
+            "searchPlaceholder": "Title, topic or author...",
+            "statusPublished": "Published",
+            "subtitle": "Live Publications Management",
+            "title": "Public Library",
+            "unpublish": "Remove from sale",
+            "unpublishFailed": "Unpublishing failed",
+            "unpublished": "Document unpublished successfully",
+            "visits": "Visits"
+        },
+        "templates": {
+            "by": "By {name}",
+            "createdOn": "Created on",
+            "defaultCategory": "General",
+            "delete": "Delete",
+            "deleteConfirm": "Delete the template “{name}”?",
+            "deleteFailed": "Deletion failed",
+            "deleted": "Template deleted",
+            "emptyText": "Broaden your search criteria",
+            "emptyTitle": "No template found",
+            "loadError": "Failed to load the templates",
+            "metrics": {
+                "conversionRate": "Conversion Rate",
+                "newThisMonth": "New this month",
+                "totalUsage": "Total Usage"
+            },
+            "missingId": "Template identifier missing",
+            "private": "Private",
+            "public": "Public",
+            "refresh": "Refresh",
+            "rename": "Rename",
+            "renameFailed": "Rename failed",
+            "renamePrompt": "New template name",
+            "renamed": "Template renamed",
+            "searchLabel": "Search for a template",
+            "searchPlaceholder": "Search for a template...",
+            "subtitle": "Standardization & Document Structures • {count, plural, one {# real template} other {# real templates}}",
+            "title": "Template Catalog",
+            "untitled": "Untitled"
+        },
+        "marketplace": {
+            "categories": {
+                "academic": "Academic",
+                "active": "Active Category",
+                "itemCount": "{count, plural, one {# item} other {# items}}",
+                "legal": "Legal",
+                "new": "New Category",
+                "professional": "Professional",
+                "technical": "Technical",
+                "title": "Market Taxonomy"
+            },
+            "featured": {
+                "configure": "Configure the Carousel",
+                "text": "Manage the publications that will appear on the marketplace home page to maximize visual impact.",
+                "title": "Featured Scheduling"
+            },
+            "loadError": "Failed to load the marketplace",
+            "refresh": "Refresh",
+            "sections": {
+                "label": "Marketplace sections",
+                "analytics": {
+                    "desc": "Commercial performance",
+                    "label": "Market Metrics"
+                },
+                "categories": {
+                    "desc": "Hierarchy and taxonomy",
+                    "label": "Category Management"
+                },
+                "featured": {
+                    "desc": "Marketplace highlights",
+                    "label": "Featured Products"
+                },
+                "settings": {
+                    "desc": "Commissions and visibility",
+                    "label": "Shop Settings"
+                }
+            },
+            "settings": {
+                "autoValidation": "Automatic AI Validation",
+                "commission": "Platform Commission Rate",
+                "disabled": "Disabled",
+                "enabled": "Enabled",
+                "lastEdit": "Last edit: {name}",
+                "multiDomain": "Multi-Domain Access",
+                "openMarketplace": "“Open Marketplace” mode",
+                "public": "Public",
+                "title": "Alpha Economy Settings"
+            },
+            "stats": {
+                "categories": "Categories",
+                "conversion": "Conversion",
+                "featured": "Featured Items",
+                "revenue": "Alpha Revenue"
+            },
+            "subtitle": "Content Curation & Economy • {count, plural, one {# real item} other {# real items}}",
+            "title": "Marketplace Control"
+        },
+        "settings": {
+            "deploy": "Deploy",
+            "deploying": "Deploying...",
+            "general": {
+                "maintenance": "Maintenance Mode",
+                "maintenanceHint": "Disables access to the platform for users.",
+                "metaDescription": "Meta Description (SEO)",
+                "platformName": "Platform Name",
+                "supportUrl": "Support URL",
+                "title": "General Configuration"
+            },
+            "loadError": "Error while loading the settings",
+            "nameRequired": "The platform name cannot be empty",
+            "reset": "Reset",
+            "save": "Save",
+            "saveFailed": "Error while saving",
+            "saved": "Settings saved successfully!",
+            "saving": "Saving...",
+            "sections": {
+                "apiKeys": "API Keys",
+                "appearance": "Appearance",
+                "general": "General",
+                "label": "Settings categories",
+                "notifications": "Notifications",
+                "security": "Security",
+                "storage": "Storage"
+            },
+            "security": {
+                "backupNow": "Back up now",
+                "detailedLogs": "Detailed login logs",
+                "ipWhitelist": "IP Whitelist",
+                "lastBackup": "Last backup: {time} ago",
+                "sessionExpiration": "Session expiration (24h)",
+                "title": "Authentication & Security",
+                "twoFactor": "2FA required for admins",
+                "weeklyBackup": "Weekly Cloud Backup"
+            },
+            "subtitle": "Configure the global options of the XCCM2 platform.",
+            "title": "System Settings"
+        },
+        "analytics": {
+            "accessDenied": "Access denied",
+            "badge": "Alpha Suite",
+            "categories": {
+                "empty": "No taxonomy data available.",
+                "title": "Category Performance"
+            },
+            "computing": "Computing Alpha Intelligence...",
+            "defaultCategory": "General",
+            "growth": {
+                "chartLabel": "Growth curves of sign-ups and created projects: {points}",
+                "dayBefore1": "D-1",
+                "dayBefore2": "D-2",
+                "legend": "Correlation of sign-ups (Red) / Creations (Blue)",
+                "projectsCreated": "Created Projects",
+                "title": "Growth Velocity & Assets",
+                "today": "Today",
+                "users": "Users"
+            },
+            "insights": {
+                "creation": {
+                    "desc": "Projects per user",
+                    "title": "Creation Rate"
+                },
+                "density": {
+                    "desc": "Items per member",
+                    "title": "Market Density"
+                },
+                "exports": {
+                    "desc": "Generated documents",
+                    "title": "Export Volume"
+                },
+                "retention": {
+                    "desc": "Based on recent activity",
+                    "title": "Estimated Retention"
+                }
+            },
+            "loadError": "Error while loading the analytics",
+            "range": {
+                "label": "Period",
+                "7J": "7D",
+                "30J": "30D",
+                "12M": "12M"
+            },
+            "subtitle": "Predictive Analytics & Curation Insights • Real time",
+            "table": {
+                "alphaId": "Alpha ID: {id}",
+                "engagement": "Engagement Rate",
+                "estimatedValue": "Estimated Value",
+                "subtitle": "Market value per asset (Engagement x Views)",
+                "target": "Analytical Target",
+                "title": "Project Performance Analysis",
+                "visibility": "Visibility Score"
+            },
+            "title": "Data Intelligence"
+        }
     },
     "auth": {
         "register": "Register",
@@ -151,6 +485,79 @@
         "accessibility": "Accessibility",
         "copyright": "© {year} XCCM 2. Interaction Human-Machine Project."
     },
+    "account": {
+        "title": "My account",
+        "subtitle": "Manage your personal information and your activity",
+        "viewPublicProfile": "View my public profile",
+        "tabGeneral": "General information",
+        "tabPublications": "My published projects",
+        "avatarAlt": "Profile picture",
+        "changePhoto": "Change profile picture",
+        "imageTooLarge": "The image must not exceed {max} MB",
+        "edit": "Edit",
+        "lastName": "Last name",
+        "firstName": "First name",
+        "email": "E-mail",
+        "occupation": "Occupation",
+        "occupationPlaceholder": "Teacher, trainer…",
+        "organization": "Organization",
+        "organizationPlaceholder": "Name of your institution",
+        "save": "Save",
+        "saving": "Saving…",
+        "fullName": "Full name",
+        "memberSince": "Member since",
+        "recently": "Recently",
+        "notAuthenticated": "Not authenticated",
+        "updateFailed": "Update failed",
+        "profileUpdateFailed": "Could not update your profile",
+        "profileUpdated": "Profile updated successfully!",
+        "recentActivity": "Recent activity",
+        "noActivity": "No recent activity.",
+        "showMore": "Show more",
+        "showLess": "Show less",
+        "managePublications": "Manage my publications",
+        "publicationsHint": "These projects are visible to everyone in the library.",
+        "loadingProjects": "Loading your projects…",
+        "views": "{count, plural, one {# view} other {# views}}",
+        "likes": "{count, plural, one {# like} other {# likes}}",
+        "view": "View",
+        "viewProject": "View \"{name}\"",
+        "unpublish": "Unpublish",
+        "unpublishProject": "Unpublish \"{name}\"",
+        "noPublished": "No published project",
+        "noPublishedHint": "Share your creations with the whole world from the editor and find them here.",
+        "goToProjects": "Go to my projects",
+        "vaultTitle": "My vault",
+        "vaultRemove": "Remove from vault",
+        "vaultRemoveItem": "Remove \"{title}\" from the vault",
+        "vaultFrom": "From: {source}",
+        "vaultUnknownSource": "Unknown",
+        "vaultAddedOn": "Added on {date}",
+        "vaultEmpty": "Your vault is empty.",
+        "vaultEmptyHint": "Collect granules while reading to find them here.",
+        "goToLibrary": "Go to the library",
+        "vaultRemoved": "Item removed from the vault",
+        "vaultRemoveFailed": "Could not remove the item",
+        "typePart": "Part",
+        "typeChapter": "Chapter",
+        "typeParagraph": "Paragraph",
+        "typeNotion": "Notion",
+        "statsTitle": "Statistics",
+        "statProjects": "My projects",
+        "statViews": "Total views",
+        "statDownloads": "Downloads",
+        "statLikes": "Likes received",
+        "badgeTitle": "Active member",
+        "badgeSubtitle": "Regular contributor",
+        "badgeText": "Keep creating and sharing quality content to unlock new badges!",
+        "quickActions": "Quick actions",
+        "createCourse": "Create a course",
+        "settings": "Settings",
+        "unpublishTitle": "Confirm unpublishing",
+        "unpublishMessage": "Are you sure you want to remove \"{name}\" from the public library? Other users will no longer be able to see it.",
+        "unpublished": "Project unpublished successfully",
+        "unpublishFailed": "Could not unpublish the project"
+    },
     "home": {
         "previewLabel": "Preview",
         "visionSection": "Project Vision",
@@ -208,6 +615,9 @@
                 "No card required",
                 "24/7 support"
             ]
+        },
+        "resume": {
+            "cta": "Resume “{name}”"
         }
     },
     "marketplace": {
@@ -368,6 +778,90 @@
         "notion": "Notion",
         "publish": "Publish / Share"
     },
+    "settingsPage": {
+        "sections": {
+            "notifications": "Notifications",
+            "privacy": "Privacy",
+            "security": "Security",
+            "preferences": "Preferences",
+            "danger": "Danger zone"
+        },
+        "messages": {
+            "saveFailed": "Could not save your settings",
+            "saved": "Settings saved.",
+            "passwordMismatch": "The new passwords do not match",
+            "passwordTooShort": "The password must be at least 8 characters long",
+            "currentPasswordWrong": "Current password is incorrect",
+            "passwordChanged": "Password changed.",
+            "passwordChangeFailed": "Could not change the password",
+            "deleteFailed": "Could not delete the account"
+        },
+        "title": "Settings",
+        "subtitle": "Manage your preferences and account settings",
+        "navLabel": "Settings sections",
+        "toggles": {
+            "emailNotifications": {
+                "title": "Email notifications",
+                "description": "Receive important notifications by email"
+            },
+            "courseUpdates": {
+                "title": "Course updates",
+                "description": "Notifications about new courses and updates"
+            },
+            "weeklyDigest": {
+                "title": "Weekly digest",
+                "description": "Receive a summary of your activity every week"
+            },
+            "marketingEmails": {
+                "title": "Marketing emails",
+                "description": "Receive news and offers from XCCM2"
+            },
+            "profilePublic": {
+                "title": "Public profile",
+                "description": "Make your profile visible to other users"
+            },
+            "showEmail": {
+                "title": "Show email",
+                "description": "Make your email address publicly visible"
+            },
+            "showActivity": {
+                "title": "Show activity",
+                "description": "Let others see your recent activity"
+            },
+            "twoFactorAuth": {
+                "title": "Two-factor authentication",
+                "description": "Add an extra layer of security"
+            }
+        },
+        "password": {
+            "title": "Change password",
+            "current": "Current password",
+            "new": "New password",
+            "confirm": "Confirm new password",
+            "submitting": "Changing...",
+            "show": "Show password",
+            "hide": "Hide password"
+        },
+        "language": "Language",
+        "theme": {
+            "label": "Theme",
+            "light": "Light",
+            "dark": "Dark",
+            "auto": "Automatic"
+        },
+        "delete": {
+            "title": "Delete my account",
+            "warning": "This action cannot be undone. All your data will be permanently deleted.",
+            "confirmTitle": "Confirm deletion",
+            "confirmText": "Are you sure you want to delete your account? This action is <strong>permanent</strong> and all your data will be lost.",
+            "cancel": "Cancel",
+            "confirm": "Delete permanently"
+        },
+        "save": {
+            "saving": "Saving...",
+            "submit": "Save changes"
+        }
+    },
     "toc": {
         "title": "Table of Contents",
         "addPart": "Add part",
@@ -376,6 +870,44 @@
         "addNotion": "Add notion",
         "rename": "Rename",
         "delete": "Delete"
+    },
+    "shared": {
+        "header": {
+            "mainNav": "Main navigation",
+            "userMenu": "User menu",
+            "openMenu": "Open the menu",
+            "navMenu": "Navigation menu",
+            "closeMenu": "Close the menu",
+            "myClasses": "My Classes",
+            "profilePicture": "Profile picture"
+        },
+        "footer": {
+            "newsletterLoginRequired": "You must be signed in to subscribe to the newsletter",
+            "aboutProject": "The HCI project",
+            "aboutVision": "Our Vision",
+            "aboutTeam": "The team",
+            "audienceTeachers": "Teachers & Trainers",
+            "audienceInstitutions": "Educational institutions",
+            "audienceStudents": "Students",
+            "audienceCreators": "Content creators",
+            "guideAuthors": "Authors' guide",
+            "technicalSupport": "Technical support"
+        },
+        "theme": {
+            "group": "Display theme",
+            "light": "Light mode",
+            "system": "System",
+            "dark": "Dark mode"
+        },
+        "errorBoundary": {
+            "title": "An error occurred",
+            "hint": "Reload the page or contact support.",
+            "retry": "Try again",
+            "inline": "An error occurred in this component.",
+            "fullTitle": "Something went wrong",
+            "fullText": "An unexpected error occurred. You can reload the page or try again.",
+            "reload": "Reload the page"
+        }
     },
     "library": {
         "title": "University Library",
@@ -392,6 +924,40 @@
             "Intermédiaire": "Intermediate",
             "Avance": "Advanced",
             "NA": "N/A"
+        },
+        "searchLabel": "Search the library",
+        "clearSearch": "Clear search",
+        "filterLevel": "Filter by level",
+        "viewMode": "Display mode",
+        "viewGrid": "Grid view",
+        "viewList": "List view",
+        "readCourse": "Read the course",
+        "like": "Like",
+        "unlike": "Unlike",
+        "bookmark": "Add to bookmarks",
+        "unbookmark": "Remove from bookmarks",
+        "uncategorized": "Uncategorized",
+        "noDescription": "No description available.",
+        "downloadsCount": "{count, plural, one {# download} other {# downloads}}",
+        "viewsCount": "{count, plural, one {# view} other {# views}}",
+        "likesCount": "{count, plural, one {# like} other {# likes}}",
+        "downloadDone": "Download complete!",
+        "downloadSourceFailed": "Could not download the source file",
+        "downloadError": "Download error: {message}",
+        "unknownError": "Unknown error",
+        "likeLoginRequired": "Please sign in to like a course",
+        "likeError": "Could not save your like",
+        "fetchError": "Error while fetching the documents.",
+        "categories": {
+            "general": "General",
+            "computerScience": "Computer science",
+            "mathematics": "Mathematics",
+            "physics": "Physics",
+            "linguistics": "Linguistics",
+            "sciences": "Sciences",
+            "history": "History",
+            "economics": "Economics",
+            "law": "Law"
         },
         "noCourseFound": "No course found",
         "noCourseFoundDesc": "Try with other keywords or come back soon!",
@@ -478,7 +1044,19 @@
         "invitationAccepted": "Invitation accepted!",
         "acceptFailed": "Could not accept the invitation",
         "invitationDeclined": "Invitation declined",
-        "declineFailed": "Could not decline the invitation"
+        "declineFailed": "Could not decline the invitation",
+        "colStatus": "Status",
+        "colCollaborators": "Collaborators",
+        "statusPublished": "Published",
+        "statusDraft": "Draft",
+        "collaboratorsCount": "{count, plural, one {# collaborator} other {# collaborators}}",
+        "noCollaborators": "None",
+        "loadFailedTitle": "Could not load projects",
+        "deleteFailedTitle": "Could not delete",
+        "exportFailedTitle": "PDF export failed",
+        "deletedNamed": "“{name}” was deleted",
+        "undo": "Undo",
+        "deleteUndone": "Deletion cancelled"
     },
     "templateCatalog": {
         "difficulty": {
@@ -888,6 +1466,68 @@
             }
         }
     },
+    "analytics": {
+        "title": "My Analytics",
+        "subtitle": "Overview of how your projects are performing",
+        "loadError": "Error while loading the analytics",
+        "stats": {
+            "totalProjects": "Total Projects",
+            "publishedDocuments": "Published Documents",
+            "totalViews": "Total Views",
+            "downloads": "Downloads",
+            "likes": "Likes",
+            "engagement": "Engagement"
+        },
+        "heatmap": {
+            "title": "Engagement Heatmap",
+            "formula": "Score = views + downloads ×2 + likes ×3",
+            "less": "Less",
+            "more": "More",
+            "top5": "Top 5 Projects by Engagement",
+            "cellLabel": "{name}: engagement score {score}"
+        },
+        "counts": {
+            "views": "{count, plural, one {# view} other {# views}}",
+            "downloads": "{count, plural, one {# download} other {# downloads}}",
+            "likes": "{count, plural, one {# like} other {# likes}}"
+        },
+        "table": {
+            "title": "Performance by Project",
+            "project": "Project",
+            "views": "Views",
+            "downloads": "Downloads",
+            "likes": "Likes",
+            "documents": "Documents",
+            "actions": "Actions",
+            "details": "Details",
+            "detailsFor": "for {name}",
+            "noCategory": "No category",
+            "empty": "No project found. Create your first project to see your analytics appear here."
+        },
+        "project": {
+            "notFound": "Project not found",
+            "backShort": "Back to analytics",
+            "back": "Back to Analytics",
+            "published": "Published",
+            "draft": "Draft",
+            "createdOn": "Created on {date}",
+            "uniqueViews": "{count, plural, one {# unique view} other {# unique views}}",
+            "topDocuments": "Most Popular Documents",
+            "noDocuments": "No published document for this project.",
+            "table": {
+                "document": "Document"
+            },
+            "stats": {
+                "views": "Views",
+                "downloads": "Downloads",
+                "likes": "Likes",
+                "comments": "Comments",
+                "parts": "Parts",
+                "chapters": "Chapters",
+                "documents": "Documents"
+            }
+        }
+    },
     "contact": {
         "title": "Get in touch",
         "subtitle": "Have a question or suggestion? Please write to us.",
@@ -913,5 +1553,70 @@
         "hoursTitle": "Opening hours",
         "closed": "Closed",
         "sectionLabel": "Contact us"
+    },
+    "forgotPassword": {
+        "backToLogin": "Back to sign in",
+        "subtitle": "Enter your email to receive recovery instructions.",
+        "emailPlaceholder": "you@example.com",
+        "submit": "Send instructions",
+        "sending": "Sending…",
+        "requestSent": "Request sent!",
+        "genericError": "Something went wrong",
+        "serverUnreachable": "Unable to reach the server",
+        "sentTitle": "Email sent!",
+        "sentBody": "If an account exists for <strong>{email}</strong>, you will soon receive a reset link.",
+        "backToLoginLink": "Back to sign in"
+    },
+    "resetPassword": {
+        "invalidTitle": "Invalid link",
+        "invalidBody": "This reset link is missing or incorrect.",
+        "requestNewLink": "Request a new link",
+        "title": "New password",
+        "subtitle": "Choose a strong password.",
+        "confirmLabel": "Confirm password",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
+        "submit": "Reset password",
+        "mismatch": "Passwords do not match",
+        "tooShort": "Password must be at least {min} characters long",
+        "updated": "Password updated!",
+        "linkExpired": "The link may have expired",
+        "serverUnreachable": "Unable to reach the server",
+        "successTitle": "Success!",
+        "successBody": "Your password has been reset successfully.",
+        "redirecting": "Redirecting to the sign-in page…"
+    },
+    "authCallback": {
+        "registerSuccess": "Sign-up successful! Welcome!",
+        "sessionFetchFailed": "Unable to retrieve the SSO session",
+        "tokenMissing": "Token missing from the server response",
+        "genericError": "An error occurred during SSO sign-in. Check that your account has been created.",
+        "failedToast": "SSO sign-in failed",
+        "creatingTitle": "Creating your account",
+        "signingInTitle": "Signing you in",
+        "creatingBody": "Please wait while we create your profile…",
+        "signingInBody": "Please wait while we prepare your workspace…",
+        "errorTitle": "Sign-in error",
+        "backToLogin": "Back to the sign-in page"
+    },
+    "invitation": {
+        "loading": "Loading invitation…",
+        "alreadyAccepted": "This invitation has already been accepted",
+        "alreadyDeclined": "This invitation has already been declined",
+        "notFound": "Invitation not found or expired",
+        "invalidTitle": "Invalid invitation",
+        "backHome": "Back to home",
+        "heading": "Invitation",
+        "subtitle": "Reply to the invitation to access the project",
+        "footer": "If you do not know this person, please contact support.",
+        "cardTitle": "Invitation to collaborate",
+        "cardBody": "<strong>{inviter}</strong> invited you to contribute to the project <strong>{project}</strong>.",
+        "accept": "Accept invitation",
+        "decline": "Decline",
+        "acceptError": "Could not accept the invitation",
+        "declineError": "Could not decline the invitation",
+        "acceptedTitle": "All set!",
+        "acceptedBody": "You have joined the project. Preparing your workspace…",
+        "declined": "Invitation declined. Redirecting…"
     }
 }

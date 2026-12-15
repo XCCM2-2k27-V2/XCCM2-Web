@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Bot,
   Bold,
@@ -24,10 +24,9 @@ import {
   GitFork,
   Timer
 } from 'lucide-react';
-import { AnimatePresence } from 'framer-motion';
 import RichTooltip from '@/components/UI/RichTooltip';
 import { DiscoveryTooltip } from '@/components/Onboarding/DiscoveryTooltip';
-import { PomodoroTimer } from './PomodoroTimer';
+import { PomodoroTimer, formatClock, usePomodoroRemaining } from './PomodoroTimer';
 
 interface EditorToolbarProps {
   onFormatChange: (format: string) => void;
@@ -67,6 +66,9 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onToggleMindMap,
 }) => {
   const [showPomodoro, setShowPomodoro] = useState(false);
+  const pomodoroAnchor = useRef<HTMLDivElement>(null);
+  // Le minuteur continue fenêtre fermée : le temps restant s'affiche sur le bouton
+  const pomodoro = usePomodoroRemaining();
 
   return (
     <div id="editor-toolbar" className={`bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 p-1.5 flex items-center gap-1 transition-all duration-300 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-200 dark:scrollbar-thumb-gray-700 whitespace-nowrap hide-scrollbar ${disabled ? 'opacity-40 pointer-events-none select-none' : ''
@@ -182,11 +184,8 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <button
           aria-label="Annuler"
           className="p-2 hover:bg-gray-100 rounded text-gray-700 transition-colors disabled:opacity-30"
-          onClick={() => {
-            onUndo?.();
-            onFormatChange('undo');
-          }}
-          disabled={!canUndo}
+          onClick={() => (onUndo ? onUndo() : onFormatChange('undo'))}
+          disabled={onUndo ? !canUndo : false}
         >
           <Undo size={18} aria-hidden="true" />
         </button>
@@ -196,11 +195,8 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <button
           aria-label="Rétablir"
           className="p-2 hover:bg-gray-100 rounded text-gray-700 transition-colors disabled:opacity-30"
-          onClick={() => {
-            onRedo?.();
-            onFormatChange('redo');
-          }}
-          disabled={!canRedo}
+          onClick={() => (onRedo ? onRedo() : onFormatChange('redo'))}
+          disabled={onRedo ? !canRedo : false}
         >
           <Redo size={18} aria-hidden="true" />
         </button>
@@ -257,19 +253,19 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({
       <div className="w-[1.5px] h-6 bg-gray-300 mx-1 flex-shrink-0" />
 
       {/* Pomodoro Timer */}
-      <div className="relative">
+      <div className="relative" ref={pomodoroAnchor}>
         <RichTooltip title="Pomodoro" description="Timer 25/5 min pour gérer vos sessions de travail.">
           <button
             aria-label="Ouvrir le timer Pomodoro"
+            aria-expanded={showPomodoro}
             onClick={() => setShowPomodoro(v => !v)}
-            className={`p-2 rounded-lg transition-all ${showPomodoro ? 'bg-[#99334C] text-white' : 'text-gray-500 hover:bg-gray-100 hover:text-[#99334C]'}`}
+            className={`p-2 rounded-lg transition-all flex items-center gap-1 ${showPomodoro ? 'bg-[#99334C] text-white' : pomodoro.running ? 'text-[#99334C] bg-[#99334C]/10' : 'text-gray-500 hover:bg-gray-100 hover:text-[#99334C]'}`}
           >
             <Timer size={18} aria-hidden="true" />
+            {pomodoro.running && <span className="text-xs font-bold tabular-nums">{formatClock(pomodoro.remaining)}</span>}
           </button>
         </RichTooltip>
-        <AnimatePresence>
-          {showPomodoro && <PomodoroTimer onClose={() => setShowPomodoro(false)} />}
-        </AnimatePresence>
+        <PomodoroTimer open={showPomodoro} anchor={pomodoroAnchor.current} onClose={() => setShowPomodoro(false)} />
       </div>
     </div>
   );
