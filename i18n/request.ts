@@ -1,13 +1,23 @@
 import { getRequestConfig } from 'next-intl/server';
 import { headers, cookies } from 'next/headers';
+import { LANGUAGE_COOKIE, resolveLocale } from '@/services/locales';
 
+/**
+ * Langue et traductions utilisées pour rendre chaque page côté serveur.
+ *
+ * Les adresses n'ont pas de préfixe de langue (/fr/…, /en/…) : la langue vient
+ * du cookie NEXT_LOCALE, posé par LanguageContext. À la première visite, sans
+ * cookie, on suit la langue du navigateur (en-tête Accept-Language) : la page
+ * arrive directement dans la bonne langue, sans second chargement.
+ */
 export default getRequestConfig(async () => {
-    // In a client-side context (like custom provider), we might use context or cookie
-    // For server-side next-intl with App Router, it usually expects a locale from params
-    // But we can also determine it from headers/cookies if we don't use [locale] prefixes.
+    const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
 
-    const cookieStore = await cookies();
-    const locale = cookieStore.get('NEXT_LOCALE')?.value || 'fr';
+    // Toujours "fr" ou "en" : une valeur de cookie inconnue ne peut plus faire échouer l'import.
+    const locale = resolveLocale(
+        cookieStore.get(LANGUAGE_COOKIE)?.value,
+        headerStore.get('accept-language')
+    );
 
     return {
         locale,

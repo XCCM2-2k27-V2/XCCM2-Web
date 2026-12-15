@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useCallback, useState } from 'react';
 import { Editor } from '@tiptap/react';
 import { useSynapseSync, SynapseSyncOptions, UserPresence } from './useSynapseSync';
+import { useNetworkStatus } from './useAutoReconnect';
 
 // Types pour l'intégration TipTap
 interface CollaborativeEditorOptions extends Omit<SynapseSyncOptions, 'onAwarenessChange'> {
@@ -145,6 +146,45 @@ export function getCollaborationExtensionsConfig(config: CollaborationConfig) {
         user: config.user,
         serverUrl: config.serverUrl || process.env.NEXT_PUBLIC_HOCUSPOCUS_URL || 'ws://localhost:1234',
     };
+}
+
+// ─── État d'enregistrement et de synchronisation ────────────────────────────
+
+/**
+ * État affiché à l'auteur, du plus au moins prioritaire :
+ * - offline     : pas de réseau ; les modifications restent dans le navigateur
+ * - error       : le dernier enregistrement a échoué
+ * - saving      : enregistrement en cours
+ * - reconnecting: connexion au serveur de collaboration en cours ou perdue
+ * - unsaved     : modifications pas encore enregistrées (enregistrement auto à venir)
+ * - saved       : tout est enregistré
+ */
+export type SyncStatus = 'offline' | 'error' | 'saving' | 'reconnecting' | 'unsaved' | 'saved';
+
+export interface SyncStatusInput {
+    isOnline: boolean;
+    isSaving: boolean;
+    saveError: string | null;
+    hasUnsavedChanges: boolean;
+    /** Le granule ouvert a un document collaboratif (notion ou partie). */
+    collaborationExpected: boolean;
+    connectionStatus: 'connecting' | 'connected' | 'disconnected' | 'error';
+}
+
+export function deriveSyncStatus(s: SyncStatusInput): SyncStatus {
+    if (!s.isOnline) return 'offline';
+    if (s.saveError) return 'error';
+    if (s.isSaving) return 'saving';
+    if (s.collaborationExpected && s.connectionStatus !== 'connected') return 'reconnecting';
+    if (s.hasUnsavedChanges) return 'unsaved';
+    return 'saved';
+}
+
+/** État de synchronisation de l'éditeur, réseau du navigateur compris. */
+export function useEditorSyncStatus(input: Omit<SyncStatusInput, 'isOnline'>) {
+    const { isOnline } = useNetworkStatus();
+    const status = deriveSyncStatus({ ...input, isOnline });
+    return { status, isOnline };
 }
 
 export default useCollaborativeEditor;

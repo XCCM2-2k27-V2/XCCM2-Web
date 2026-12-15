@@ -2,6 +2,7 @@
 
 import { useEditor, EditorContent, Extension, ReactNodeViewRenderer } from '@tiptap/react';
 import { mergeAttributes } from '@tiptap/core';
+import { ySyncPluginKey } from 'y-prosemirror';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Image from '@tiptap/extension-image';
@@ -177,9 +178,18 @@ const FontSize = Extension.create({
   },
 });
 
+/** Informations sur l'origine d'un changement de contenu. */
+export interface ContentChangeMeta {
+  /**
+   * Vrai si le changement vient du document collaboratif (chargement initial,
+   * frappe d'un autre auteur) et non d'une action de l'utilisateur local.
+   */
+  isRemote: boolean;
+}
+
 interface TiptapEditorProps {
   content: string;
-  onChange: (html: string) => void;
+  onChange: (html: string, meta?: ContentChangeMeta) => void;
   placeholder?: string;
   readOnly?: boolean;
   className?: string;
@@ -225,13 +235,6 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
   const hasYDoc = !!effectiveDoc;
   const hasValidCollaboration = !!(collaboration && collaboration.provider && effectiveDoc);
 
-  if (collaboration) {
-    console.log(`[TiptapEditor] Checking collaboration for ${collaboration.documentId}:`, {
-      hasProvider: !!collaboration.provider,
-      hasDoc: !!effectiveDoc,
-      isValid: hasValidCollaboration
-    });
-  }
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -305,8 +308,11 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
       }
       onReady?.(editor);
     },
-    onUpdate: ({ editor }) => {
-      onChange(editor.getHTML());
+    onUpdate: ({ editor, transaction }) => {
+      // Changement venu de Yjs (pas une annulation locale) : pas une saisie de l'utilisateur
+      const ySync = transaction?.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
+      const isRemote = !!ySync?.isChangeOrigin && !ySync?.isUndoRedoOperation;
+      onChange(editor.getHTML(), { isRemote });
     },
     onSelectionUpdate: ({ editor }) => {
       onSelectionChange?.(editor);

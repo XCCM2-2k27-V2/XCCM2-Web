@@ -1,9 +1,137 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, type RefObject, type MutableRefObject } from 'react';
 import { projectService, Project } from '@/services/projectService';
 import { commentService } from '@/services/commentService';
 import { structureService, Part, Notion } from '@/services/structureService';
 import { useTranslations } from 'next-intl';
 import toast from 'react-hot-toast';
+
+export type GranuleType = 'part' | 'chapter' | 'paragraph' | 'notion';
+
+/** Granule ouvert dans l'éditeur, avec ses ancêtres. */
+export interface EditorContext {
+    type: GranuleType;
+    projectName: string;
+    partTitle: string;
+    chapterTitle?: string;
+    chapterId?: string;
+    paraName?: string;
+    paraId?: string;
+    notionName?: string;
+    notion?: Notion | null;
+    part?: Part | null;
+    chapter?: any;
+    paragraph?: any;
+}
+
+// ============= CHANGEMENT DE MODE ÉDITEUR <-> CARTE MENTALE =============
+
+/** Clé stable d'un granule ouvert (« notion:abc »), ou null. */
+export function granuleKeyOf(ctx: EditorContext | null | undefined): string | null {
+    if (!ctx) return null;
+    const id =
+        ctx.type === 'part' ? ctx.part?.part_id :
+        ctx.type === 'chapter' ? ctx.chapterId :
+        ctx.type === 'paragraph' ? ctx.paraId :
+        ctx.notion?.notion_id;
+    return id ? `${ctx.type}:${id}` : null;
+}
+
+/** Où en était l'utilisateur dans l'éditeur au moment d'ouvrir la carte. */
+export interface EditorPosition {
+    granuleKey: string;
+    from: number;
+    to: number;
+    scrollTop: number;
+}
+
+/** Vue de la carte mentale, conservée d'une ouverture à l'autre. */
+export interface MindMapView {
+    transform: { x: number; y: number; scale: number };
+    collapsed: string[];
+    /** Granule sélectionné quand la carte a été fermée. */
+    selectedId: string | null;
+}
+
+/** Partie de l'API TipTap utilisée ici (facilite les tests). */
+interface PositionEditor {
+    isDestroyed?: boolean;
+    state: { selection: { from: number; to: number }; doc: { content: { size: number }; textContent: string } };
+    commands: { setTextSelection: (range: { from: number; to: number }) => boolean };
+}
+
+/** Mémorise curseur et défilement de l'éditeur. */
+export function captureEditorPosition(
+    editor: PositionEditor | null | undefined,
+    scrollEl: HTMLElement | null | undefined,
+    ctx: EditorContext | null
+): EditorPosition | null {
+    const granuleKey = granuleKeyOf(ctx);
+    if (!granuleKey || !editor || editor.isDestroyed) return null;
+    const { from, to } = editor.state.selection;
+    return { granuleKey, from, to, scrollTop: scrollEl?.scrollTop ?? 0 };
+}
+
+/**
+ * Remet curseur et défilement. Renvoie false si le document n'est pas encore
+ * chargé (en collaboration, le contenu arrive après la synchronisation).
+ */
+export function applyEditorPosition(
+    editor: PositionEditor | null | undefined,
+    pos: EditorPosition,
+    scrollEl: HTMLElement | null | undefined
+): boolean {
+    if (!editor || editor.isDestroyed) return false;
+    const { doc } = editor.state;
+    if (!doc.textContent || doc.content.size < pos.to) return false;
+    editor.commands.setTextSelection({ from: pos.from, to: pos.to });
+    if (scrollEl) {
+        // Après le rendu du contenu, sinon la hauteur n'est pas encore la bonne
+        requestAnimationFrame(() => { scrollEl.scrollTop = pos.scrollTop; });
+    }
+    return true;
+}
+
+/**
+ * Au retour dans l'éditeur, remet le curseur et le défilement mémorisés,
+ * si le granule ouvert est toujours le même.
+ */
+export function useRestoreEditorPosition(o: {
+    editor: any;
+    isMindMapOpen: boolean;
+    currentContext: EditorContext | null;
+    scrollRef: RefObject<HTMLElement | null>;
+    positionRef: MutableRefObject<EditorPosition | null>;
+    /** Abandonner si le contenu n'est toujours pas là après ce délai. */
+    timeoutMs?: number;
+}) {
+    const { editor, isMindMapOpen, currentContext, scrollRef, positionRef, timeoutMs = 5000 } = o;
+    useEffect(() => {
+        const pos = positionRef.current;
+        if (isMindMapOpen || !pos || !editor || editor.isDestroyed) return;
+        if (pos.granuleKey !== granuleKeyOf(currentContext)) {
+            positionRef.current = null; // autre granule ouvert depuis la carte : on part du début
+            return;
+        }
+        let finished = false;
+        const stop = () => {
+            finished = true;
+            editor.off?.('update', tryApply);
+            clearTimeout(timer);
+            positionRef.current = null;
+        };
+        const tryApply = () => {
+            if (!finished && applyEditorPosition(editor, pos, scrollRef.current)) stop();
+        };
+        const timer = setTimeout(stop, timeoutMs);
+        editor.on?.('update', tryApply);
+        tryApply();
+        return () => {
+            finished = true;
+            editor.off?.('update', tryApply);
+            clearTimeout(timer);
+        };
+    }, [editor, isMindMapOpen, currentContext, scrollRef, positionRef, timeoutMs]);
+}
 
 export const useEditorState = (
     projectName: string | null,
@@ -26,20 +154,7 @@ export const useEditorState = (
     const [isImporting, setIsImporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const [currentContext, setCurrentContext] = useState<{
-        type: 'part' | 'chapter' | 'paragraph' | 'notion';
-        projectName: string;
-        partTitle: string;
-        chapterTitle?: string;
-        chapterId?: string;
-        paraName?: string;
-        paraId?: string;
-        notionName?: string;
-        notion?: Notion | null;
-        part?: Part | null;
-        chapter?: any; // ✅ Added
-        paragraph?: any; // ✅ Added
-    } | null>(null);
+    const [currentContext, setCurrentContext] = useState<EditorContext | null>(null);
 
     const [editorContent, setEditorContent] = useState('');
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -53,6 +168,19 @@ export const useEditorState = (
     });
 
     const lastRenamedTo = useRef<string | null>(null);
+
+    // Changement de mode : ce qu'on retrouve en passant de l'un à l'autre
+    const [isMindMapOpen, setIsMindMapOpen] = useState(false);
+    const editorPositionRef = useRef<EditorPosition | null>(null);
+    const mindMapViewRef = useRef<MindMapView | null>(null);
+
+    /** Passe à la carte mentale en mémorisant la position dans l'éditeur. */
+    const openMindMap = useCallback((editor: PositionEditor | null, scrollEl: HTMLElement | null) => {
+        editorPositionRef.current = captureEditorPosition(editor, scrollEl, currentContext);
+        setIsMindMapOpen(true);
+    }, [currentContext]);
+
+    const closeMindMap = useCallback(() => setIsMindMapOpen(false), []);
 
     const fetchComments = useCallback(async () => {
         if (!projectName) return;
@@ -175,6 +303,11 @@ export const useEditorState = (
         loadProject,
         lastRenamedTo,
         handleUpdateProjectSettings,
-        handleToggleLike
+        handleToggleLike,
+        isMindMapOpen,
+        openMindMap,
+        closeMindMap,
+        editorPositionRef,
+        mindMapViewRef,
     };
 };

@@ -145,3 +145,13 @@ export function useAuth() {
   }
   return context;
 }
+
+/**
+ * Accès facultatif à la session : renvoie undefined hors d'un AuthProvider,
+ * au lieu de lever une erreur comme useAuth().
+ * Utilisé par LanguageContext, qui doit fonctionner avec ou sans session
+ * (pages publiques, tests de composants).
+ */
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}
