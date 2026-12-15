@@ -26,6 +26,9 @@ export const CustomToast: React.FC<CustomToastProps> = ({ t, message, type, acti
 
     return (
         <motion.div
+            // Annoncé par les lecteurs d'écran (react-hot-toast n'ajoute rien aux toasts personnalisés)
+            role={type === 'error' ? 'alert' : 'status'}
+            aria-live={type === 'error' ? 'assertive' : 'polite'}
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: -20 }}
