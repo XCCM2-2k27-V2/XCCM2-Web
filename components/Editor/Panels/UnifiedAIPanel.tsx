@@ -276,7 +276,9 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({ error: 'Erreur serveur' }));
-        throw new Error(errorData.error || `Erreur ${response.status}`);
+        // Les réponses d'erreur de l'API portent leur texte lisible dans `message`
+        // (limite de débit 429, assistant indisponible 503…) ; `error` est l'ancien format.
+        throw new Error(errorData.message || errorData.error || `Erreur ${response.status}`);
       }
 
       const contentType = response.headers.get('content-type') || '';
