@@ -14,7 +14,7 @@ import { useEditorCommands } from '@/hooks/useEditorCommands';
 import { useKeyboardShortcuts, shortcutsFromCatalog } from '@/hooks/useKeyboardShortcuts';
 import { useSocraticAnalysis } from '@/hooks/useSocraticAnalysis';
 import { useEditorHistory } from '@/hooks/useEditorHistory';
-import { useNotionMentionPicker } from '@/hooks/useNotionMentionPicker';
+import { useNotionMentions } from '@/hooks/useNotionMentions';
 import { useEditorSyncStatus } from '@/hooks/useCollaborativeEditor';
 import { useEditorState, useRestoreEditorPosition, type GranuleType } from './hooks/useEditorState';
 import { useEditorModals } from './hooks/useEditorModals';
@@ -117,10 +117,11 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const sidebar = useSidebarResize(320);
 
   const allNotions = useMemo(() => flattenNotions(structure), [structure]);
-  const mentionPicker = useNotionMentionPicker({
+  const mentions = useNotionMentions({
     editor: tiptapEditor,
     notions: allNotions,
     currentNotionId: currentContext?.notion?.notion_id,
+    onOpen: (id) => selectFromToc('notion', id),
   });
 
   const refreshBlame = useCallback(() => {
@@ -443,10 +444,10 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
 
         {/* Sélecteur de mention de notion (menu « / » ou saisie de « @ ») */}
         <NotionMentionPicker
-          isOpen={mentionPicker.isOpen}
-          onClose={mentionPicker.close}
-          notions={mentionPicker.mentionable}
-          onSelect={mentionPicker.insert}
+          isOpen={mentions.isOpen}
+          onClose={mentions.close}
+          notions={mentions.mentionable}
+          onSelect={mentions.insert}
         />
 
         {/* 1. Table des matières */}
@@ -607,10 +608,10 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 currentContext={currentContext}
                 saveError={saveError}
                 onRetrySave={() => handleSave('manual')}
-                onRefNotion={mentionPicker.openFromMenu}
+                onRefNotion={mentions.openFromMenu}
               />
               {notionId && (
-                <NotionBacklinks structure={structure} notionId={notionId} onOpen={(id) => selectFromToc('notion', id)} />
+                <NotionBacklinks structure={structure} notionId={notionId} onOpen={selectFromToc} />
               )}
             </div>
           </main>

@@ -63,6 +63,29 @@ describe('annuler une suppression', () => {
         expect(service.createPart).not.toHaveBeenCalled();
     });
 
+    it('est possible dès la suppression, sans attendre le rechargement du cours', async () => {
+        const addAction = vi.fn();
+        let endReload = () => {};
+        const loadProject = vi.fn()
+            .mockImplementationOnce(() => new Promise((resolve) => { endReload = () => resolve(STRUCTURE); }))
+            .mockResolvedValue(STRUCTURE);
+        const { result } = renderHook(() =>
+            useEditorModals('Projet', STRUCTURE, vi.fn(), loadProject, undefined, undefined, addAction));
+        act(() => result.current.handleDelete('notion', 'n2', 'Pile'));
+        let deletion!: Promise<void>;
+        await act(async () => { deletion = result.current.confirmDelete(STRUCTURE); });
+
+        // Le rechargement est encore en cours : l'annulation est déjà enregistrée et restaure
+        expect(addAction).toHaveBeenCalledOnce();
+        const undone = addAction.mock.calls[0][0].undo();
+        await vi.waitFor(() => expect(service.restoreGranuleById).toHaveBeenCalledOnce());
+        // ... mais la relecture finale attend la fin de la première, pour ne pas être écrasée par elle
+        expect(loadProject).toHaveBeenCalledOnce();
+
+        await act(async () => { endReload(); await deletion; await undone; });
+        expect(loadProject).toHaveBeenCalledTimes(2);
+    });
+
     it('rétablit la suppression par identifiant', async () => {
         const { action } = await deleteAndGetHistoryAction('notion', 'n2', 'Pile');
         service.deleteGranuleById.mockClear();

@@ -36,6 +36,7 @@ const ImportPanel: React.FC<ImportPanelProps> = ({ granules, onDragStart, onImpo
           // Mapping to GranuleData format
           const granule: GranuleData = {
             id: Math.random().toString(36).substr(2, 9),
+            notion_id: item.notion_id,
             content: item.content || item.part_title || item.chapter_title || item.para_name || item.notion_name || "Sans titre",
             type: item.type,
             icon: item.type === 'part' ? 'Folder' : item.type === 'chapter' ? 'Book' : item.type === 'notion' ? 'File' : 'FileText',
@@ -55,6 +56,7 @@ const ImportPanel: React.FC<ImportPanelProps> = ({ granules, onDragStart, onImpo
         const processChild = (item: any): GranuleData => {
           return {
             id: Math.random().toString(36).substr(2, 9),
+            notion_id: item.notion_id,
             content: item.content || item.chapter_title || item.para_name || item.notion_name || "Sans titre",
             type: item.type,
             icon: item.type === 'chapter' ? 'Book' : item.type === 'paragraph' ? 'FileText' : 'File',

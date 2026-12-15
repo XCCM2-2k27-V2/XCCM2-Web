@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trash2, Loader2, Unlink } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import type { MentionSource } from '@/lib/notionMentions';
+import { countMentionSources, mentionSourceLabel, type MentionSource } from '@/lib/notionMentions';
 
 interface DeleteModalProps {
     config: {
@@ -11,7 +11,7 @@ interface DeleteModalProps {
         type: string;
         id: string;
         title: string;
-        /** Notions qui mentionnent l'élément supprimé : leurs mentions seront rompues. */
+        /** Textes qui mentionnent l'élément supprimé : leurs mentions seront rompues. */
         brokenMentions: MentionSource[];
     };
     onClose: () => void;
@@ -60,17 +60,20 @@ const DeleteModal: React.FC<DeleteModalProps> = ({ config, onClose, onConfirm })
                             <div id="delete-modal-description" className="mb-6">
                                 <p className="text-gray-600">
                                     Êtes-vous sûr de vouloir supprimer <strong>{config.title}</strong> ?
-                                    {config.type !== 'notion' && " Tous les éléments enfants seront également supprimés. Cette action est irréversible."}
+                                    {config.type !== 'notion' && " Tous les éléments enfants seront également supprimés."}
+                                </p>
+                                <p className="mt-2 text-sm text-gray-500">
+                                    Vous pourrez annuler avec Ctrl+Z (hors du texte) tant que cette page reste ouverte.
                                 </p>
 
                                 {sources.length > 0 && (
                                     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                                         <p className="flex items-center gap-2 font-semibold">
                                             <Unlink size={16} aria-hidden="true" className="shrink-0" />
-                                            {sources.length} notion{sources.length > 1 ? 's' : ''} mentionne{sources.length > 1 ? 'nt' : ''} {MENTIONED_ELEMENT[config.type] ?? 'cet élément'}
+                                            {countMentionSources(sources)} mentionne{sources.length > 1 ? 'nt' : ''} {MENTIONED_ELEMENT[config.type] ?? 'cet élément'}
                                         </p>
                                         <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-9">
-                                            {sources.map(source => <li key={source.notion_id}>{source.notion_name}</li>)}
+                                            {sources.map(source => <li key={source.id}>{mentionSourceLabel(source)}</li>)}
                                         </ul>
                                         <p className="mt-2 text-amber-800">
                                             Ces mentions apparaîtront barrées aux lecteurs jusqu’à ce que vous les retiriez.

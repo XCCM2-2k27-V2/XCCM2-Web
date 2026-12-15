@@ -11,6 +11,7 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import {
     NotionMention,
+    NOTION_MENTION_OPEN_EVENT,
     NOTION_MENTION_TRIGGER_EVENT,
     isMentionTrigger,
 } from '@/components/Editor/Blocks/NotionMention';
@@ -190,5 +191,84 @@ describe('NotionMention — déclencheur « @ »', () => {
 
         expect(ed.getText()).toBe('Voir File ');
         expect(ed.getHTML()).toContain('data-reference-id="n3"');
+    });
+});
+
+describe('NotionMention — mentions rompues', () => {
+    const anchor = (ed: Editor) => ed.view.dom.querySelector('a')!;
+
+    it('ne juge rien avant de connaître les notions du projet', () => {
+        expect(anchor(createEditor(`<p>${MENTION_HTML}</p>`))).not.toHaveClass('notion-mention-broken');
+    });
+
+    it('barre la mention quand sa cible disparaît, et la rétablit quand elle revient', () => {
+        const ed = createEditor(`<p>${MENTION_HTML}</p>`);
+        const onUpdate = vi.fn();
+        ed.on('update', onUpdate);
+        const saved = ed.getHTML();
+
+        ed.commands.setNotionMentionTargets(new Map([['n1', 'Récursivité']]));
+        expect(anchor(ed)).not.toHaveClass('notion-mention-broken');
+        expect(anchor(ed)).toHaveAttribute('title', 'Ctrl+clic pour ouvrir « Récursivité »');
+
+        ed.commands.setNotionMentionTargets(new Map());
+        expect(anchor(ed)).toHaveClass('notion-mention-link', 'notion-mention-broken');
+
+        // Affichage seul : rien à enregistrer
+        expect(ed.getHTML()).toBe(saved);
+        expect(onUpdate).not.toHaveBeenCalled();
+
+        ed.commands.setNotionMentionTargets(new Map([['n1', 'Récursivité']]));
+        expect(anchor(ed)).not.toHaveClass('notion-mention-broken');
+    });
+
+    it('signale aussi une mention rompue ajoutée ensuite (collage, autre auteur)', () => {
+        const ed = createEditor('<p>a</p>');
+        ed.commands.setNotionMentionTargets(new Map());
+        ed.commands.setContent(`<p>${MENTION_HTML}</p>`);
+        expect(anchor(ed)).toHaveClass('notion-mention-broken');
+    });
+});
+
+describe('NotionMention — ouverture', () => {
+    function setup() {
+        const ed = createEditor(`<p>Voir ${MENTION_HTML}</p>`);
+        const onOpen = vi.fn();
+        ed.on(NOTION_MENTION_OPEN_EVENT, onOpen);
+        const click = (init: MouseEventInit = {}) => {
+            const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+            ed.view.dom.querySelector('a')!.dispatchEvent(event);
+            return event;
+        };
+        return { ed, onOpen, click };
+    }
+
+    it.each([['Ctrl', { ctrlKey: true }], ['⌘', { metaKey: true }]])('%s+clic ouvre la notion sans suivre le lien', (_key, init) => {
+        const { onOpen, click } = setup();
+        expect(click(init).defaultPrevented).toBe(true);
+        expect(onOpen).toHaveBeenCalledWith({ notionId: 'n1' });
+    });
+
+    it('le clic simple reste réservé à l’édition, sauf en lecture seule', () => {
+        const { ed, onOpen, click } = setup();
+        // Le lien n'est pas suivi pour autant : il ajouterait « #n1 » à l'adresse de la page
+        expect(click().defaultPrevented).toBe(true);
+        expect(onOpen).not.toHaveBeenCalled();
+        ed.setEditable(false);
+        click();
+        expect(onOpen).toHaveBeenCalledWith({ notionId: 'n1' });
+    });
+
+    it('au clavier, Ctrl+Entrée ouvre la mention sélectionnée et ne fait rien d’autre ailleurs', () => {
+        const { ed, onOpen } = setup();
+        ed.commands.setNodeSelection(6);
+        ed.commands.keyboardShortcut('Mod-Enter');
+        expect(onOpen).toHaveBeenCalledWith({ notionId: 'n1' });
+        expect(ed.getText()).toBe('Voir Récursivité');
+
+        onOpen.mockClear();
+        ed.commands.setTextSelection(2);
+        ed.commands.keyboardShortcut('Mod-Enter');
+        expect(onOpen).not.toHaveBeenCalled();
     });
 });

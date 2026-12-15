@@ -1,7 +1,7 @@
 /**
  * MindMapWorkspace - Refactored for Drag & Drop + Context Menu + Theme
  * Deux vues : la hiérarchie du cours, et le graphe des mentions entre notions
- * (graphe de connaissances, construit à partir du HTML des notions).
+ * (graphe de connaissances, construit à partir du HTML des notions et des introductions).
  */
 "use client";
 
@@ -14,7 +14,9 @@ import {
 import TiptapEditor from './TiptapEditor';
 import EditorToolBar from './EditorToolBar';
 import { exerciseService, Exercise } from '@/services/exerciseService';
-import { extractMentionedNotionIds } from '@/lib/notionMentions';
+import { NotionMentionPicker } from './NotionMentionPicker';
+import { useNotionMentions } from '@/hooks/useNotionMentions';
+import { extractMentionedNotionIds, type GranuleType } from '@/lib/notionMentions';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -234,7 +236,7 @@ const DEFAULT_SCALE = 0.9;
 
 // ─── Graphe des mentions ─────────────────────────────────────────────────────
 
-/** Mention d'une notion par une autre ; `broken` : la cible a été supprimée. */
+/** Mention d'une notion par une notion ou une introduction ; `broken` : la cible a été supprimée. */
 export interface MentionLink { id: string; source: string; target: string; broken: boolean; }
 
 const GRAPH_NODE_GAP = 40;
@@ -243,36 +245,46 @@ const MISSING_NODE_PREFIX = 'missing-';
 
 /**
  * Graphe des mentions : chaque notion est un nœud, placé sur un cercle dans l'ordre
- * du cours ; chaque mention est une arête orientée. Une mention vers une notion
- * supprimée pointe vers un nœud « Notion supprimée ».
+ * du cours ; chaque mention est une arête orientée. Une partie, un chapitre ou un
+ * paragraphe n'y figure que si son introduction mentionne une notion. Une mention vers
+ * une notion supprimée pointe vers un nœud « Notion supprimée ».
  * Coordonnées centrées sur (0, 0) ; `radius` sert à cadrer la vue.
  */
 export function buildMentionGraph(parts: Part[]): { nodes: NodeDef[]; links: MentionLink[]; radius: number } {
-    const notions: { notion: Notion; ctx: { partTitle: string; chapterTitle: string; paraName: string } }[] = [];
+    const texts: { type: GranuleType; id: string; label: string; html: string; mentioned: string[]; ctx: Pick<NodeDef, 'partTitle' | 'chapterTitle' | 'paraName'> }[] = [];
+    const addText = (type: GranuleType, id: string, label: string, html: string | null | undefined, ctx: typeof texts[number]['ctx']) => {
+        const mentioned = extractMentionedNotionIds(html).filter(targetId => targetId !== id);
+        if (type === 'notion' || mentioned.length > 0) texts.push({ type, id, label, html: html ?? '', mentioned, ctx });
+    };
     for (const part of parts ?? []) {
+        const partCtx = { partTitle: part.part_title };
+        addText('part', part.part_id, part.part_title, part.part_intro, partCtx);
         for (const chapter of part.chapters ?? []) {
+            const chapterCtx = { ...partCtx, chapterTitle: chapter.chapter_title };
+            addText('chapter', chapter.chapter_id, chapter.chapter_title, chapter.chapter_intro, chapterCtx);
             for (const para of chapter.paragraphs ?? []) {
+                const paraCtx = { ...chapterCtx, paraName: para.para_name };
+                addText('paragraph', para.para_id, para.para_name, para.para_intro, paraCtx);
                 for (const notion of para.notions ?? []) {
-                    notions.push({ notion, ctx: { partTitle: part.part_title, chapterTitle: chapter.chapter_title, paraName: para.para_name } });
+                    addText('notion', notion.notion_id, notion.notion_name, notion.notion_content, paraCtx);
                 }
             }
         }
     }
 
-    const existing = new Set(notions.map(({ notion }) => notion.notion_id));
+    const existing = new Set(texts.filter(({ type }) => type === 'notion').map(({ id }) => id));
     const missingTargets: string[] = [];
     const links: MentionLink[] = [];
-    for (const { notion } of notions) {
-        for (const targetId of extractMentionedNotionIds(notion.notion_content)) {
-            if (targetId === notion.notion_id) continue;
+    for (const { id: source, mentioned } of texts) {
+        for (const targetId of mentioned) {
             const broken = !existing.has(targetId);
             const target = broken ? `${MISSING_NODE_PREFIX}${targetId}` : targetId;
             if (broken && !missingTargets.includes(target)) missingTargets.push(target);
-            links.push({ id: `${notion.notion_id}->${target}`, source: notion.notion_id, target, broken });
+            links.push({ id: `${source}->${target}`, source, target, broken });
         }
     }
 
-    const count = notions.length + missingTargets.length;
+    const count = texts.length + missingTargets.length;
     const radius = Math.max(GRAPH_MIN_RADIUS, (count * (NODE_W + GRAPH_NODE_GAP)) / (2 * Math.PI));
     const position = (index: number) => {
         const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(count, 1);
@@ -281,13 +293,13 @@ export function buildMentionGraph(parts: Part[]): { nodes: NodeDef[]; links: Men
     const baseNode = { width: NODE_W, height: NODE_H, hasChildren: false, isCollapsed: false, direction: 1 as const };
 
     const nodes: NodeDef[] = [
-        ...notions.map(({ notion, ctx }, i) => ({
+        ...texts.map(({ type, id, label, html, ctx }, i) => ({
             ...baseNode, ...ctx, ...position(i),
-            id: notion.notion_id, label: notion.notion_name, type: 'notion' as const,
-            editContent: notion.notion_content, editLevel: 'notion' as const, granuleId: notion.notion_id,
+            id, label, type, editContent: html, granuleId: id,
+            editLevel: type === 'notion' ? 'notion' as const : 'intro' as const,
         })),
         ...missingTargets.map((id, i) => ({
-            ...baseNode, ...position(notions.length + i),
+            ...baseNode, ...position(texts.length + i),
             id, label: 'Notion supprimée', type: 'missing' as const,
             editContent: null, editLevel: null, granuleId: id,
         })),
@@ -715,6 +727,24 @@ export const MindMapWorkspace = forwardRef<MindMapWorkspaceHandle, MindMapWorksp
         if (node.granuleId !== selectedGranuleId) onUpdateContext(node.type, node.granuleId);
     }, [onUpdateContext, selectedGranuleId]);
 
+    // Mentions dans le panneau d'édition : mêmes gestes que dans l'éditeur principal
+    const mentionableNotions = useMemo(() => mentionGraph.nodes.filter(n => n.type === 'notion').map(n => ({
+        notion_id: n.id, notion_name: n.label,
+        part_title: n.partTitle ?? '', chapter_title: n.chapterTitle ?? '', para_name: n.paraName ?? '',
+    })), [mentionGraph]);
+    const mentions = useNotionMentions({
+        editor: tiptapEditor,
+        notions: mentionableNotions,
+        currentNotionId: editingNode?.editLevel === 'notion' ? editingNode.granuleId : undefined,
+        onOpen: async (notionId) => {
+            const node = mentionGraph.nodes.find(n => n.id === notionId);
+            // En cas d'échec d'enregistrement, on reste sur le texte en cours
+            if (!node || !(await flushDraft())) return;
+            handleSelectNode(node);
+            openDrawer(node);
+        },
+    });
+
     // Events
     const onWheel = useCallback((e: React.WheelEvent) => {
         e.preventDefault();
@@ -909,6 +939,13 @@ export const MindMapWorkspace = forwardRef<MindMapWorkspaceHandle, MindMapWorksp
                 </div>
             )}
             
+            <NotionMentionPicker
+                isOpen={mentions.isOpen}
+                onClose={mentions.close}
+                notions={mentions.mentionable}
+                onSelect={mentions.insert}
+            />
+
             {contextMenu && (
                 <ContextMenu 
                     x={contextMenu.x} 

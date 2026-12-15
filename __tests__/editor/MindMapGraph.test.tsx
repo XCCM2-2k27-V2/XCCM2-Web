@@ -72,6 +72,17 @@ describe('buildMentionGraph', () => {
         ]);
     });
 
+    it('ajoute un granule dont l’introduction mentionne une notion, et lui seul', () => {
+        const [part] = courseWith(notion(ID_A, 'Alpha', '<p>a</p>', 1));
+        const intro = `<p>${mention(ID_A)}</p>`;
+        const { nodes, links } = buildMentionGraph([{
+            ...part, part_intro: '<p>sans mention</p>', chapters: [{ ...part.chapters[0], chapter_intro: intro }],
+        }]);
+        expect(nodes.map(n => [n.id, n.type])).toEqual([['c1', 'chapter'], [ID_A, 'notion']]);
+        expect(nodes[0]).toMatchObject({ label: 'Chapitre 1', editLevel: 'intro', editContent: intro, granuleId: 'c1' });
+        expect(links).toEqual([{ id: `c1->${ID_A}`, source: 'c1', target: ID_A, broken: false }]);
+    });
+
     it('compte une seule arête quand une notion en mentionne une autre plusieurs fois', () => {
         const { links } = buildMentionGraph(courseWith(
             notion(ID_A, 'Alpha', `<p>${mention(ID_B)} puis ${mention(ID_B)}</p>`, 1),

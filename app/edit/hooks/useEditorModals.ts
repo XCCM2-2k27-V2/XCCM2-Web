@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { structureService } from '@/services/structureService';
-import { notionIdsUnderGranule, notionsMentioningAny, type GranuleType, type MentionSource } from '@/lib/notionMentions';
+import { granuleIdsUnder, mentionSources, type GranuleType, type MentionSource } from '@/lib/notionMentions';
 
 /** Granule de la structure, avec ses enfants, à partir de son type et de son identifiant. */
 function findGranuleInStructure(structure: any[], type: string, id: string): any | null {
@@ -295,8 +295,8 @@ export const useEditorModals = (
             type,
             id,
             title,
-            // Prévenir avant de supprimer : notions dont des mentions vont être rompues
-            brokenMentions: notionsMentioningAny(structure, notionIdsUnderGranule(structure, type, id))
+            // Prévenir avant de supprimer : textes dont des mentions vont être rompues
+            brokenMentions: mentionSources(structure, granuleIdsUnder(structure, type, id))
         });
     };
 
@@ -314,9 +314,10 @@ export const useEditorModals = (
 
             toast.success("Supprimé avec succès");
             setDeleteModalConfig(prev => ({ ...prev, isOpen: false }));
-            await loadProject(true);
+            const reloaded = loadProject(true);
 
-            // ✅ Track history for delete
+            // ✅ Track history for delete : avant la fin du rechargement, pour que Ctrl+Z
+            // agisse dès que la suppression est annoncée
             if (backupData) {
                 addAction?.({
                     type: 'delete',
@@ -330,6 +331,8 @@ export const useEditorModals = (
                             toast.error(err instanceof Error ? err.message : "Échec de l'annulation");
                             throw err;
                         }
+                        // Relire en dernier : le rechargement de la suppression peut être encore en cours
+                        await reloaded;
                         await loadProject(true);
                     },
                     redo: async () => {
@@ -338,6 +341,7 @@ export const useEditorModals = (
                     }
                 });
             }
+            await reloaded;
 
         } catch (err: any) {
             toast.error("Échec de la suppression");

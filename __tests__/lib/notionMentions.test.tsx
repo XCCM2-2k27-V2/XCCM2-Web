@@ -19,8 +19,10 @@ import {
     notionNamesFromStructure,
     mentionedNotionIdAt,
     useNotionMentionReading,
-    notionIdsUnderGranule,
-    notionsMentioningAny,
+    retargetNotionMentions,
+    granuleIdsUnder,
+    mentionSources,
+    countMentionSources,
 } from '@/lib/notionMentions';
 
 const STRUCTURE = [
@@ -235,44 +237,77 @@ const COURSE = [
     },
 ];
 
-describe('notionIdsUnderGranule', () => {
-    it('renvoie les notions contenues dans une partie, un chapitre, un paragraphe ou la notion elle-même', () => {
-        expect([...notionIdsUnderGranule(COURSE, 'part', 'p1')]).toEqual(['n1', 'n2', 'n3']);
-        expect([...notionIdsUnderGranule(COURSE, 'chapter', 'c2')]).toEqual(['n4']);
-        expect([...notionIdsUnderGranule(COURSE, 'paragraph', 'pa1')]).toEqual(['n1', 'n2']);
-        expect([...notionIdsUnderGranule(COURSE, 'notion', 'n3')]).toEqual(['n3']);
+describe('granuleIdsUnder', () => {
+    it('renvoie le granule et tout ce qu’il contient', () => {
+        expect([...granuleIdsUnder(COURSE, 'part', 'p1')]).toEqual(expect.arrayContaining(['p1', 'c1', 'pa1', 'n1', 'n2', 'n3']));
+        expect([...granuleIdsUnder(COURSE, 'paragraph', 'pa1')]).toEqual(['pa1', 'n1', 'n2']);
+        expect([...granuleIdsUnder(COURSE, 'notion', 'n3')]).toEqual(['n3']);
+        expect(granuleIdsUnder(COURSE, 'part', 'p1').has('n4')).toBe(false);
     });
 
     it('renvoie un ensemble vide pour un granule inconnu', () => {
-        expect(notionIdsUnderGranule(COURSE, 'part', 'inconnue').size).toBe(0);
-        expect(notionIdsUnderGranule(COURSE, 'notion', 'inconnue').size).toBe(0);
-        expect(notionIdsUnderGranule(null, 'part', 'p1').size).toBe(0);
+        expect(granuleIdsUnder(COURSE, 'part', 'inconnue').size).toBe(0);
+        expect(granuleIdsUnder(COURSE, 'notion', 'inconnue').size).toBe(0);
+        expect(granuleIdsUnder(null, 'part', 'p1').size).toBe(0);
     });
 });
 
-describe('notionsMentioningAny', () => {
+describe('mentionSources', () => {
+    const notionSource = (id: string, name: string) => ({ type: 'notion', id, name });
+
     it('donne les rétroliens d’une notion, dans l’ordre du cours, sans la notion elle-même', () => {
-        expect(notionsMentioningAny(COURSE, new Set(['n2']))).toEqual([
-            { notion_id: 'n1', notion_name: 'Récursivité' },
-            { notion_id: 'n3', notion_name: 'File' },
-        ]);
+        expect(mentionSources(COURSE, new Set(['n2']))).toEqual([notionSource('n1', 'Récursivité'), notionSource('n3', 'File')]);
     });
 
-    it('ne garde que les notions extérieures à l’ensemble supprimé', () => {
+    it('ne garde que les textes extérieurs à l’élément supprimé', () => {
         // Supprimer le paragraphe pa1 (n1, n2) : seules n3 (→ n2) et n4 (→ n1) perdent une mention.
-        expect(notionsMentioningAny(COURSE, notionIdsUnderGranule(COURSE, 'paragraph', 'pa1'))).toEqual([
-            { notion_id: 'n3', notion_name: 'File' },
-            { notion_id: 'n4', notion_name: 'Arbre' },
-        ]);
+        expect(mentionSources(COURSE, granuleIdsUnder(COURSE, 'paragraph', 'pa1')))
+            .toEqual([notionSource('n3', 'File'), notionSource('n4', 'Arbre')]);
         // Supprimer la partie p2 (n4) : n1 la mentionnait.
-        expect(notionsMentioningAny(COURSE, notionIdsUnderGranule(COURSE, 'part', 'p2'))).toEqual([
-            { notion_id: 'n1', notion_name: 'Récursivité' },
+        expect(mentionSources(COURSE, granuleIdsUnder(COURSE, 'part', 'p2'))).toEqual([notionSource('n1', 'Récursivité')]);
+    });
+
+    it('lit aussi les introductions, sauf celle de l’élément supprimé', () => {
+        const course = [{
+            part_id: 'p', part_title: 'Partie', part_intro: mention('n', 'N'),
+            chapters: [{
+                chapter_id: 'c', chapter_title: 'Chapitre', chapter_intro: mention('n', 'N'),
+                paragraphs: [{
+                    para_id: 'pa', para_name: 'Paragraphe', para_intro: mention('n', 'N'),
+                    notions: [{ notion_id: 'n', notion_name: 'N', notion_content: '' }],
+                }],
+            }],
+        }];
+        expect(mentionSources(course, new Set(['n']))).toEqual([
+            { type: 'part', id: 'p', name: 'Partie' },
+            { type: 'chapter', id: 'c', name: 'Chapitre' },
+            { type: 'paragraph', id: 'pa', name: 'Paragraphe' },
         ]);
+        expect(mentionSources(course, granuleIdsUnder(course, 'chapter', 'c'))).toEqual([{ type: 'part', id: 'p', name: 'Partie' }]);
     });
 
     it('renvoie une liste vide quand rien n’est visé ou mentionné', () => {
-        expect(notionsMentioningAny(COURSE, new Set())).toEqual([]);
-        expect(notionsMentioningAny(COURSE, new Set(['n3']))).toEqual([]);
-        expect(notionsMentioningAny(undefined, new Set(['n1']))).toEqual([]);
+        expect(mentionSources(COURSE, new Set())).toEqual([]);
+        expect(mentionSources(COURSE, new Set(['n3']))).toEqual([]);
+        expect(mentionSources(undefined, new Set(['n1']))).toEqual([]);
+    });
+});
+
+describe('countMentionSources', () => {
+    const of = (...types: ('notion' | 'part' | 'chapter')[]) => countMentionSources(types.map((type, i) => ({ type, id: `${i}`, name: '' })));
+    it('accorde et sépare notions et introductions', () => {
+        expect(of('notion')).toBe('1 notion');
+        expect(of('part', 'chapter')).toBe('2 introductions');
+        expect(of('notion', 'part', 'notion')).toBe('2 notions et 1 introduction');
+    });
+});
+
+describe('retargetNotionMentions', () => {
+    const html = `<p>${mention('n1', 'A &amp; B')} <a href="https://x.cm">site</a></p>`;
+    it('change la cible, garde la mention telle quelle ou la met en texte ; les autres liens restent', () => {
+        expect(retargetNotionMentions(html, () => 'z')).toBe(`<p>${mention('z', 'A &amp; B')} <a href="https://x.cm">site</a></p>`);
+        expect(retargetNotionMentions(html, (id) => id)).toBe(html);
+        expect(retargetNotionMentions(html, () => null)).toBe('<p>A &amp; B <a href="https://x.cm">site</a></p>');
+        expect(retargetNotionMentions(null, () => 'z')).toBe('');
     });
 });

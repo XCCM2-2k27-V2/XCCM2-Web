@@ -11,12 +11,24 @@
  * Saisie : taper « @ » en début de mot émet l'événement NOTION_MENTION_TRIGGER_EVENT
  * avec la position du « @ » ; l'hôte ouvre le sélecteur puis appelle
  * insertNotionMention(attrs, range) pour remplacer le « @ » par la mention.
+ *
+ * Ouverture : Ctrl+clic (⌘+clic sur Mac), ou Ctrl+Entrée sur une mention sélectionnée, émet
+ * NOTION_MENTION_OPEN_EVENT. Le clic simple reste réservé à l'édition ; en lecture seule, il suffit.
+ *
+ * État des cibles : l'hôte donne les notions du projet avec setNotionMentionTargets(noms).
+ * Les mentions rompues sont alors barrées dans le texte par une décoration : le HTML
+ * enregistré ne change pas.
  */
 import { Node, mergeAttributes } from '@tiptap/core';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { NOTION_MENTION_CLASS, NOTION_MENTION_HTML_TYPE } from '@/lib/notionMentions';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import {
+    NOTION_MENTION_BROKEN_CLASS, NOTION_MENTION_CLASS, NOTION_MENTION_HTML_TYPE, mentionedNotionIdAt,
+} from '@/lib/notionMentions';
 
 export const NOTION_MENTION_TRIGGER_EVENT = 'notionMentionTrigger';
+export const NOTION_MENTION_OPEN_EVENT = 'notionMentionOpen';
 const TRIGGER_CHAR = '@';
 /** Caractère substitué aux nœuds feuilles quand on lit le texte d'un bloc. */
 const LEAF_PLACEHOLDER = '￼';
@@ -40,11 +52,37 @@ declare module '@tiptap/core' {
              * un « @ », il est remplacé ; sinon la mention est insérée au curseur.
              */
             insertNotionMention: (attrs: NotionMentionAttrs, range?: MentionTriggerRange | null) => ReturnType;
+            /** Donne le nom de chaque notion du projet ; les mentions vers une autre cible sont rompues. */
+            setNotionMentionTargets: (names: ReadonlyMap<string, string>) => ReturnType;
         };
     }
     interface EditorEvents {
         [NOTION_MENTION_TRIGGER_EVENT]: MentionTriggerRange;
+        [NOTION_MENTION_OPEN_EVENT]: { notionId: string };
     }
+}
+
+interface MentionTargets {
+    /** null tant que l'hôte n'a pas donné les notions : aucune mention n'est jugée rompue. */
+    names: ReadonlyMap<string, string> | null;
+    decorations: DecorationSet;
+}
+const targetsKey = new PluginKey<MentionTargets>('notionMentionTargets');
+
+/** Touche à tenir en cliquant : sur Mac, Ctrl+clic ouvre le menu contextuel. */
+const OPEN_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+function decorateMentions(doc: ProseMirrorNode, names: MentionTargets['names']): DecorationSet {
+    if (!names) return DecorationSet.empty;
+    const decorations: Decoration[] = [];
+    doc.descendants((node, pos) => {
+        if (node.type.name !== 'notionMention') return;
+        const name = names.get(node.attrs.notionId);
+        decorations.push(Decoration.node(pos, pos + node.nodeSize, name === undefined
+            ? { class: NOTION_MENTION_BROKEN_CLASS, title: 'Cette notion a été supprimée' }
+            : { title: `${OPEN_KEY}+clic pour ouvrir « ${name} »` }));
+    });
+    return DecorationSet.create(doc, decorations);
 }
 
 /**
@@ -130,6 +168,23 @@ export const NotionMention = Node.create({
                             ? chain().focus().insertContentAt(range, content).run()
                             : chain().focus().insertContent(content).run();
                     },
+            setNotionMentionTargets:
+                (names) =>
+                    ({ tr, dispatch }) => {
+                        if (dispatch) tr.setMeta(targetsKey, names);
+                        return true;
+                    },
+        };
+    },
+
+    addKeyboardShortcuts() {
+        return {
+            'Mod-Enter': ({ editor }) => {
+                const { selection } = editor.state;
+                if (!(selection instanceof NodeSelection) || selection.node.type.name !== this.name) return false;
+                editor.emit(NOTION_MENTION_OPEN_EVENT, { notionId: selection.node.attrs.notionId });
+                return true;
+            },
         };
     },
 
@@ -154,6 +209,33 @@ export const NotionMention = Node.create({
                         view.dispatch(view.state.tr.insertText(TRIGGER_CHAR, from, to));
                         editor.emit(NOTION_MENTION_TRIGGER_EVENT, { from, to: from + TRIGGER_CHAR.length });
                         return true;
+                    },
+                },
+            }),
+            new Plugin<MentionTargets>({
+                key: targetsKey,
+                state: {
+                    init: () => ({ names: null, decorations: DecorationSet.empty }),
+                    apply(tr, previous) {
+                        const names = (tr.getMeta(targetsKey) as MentionTargets['names'] | undefined) ?? previous.names;
+                        if (names === previous.names && !tr.docChanged) return previous;
+                        return { names, decorations: decorateMentions(tr.doc, names) };
+                    },
+                },
+                props: {
+                    decorations(state) {
+                        return targetsKey.getState(state)?.decorations;
+                    },
+                    handleDOMEvents: {
+                        click(_view, event) {
+                            const notionId = mentionedNotionIdAt(event.target);
+                            if (!notionId) return false;
+                            // Sinon le navigateur suivrait le lien (« #id » dans l'adresse, ou un nouvel onglet)
+                            event.preventDefault();
+                            if (editor.isEditable && !event.ctrlKey && !event.metaKey) return false;
+                            editor.emit(NOTION_MENTION_OPEN_EVENT, { notionId });
+                            return true;
+                        },
                     },
                 },
             }),

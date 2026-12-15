@@ -11,8 +11,8 @@
  * verrouillée (derrière un point d'étape). Le traitement est textuel, sans DOM, pour
  * donner le même résultat au rendu serveur et dans le navigateur.
  *
- * Côté édition, `notionsMentioningAny` donne les rétroliens d'une notion et les notions
- * dont des mentions seront rompues par une suppression.
+ * Côté édition, `mentionSources` donne les textes (notions et introductions) qui mentionnent
+ * une notion, ou dont des mentions seront rompues par une suppression.
  */
 import { useCallback, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import toast from 'react-hot-toast';
@@ -33,10 +33,16 @@ export type MentionResolver = (notionId: string) => MentionTargetState;
 /** Forme minimale d'une structure de cours (lecteurs, aperçu, éditeur). */
 interface StructureLike {
     part_id?: string;
+    part_title?: string;
+    part_intro?: string | null;
     chapters?: {
         chapter_id?: string;
+        chapter_title?: string;
+        chapter_intro?: string | null;
         paragraphs?: {
             para_id?: string;
+            para_name?: string;
+            para_intro?: string | null;
             notions?: { notion_id: string; notion_name: string; notion_content?: string | null }[];
         }[];
     }[];
@@ -139,6 +145,29 @@ export function annotateNotionMentions(html: string | null | undefined, resolve:
     });
 }
 
+/**
+ * Change la cible des mentions d'un HTML : `targetOf` donne le nouvel identifiant, ou null
+ * pour remplacer la mention par son libellé en simple texte. Les autres liens sont laissés
+ * tels quels.
+ */
+export function retargetNotionMentions(
+    html: string | null | undefined, targetOf: (notionId: string) => string | null,
+): string {
+    if (!html) return '';
+    return html.replace(ANCHOR, (anchor, rawAttributes: string, label: string) => {
+        const attributes = parseAttributes(rawAttributes);
+        const notionId = attributes.get('data-reference-id');
+        if (attributes.get('data-type') !== NOTION_MENTION_HTML_TYPE || !notionId) return anchor;
+
+        const target = targetOf(notionId);
+        if (target === null) return label;
+        if (target === notionId) return anchor;
+        attributes.set('data-reference-id', target);
+        attributes.set('href', `#${target}`);
+        return `<a${serializeAttributes(attributes)}>${label}</a>`;
+    });
+}
+
 /** Identifiant de la notion visée si l'élément cliqué est dans une mention. */
 export function mentionedNotionIdAt(target: EventTarget | null): string | null {
     if (!(target instanceof Element)) return null;
@@ -150,22 +179,29 @@ export function mentionedNotionIdAt(target: EventTarget | null): string | null {
 
 export type GranuleType = 'part' | 'chapter' | 'paragraph' | 'notion';
 
-/** Notion qui contient au moins une mention. */
-export interface MentionSource { notion_id: string; notion_name: string; }
+/** Texte qui contient au moins une mention : une notion, ou l'introduction d'un autre granule. */
+export interface MentionSource { type: GranuleType; id: string; name: string; }
 
-/** Identifiants des notions contenues dans un granule (la notion elle-même pour une notion). */
-export function notionIdsUnderGranule(
+/**
+ * Identifiants d'un granule et de tout ce qu'il contient. Les identifiants sont uniques
+ * dans tout le projet, quel que soit le type de granule.
+ */
+export function granuleIdsUnder(
     structure: StructureLike[] | null | undefined, type: GranuleType | string, granuleId: string,
 ): Set<string> {
     const ids = new Set<string>();
+    const add = (id: string | undefined) => { if (id) ids.add(id); };
     for (const part of structure ?? []) {
         const inPart = type === 'part' && part.part_id === granuleId;
+        if (inPart) add(part.part_id);
         for (const chapter of part.chapters ?? []) {
             const inChapter = inPart || (type === 'chapter' && chapter.chapter_id === granuleId);
+            if (inChapter) add(chapter.chapter_id);
             for (const paragraph of chapter.paragraphs ?? []) {
                 const inParagraph = inChapter || (type === 'paragraph' && paragraph.para_id === granuleId);
+                if (inParagraph) add(paragraph.para_id);
                 for (const notion of paragraph.notions ?? []) {
-                    if (inParagraph || (type === 'notion' && notion.notion_id === granuleId)) ids.add(notion.notion_id);
+                    if (inParagraph || (type === 'notion' && notion.notion_id === granuleId)) add(notion.notion_id);
                 }
             }
         }
@@ -173,23 +209,51 @@ export function notionIdsUnderGranule(
     return ids;
 }
 
-/**
- * Notions, hors de `targetIds`, qui mentionnent au moins une notion de `targetIds`,
- * dans l'ordre du cours. Avec une seule notion : ses rétroliens. Avec les notions
- * d'un granule à supprimer : les notions dont des mentions seront rompues.
- */
-export function notionsMentioningAny(
-    structure: StructureLike[] | null | undefined, targetIds: ReadonlySet<string>,
-): MentionSource[] {
-    if (targetIds.size === 0) return [];
-    const sources: MentionSource[] = [];
-    for (const notion of notionsOf(structure)) {
-        if (targetIds.has(notion.notion_id)) continue;
-        if (extractMentionedNotionIds(notion.notion_content).some((id) => targetIds.has(id))) {
-            sources.push({ notion_id: notion.notion_id, notion_name: notion.notion_name });
+/** Tous les textes du cours (introductions et notions), dans l'ordre de lecture. */
+function* textsOf(structure: StructureLike[] | null | undefined): Generator<MentionSource & { html?: string | null }> {
+    for (const part of structure ?? []) {
+        yield { type: 'part', id: part.part_id ?? '', name: part.part_title ?? '', html: part.part_intro };
+        for (const chapter of part.chapters ?? []) {
+            yield { type: 'chapter', id: chapter.chapter_id ?? '', name: chapter.chapter_title ?? '', html: chapter.chapter_intro };
+            for (const paragraph of chapter.paragraphs ?? []) {
+                yield { type: 'paragraph', id: paragraph.para_id ?? '', name: paragraph.para_name ?? '', html: paragraph.para_intro };
+                for (const notion of paragraph.notions ?? []) {
+                    yield { type: 'notion', id: notion.notion_id, name: notion.notion_name, html: notion.notion_content };
+                }
+            }
         }
     }
+}
+
+/**
+ * Textes, hors de `granuleIds`, qui mentionnent au moins une notion de `granuleIds`, dans
+ * l'ordre du cours. Avec une seule notion : ses rétroliens. Avec un granule à supprimer et
+ * son contenu (`granuleIdsUnder`) : les textes dont des mentions seront rompues.
+ */
+export function mentionSources(
+    structure: StructureLike[] | null | undefined, granuleIds: ReadonlySet<string>,
+): MentionSource[] {
+    if (granuleIds.size === 0) return [];
+    const sources: MentionSource[] = [];
+    for (const { html, ...source } of textsOf(structure)) {
+        if (granuleIds.has(source.id)) continue;
+        if (extractMentionedNotionIds(html).some((id) => granuleIds.has(id))) sources.push(source);
+    }
     return sources;
+}
+
+/** Nom affiché d'une source : une introduction se distingue d'une notion. */
+export function mentionSourceLabel({ type, name }: MentionSource): string {
+    return type === 'notion' ? name : `Introduction de « ${name} »`;
+}
+
+/** « 2 notions », « 1 introduction », « 2 notions et 1 introduction ». */
+export function countMentionSources(sources: MentionSource[]): string {
+    const notions = sources.filter(({ type }) => type === 'notion').length;
+    return ([['notion', notions], ['introduction', sources.length - notions]] as const)
+        .filter(([, count]) => count > 0)
+        .map(([word, count]) => `${count} ${word}${count > 1 ? 's' : ''}`)
+        .join(' et ');
 }
 
 interface UseNotionMentionReadingOptions {
