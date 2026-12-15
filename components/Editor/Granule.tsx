@@ -4,6 +4,7 @@ import React from 'react';
 import { GripVertical, Folder, Book, FileText, File, LucideIcon, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import RichTooltip from '../UI/RichTooltip';
+import { stripHtml } from './toc/tocTree';
 
 export interface GranuleData {
   id: string;
@@ -14,6 +15,8 @@ export interface GranuleData {
   introduction?: string;   // For parts
   previewContent?: string; // For notions/chapters
   savedAt?: string;
+  /** Marketplace : nombre de téléchargements. */
+  downloads?: number;
   children?: GranuleData[];
 }
 
@@ -21,6 +24,9 @@ interface GranuleProps {
   granule: GranuleData;
   onDragStart: (e: React.DragEvent, granule: GranuleData) => void;
 }
+
+/** Longueur maximale de l'aperçu. */
+const PREVIEW_MAX_CHARS = 400;
 
 // ============= COMPOSANT: Granule (Draggable & Expandable) =============
 const Granule: React.FC<GranuleProps> = ({ granule, onDragStart }) => {
@@ -48,7 +54,12 @@ const Granule: React.FC<GranuleProps> = ({ granule, onDragStart }) => {
 
   const IconComponent = getIcon(granule.icon);
   const color = getColor(granule.type);
-  const hasPreview = (granule.type === 'part' && !!granule.introduction) || (granule.type === 'notion' && !!granule.previewContent);
+  // La marketplace stocke parfois la structure en JSON : pas d'aperçu texte dans ce cas
+  const rawPreview = granule.introduction
+    || (/^\s*[[{]/.test(granule.previewContent || '') ? '' : granule.previewContent)
+    || '';
+  const previewText = stripHtml(rawPreview).slice(0, PREVIEW_MAX_CHARS);
+  const hasPreview = previewText.length > 0;
 
   return (
     <div className="flex flex-col group/card bg-white border border-gray-100 rounded-2xl overflow-hidden hover:border-[#99334C]/30 hover:shadow-xl transition-all duration-300">
@@ -79,12 +90,17 @@ const Granule: React.FC<GranuleProps> = ({ granule, onDragStart }) => {
               {granule.author && (
                 <span className="text-[10px] text-gray-400 font-medium">Par {granule.author}</span>
               )}
+              {typeof granule.downloads === 'number' && (
+                <span className="text-[10px] text-gray-400 font-medium" title="Téléchargements">↓ {granule.downloads}</span>
+              )}
             </div>
           </div>
 
           {hasPreview && (
             <button
               onClick={() => setIsPreviewOpen(!isPreviewOpen)}
+              aria-label={isPreviewOpen ? 'Masquer l\u2019aperçu' : 'Afficher l\u2019aperçu'}
+              aria-expanded={isPreviewOpen}
               className={`p-2 rounded-lg transition-colors ${isPreviewOpen
                 ? 'bg-[#99334C] text-white'
                 : 'bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-gray-600'
@@ -106,7 +122,8 @@ const Granule: React.FC<GranuleProps> = ({ granule, onDragStart }) => {
               <div className="px-10 pb-4 pt-1">
                 <div className="p-3 bg-gray-50/80 rounded-xl border border-gray-100">
                   <p className="text-xs text-gray-600 leading-relaxed italic">
-                    {granule.introduction || granule.previewContent}
+                    {/* Texte seul : le contenu est du HTML */}
+                    {previewText}
                   </p>
                 </div>
               </div>

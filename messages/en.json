@@ -615,6 +615,9 @@
                 "No card required",
                 "24/7 support"
             ]
+        },
+        "resume": {
+            "cta": "Resume “{name}”"
         }
     },
     "marketplace": {
@@ -1041,7 +1044,19 @@
         "invitationAccepted": "Invitation accepted!",
         "acceptFailed": "Could not accept the invitation",
         "invitationDeclined": "Invitation declined",
-        "declineFailed": "Could not decline the invitation"
+        "declineFailed": "Could not decline the invitation",
+        "colStatus": "Status",
+        "colCollaborators": "Collaborators",
+        "statusPublished": "Published",
+        "statusDraft": "Draft",
+        "collaboratorsCount": "{count, plural, one {# collaborator} other {# collaborators}}",
+        "noCollaborators": "None",
+        "loadFailedTitle": "Could not load projects",
+        "deleteFailedTitle": "Could not delete",
+        "exportFailedTitle": "PDF export failed",
+        "deletedNamed": "“{name}” was deleted",
+        "undo": "Undo",
+        "deleteUndone": "Deletion cancelled"
     },
     "templateCatalog": {
         "difficulty": {

@@ -615,6 +615,9 @@
                 "Sans carte bancaire",
                 "Support 24/7"
             ]
+        },
+        "resume": {
+            "cta": "Reprendre « {name} »"
         }
     },
     "marketplace": {
@@ -1041,7 +1044,19 @@
         "invitationAccepted": "Invitation acceptée !",
         "acceptFailed": "Erreur lors de l'acceptation",
         "invitationDeclined": "Invitation refusée",
-        "declineFailed": "Erreur lors du refus"
+        "declineFailed": "Erreur lors du refus",
+        "colStatus": "Statut",
+        "colCollaborators": "Collaborateurs",
+        "statusPublished": "Publié",
+        "statusDraft": "Brouillon",
+        "collaboratorsCount": "{count, plural, one {# collaborateur} other {# collaborateurs}}",
+        "noCollaborators": "Aucun",
+        "loadFailedTitle": "Chargement impossible",
+        "deleteFailedTitle": "Suppression impossible",
+        "exportFailedTitle": "Export PDF impossible",
+        "deletedNamed": "« {name} » a été supprimé",
+        "undo": "Annuler",
+        "deleteUndone": "Suppression annulée"
     },
     "templateCatalog": {
         "difficulty": {

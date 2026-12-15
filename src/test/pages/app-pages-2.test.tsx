@@ -20,8 +20,8 @@ vi.mock('next-intl', () => ({
 }));
 
 vi.mock('react-hot-toast', () => ({
-  default: { error: vi.fn(), success: vi.fn() },
-  toast: { error: vi.fn(), success: vi.fn() },
+  default: { error: vi.fn(), success: vi.fn(), custom: vi.fn(), dismiss: vi.fn(), loading: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn(), custom: vi.fn(), dismiss: vi.fn(), loading: vi.fn() },
 }));
 
 vi.mock('framer-motion', () => ({
@@ -104,7 +104,8 @@ vi.mock('@/services/structureService', () => ({
   structureService: { getProjectStructureOptimized: vi.fn().mockResolvedValue([]) },
 }));
 
-vi.mock('@/lib/apiHelper', () => ({
+vi.mock('@/lib/apiHelper', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/apiHelper')>()),
   getAuthHeaders: vi.fn().mockReturnValue({ Authorization: 'Bearer tok' }),
   authenticatedFetch: vi.fn().mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({ data: {} }) }),
 }));

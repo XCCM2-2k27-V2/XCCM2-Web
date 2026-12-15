@@ -33,6 +33,9 @@ const mocks = vi.hoisted(() => {
     createNotion: vi.fn(),
     acceptInvitation: vi.fn(),
     declineInvitation: vi.fn(),
+    showToast: vi.fn(),
+    showApiError: vi.fn(),
+    exportAndDownload: vi.fn(),
   };
 });
 
@@ -63,6 +66,12 @@ vi.mock('@/services/structureService', () => ({
 }));
 vi.mock('@/services/invitationService', () => ({
   invitationService: { acceptInvitation: mocks.acceptInvitation, declineInvitation: mocks.declineInvitation },
+}));
+
+vi.mock('@/components/UI/CustomToast', () => ({ showToast: mocks.showToast }));
+vi.mock('@/components/UI/ErrorToast', () => ({ showApiError: mocks.showApiError }));
+vi.mock('@/services/exportService', () => ({
+  exportService: { exportAndDownload: mocks.exportAndDownload },
 }));
 
 import EditHomePage from '@/app/edit-home/page';
@@ -190,7 +199,7 @@ describe.each(LOCALES)('Tableau de bord — textes (%s)', (locale) => {
     await renderPage(locale);
 
     expect(screen.getByRole('heading', { level: 2, name: t('allProjects') })).toBeInTheDocument();
-    for (const col of ['colName', 'colUpdated', 'colCreated', 'colActions']) {
+    for (const col of ['colName', 'colStatus', 'colCollaborators', 'colUpdated', 'colCreated', 'colActions']) {
       expect(screen.getByRole('columnheader', { name: t(col) })).toHaveAttribute('scope', 'col');
     }
     expect(screen.getByText(t('statusPending'))).toBeInTheDocument();
@@ -553,13 +562,44 @@ describe.each(LOCALES)('Tableau de bord — renommer et supprimer (%s)', (locale
     expect(name.tagName).toBe('SPAN');
     expect(name).toHaveClass('font-semibold');
 
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: tcommon('delete') }));
-    });
-    expect(mocks.deleteProject).toHaveBeenCalledWith('Algebra');
-    expect(mocks.toast.success).toHaveBeenCalledWith(t('deleted'));
-    expect(screen.queryByText('Algebra')).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: tcommon('delete') }));
+      });
+      // La ligne disparaît tout de suite, avec un message traduit et un bouton « Annuler » traduit
+      expect(screen.queryByText('Algebra')).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(mocks.showToast).toHaveBeenCalledWith(
+        t('deletedNamed', { name: 'Algebra' }), 'success',
+        expect.objectContaining({ label: t('undo') }), expect.any(Number),
+      );
+      // La suppression réelle n'est envoyée qu'après le délai d'annulation
+      expect(mocks.deleteProject).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(mocks.deleteProject).toHaveBeenCalledWith('Algebra');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('« Annuler » dans le message remet le projet et n’appelle pas le serveur', async () => {
+    await renderPage(locale);
+    fireEvent.click(screen.getByRole('button', { name: t('deleteProject', { name: 'Algebra' }) }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await act(async () => {
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: tcommon('delete') }));
+      });
+      const action = mocks.showToast.mock.calls[0][2];
+      await act(async () => { action.onClick(); });
+      expect(screen.getByText('Algebra')).toBeInTheDocument();
+      expect(mocks.showToast).toHaveBeenCalledWith(t('deleteUndone'), 'info');
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(mocks.deleteProject).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('annuler la suppression (bouton ou Échap) ne supprime rien', async () => {
@@ -574,22 +614,41 @@ describe.each(LOCALES)('Tableau de bord — renommer et supprimer (%s)', (locale
     expect(mocks.deleteProject).not.toHaveBeenCalled();
   });
 
-  it('un échec de suppression affiche le message de la langue', async () => {
-    mocks.deleteProject.mockRejectedValue(new Error(''));
+  it('un échec de suppression affiche le titre d’erreur de la langue', async () => {
+    const err = new Error('');
+    mocks.deleteProject.mockRejectedValue(err);
     await renderPage(locale);
     fireEvent.click(screen.getByRole('button', { name: t('deleteProject', { name: 'Algebra' }) }));
-    await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: tcommon('delete') }));
-    });
-    expect(mocks.toast.error).toHaveBeenCalledWith(t('deleteFailed'));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await act(async () => {
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: tcommon('delete') }));
+      });
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(mocks.showApiError).toHaveBeenCalledWith(err, { title: t('deleteFailedTitle') });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('le téléchargement sans jeton d’authentification affiche « Non authentifié » dans la langue', async () => {
+  it('le téléchargement PDF passe par exportService et confirme dans la langue', async () => {
+    mocks.exportAndDownload.mockResolvedValue(undefined);
     await renderPage(locale);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: t('downloadProject', { name: 'Algebra' }) }));
     });
-    expect(mocks.toast.error).toHaveBeenCalledWith(t('notAuthenticated'));
+    expect(mocks.exportAndDownload).toHaveBeenCalledWith('Algebra', 'pdf');
+    expect(mocks.toast.success).toHaveBeenCalledWith(t('exported'));
+  });
+
+  it('un échec du téléchargement affiche le titre d’erreur de la langue', async () => {
+    const err = new Error('boom');
+    mocks.exportAndDownload.mockRejectedValue(err);
+    await renderPage(locale);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: t('downloadProject', { name: 'Algebra' }) }));
+    });
+    expect(mocks.showApiError).toHaveBeenCalledWith(err, { title: t('exportFailedTitle') });
   });
 });
 

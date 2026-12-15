@@ -80,10 +80,15 @@ export const CustomToast: React.FC<CustomToastProps> = ({ t, message, type, acti
 };
 
 // Helper function to trigger custom toasts
-export const showToast = (message: string, type: CustomToastProps['type'] = 'info', action?: CustomToastProps['action']) => {
-    toast.custom((t) => (
+export const showToast = (
+    message: string,
+    type: CustomToastProps['type'] = 'info',
+    action?: CustomToastProps['action'],
+    duration?: number
+) => {
+    return toast.custom((t) => (
         <CustomToast t={t} message={message} type={type} action={action} />
     ), {
-        duration: type === 'loading' ? Infinity : 4000,
+        duration: duration ?? (type === 'loading' ? Infinity : 4000),
     });
 };
