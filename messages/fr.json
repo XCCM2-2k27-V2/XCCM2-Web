@@ -171,6 +171,90 @@
         "notion": "Notion",
         "publish": "Publier / Partager"
     },
+    "settingsPage": {
+        "sections": {
+            "notifications": "Notifications",
+            "privacy": "Confidentialité",
+            "security": "Sécurité",
+            "preferences": "Préférences",
+            "danger": "Zone de danger"
+        },
+        "messages": {
+            "saveFailed": "Erreur lors de la sauvegarde des paramètres",
+            "saved": "Paramètres enregistrés avec succès !",
+            "passwordMismatch": "Les nouveaux mots de passe ne correspondent pas",
+            "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
+            "currentPasswordWrong": "Mot de passe actuel incorrect",
+            "passwordChanged": "Mot de passe modifié avec succès !",
+            "passwordChangeFailed": "Erreur lors du changement de mot de passe",
+            "deleteFailed": "Erreur lors de la suppression du compte"
+        },
+        "title": "Paramètres",
+        "subtitle": "Gérez vos préférences et paramètres de compte",
+        "navLabel": "Rubriques des paramètres",
+        "toggles": {
+            "emailNotifications": {
+                "title": "Notifications par email",
+                "description": "Recevoir les notifications importantes par email"
+            },
+            "courseUpdates": {
+                "title": "Mises à jour des cours",
+                "description": "Notifications sur les nouveaux cours et mises à jour"
+            },
+            "weeklyDigest": {
+                "title": "Résumé hebdomadaire",
+                "description": "Recevoir un résumé de votre activité chaque semaine"
+            },
+            "marketingEmails": {
+                "title": "Emails marketing",
+                "description": "Recevoir les actualités et promotions de XCCM2"
+            },
+            "profilePublic": {
+                "title": "Profil public",
+                "description": "Rendre votre profil visible aux autres utilisateurs"
+            },
+            "showEmail": {
+                "title": "Afficher l'email",
+                "description": "Rendre votre adresse email visible publiquement"
+            },
+            "showActivity": {
+                "title": "Afficher l'activité",
+                "description": "Permettre aux autres de voir votre activité récente"
+            },
+            "twoFactorAuth": {
+                "title": "Authentification à deux facteurs",
+                "description": "Ajouter une couche de sécurité supplémentaire"
+            }
+        },
+        "password": {
+            "title": "Changer le mot de passe",
+            "current": "Mot de passe actuel",
+            "new": "Nouveau mot de passe",
+            "confirm": "Confirmer le nouveau mot de passe",
+            "submitting": "Modification...",
+            "show": "Afficher le mot de passe",
+            "hide": "Masquer le mot de passe"
+        },
+        "language": "Langue",
+        "theme": {
+            "label": "Thème",
+            "light": "Clair",
+            "dark": "Sombre",
+            "auto": "Automatique"
+        },
+        "delete": {
+            "title": "Supprimer mon compte",
+            "warning": "Cette action est irréversible. Toutes vos données seront définitivement supprimées.",
+            "confirmTitle": "Confirmer la suppression",
+            "confirmText": "Êtes-vous sûr de vouloir supprimer votre compte ? Cette action est <strong>définitive</strong> et toutes vos données seront perdues.",
+            "cancel": "Annuler",
+            "confirm": "Supprimer définitivement"
+        },
+        "save": {
+            "saving": "Enregistrement...",
+            "submit": "Enregistrer les modifications"
+        }
+    },
     "toc": {
         "title": "Table des matières",
         "addPart": "Ajouter une partie",
