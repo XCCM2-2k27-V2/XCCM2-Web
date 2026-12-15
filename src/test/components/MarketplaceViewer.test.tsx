@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { render as rtlRender } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import fr from "@/messages/fr.json";
 import { MarketplaceViewer } from "@/components/Marketplace/MarketplaceViewer";
+
+const render = (ui: React.ReactElement) =>
+    rtlRender(<NextIntlClientProvider locale="fr" messages={fr}>{ui}</NextIntlClientProvider>);
 
 const PAYLOAD = '<p>Cours</p><img src="x" onerror="window.__xss = true"><script>window.__xss = true</script>';
 
