@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
+import { useTranslations, useLocale } from 'next-intl';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
@@ -52,6 +53,8 @@ interface ProjectAnalytics {
 
 export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
+    const t = useTranslations('analytics');
+    const locale = useLocale();
     const { user, getAuthToken } = useAuth();
     const router = useRouter();
     const [analytics, setAnalytics] = useState<ProjectAnalytics | null>(null);
@@ -78,18 +81,18 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
 
             if (!response.ok) {
                 if (response.status === 404) {
-                    toast.error("Projet non trouvé");
+                    toast.error(t('project.notFound'));
                     router.push('/analytics');
                     return;
                 }
-                throw new Error('Erreur lors de la récupération des analytics');
+                throw new Error(`HTTP ${response.status}`);
             }
 
             const data = await response.json();
             setAnalytics(data.data);
         } catch (error) {
             console.error('Erreur fetch analytics:', error);
-            toast.error("Erreur lors du chargement des analytics");
+            toast.error(t('loadError'));
         } finally {
             setLoading(false);
         }
@@ -107,9 +110,9 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
                 <div className="text-center">
-                    <p className="text-gray-500 mb-4">Projet non trouvé</p>
+                    <p className="text-gray-500 mb-4">{t('project.notFound')}</p>
                     <Link href="/analytics" className="text-[#99334C] hover:underline font-bold">
-                        Retour aux analytics
+                        {t('project.backShort')}
                     </Link>
                 </div>
             </div>
@@ -125,8 +128,8 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                     href="/analytics"
                     className="inline-flex items-center gap-2 text-gray-600 hover:text-[#99334C] mb-8 transition-colors font-semibold"
                 >
-                    <ArrowLeft className="w-4 h-4" />
-                    Retour aux Analytics
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    {t('project.back')}
                 </Link>
 
                 {/* Header */}
@@ -135,7 +138,7 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                         <div>
                             <div className="flex items-center gap-2 mb-2">
                                 <span className="bg-[#99334C]/10 text-[#99334C] px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider">
-                                    {analytics.project.is_published ? 'Publié' : 'Brouillon'}
+                                    {analytics.project.is_published ? t('project.published') : t('project.draft')}
                                 </span>
                                 {analytics.project.category && (
                                     <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-lg text-xs font-semibold">
@@ -149,8 +152,8 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                             )}
                         </div>
                         <div className="flex items-center gap-2 text-sm text-gray-500">
-                            <Calendar size={16} />
-                            <span>Créé le {new Date(analytics.project.created_at).toLocaleDateString('fr-FR')}</span>
+                            <Calendar size={16} aria-hidden="true" />
+                            <span>{t('project.createdOn', { date: new Date(analytics.project.created_at).toLocaleDateString(locale) })}</span>
                         </div>
                     </div>
                 </div>
@@ -160,24 +163,24 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                     <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
                         <div className="flex items-center gap-3 mb-3">
                             <div className="p-3 bg-green-50 text-green-600 rounded-lg">
-                                <Eye size={20} />
+                                <Eye size={20} aria-hidden="true" />
                             </div>
                             <div>
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Vues</p>
-                                <p className="text-2xl font-black text-gray-900">{analytics.stats.views.toLocaleString()}</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('project.stats.views')}</p>
+                                <p className="text-2xl font-black text-gray-900">{analytics.stats.views.toLocaleString(locale)}</p>
                             </div>
                         </div>
-                        <p className="text-xs text-gray-500">{analytics.stats.uniqueViews} vues uniques</p>
+                        <p className="text-xs text-gray-500">{t('project.uniqueViews', { count: analytics.stats.uniqueViews })}</p>
                     </div>
 
                     <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
                         <div className="flex items-center gap-3 mb-3">
                             <div className="p-3 bg-amber-50 text-amber-600 rounded-lg">
-                                <Download size={20} />
+                                <Download size={20} aria-hidden="true" />
                             </div>
                             <div>
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Téléchargements</p>
-                                <p className="text-2xl font-black text-gray-900">{analytics.stats.downloads.toLocaleString()}</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('project.stats.downloads')}</p>
+                                <p className="text-2xl font-black text-gray-900">{analytics.stats.downloads.toLocaleString(locale)}</p>
                             </div>
                         </div>
                     </div>
@@ -185,11 +188,11 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                     <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
                         <div className="flex items-center gap-3 mb-3">
                             <div className="p-3 bg-pink-50 text-pink-600 rounded-lg">
-                                <Heart size={20} />
+                                <Heart size={20} aria-hidden="true" />
                             </div>
                             <div>
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Likes</p>
-                                <p className="text-2xl font-black text-gray-900">{analytics.stats.likes.toLocaleString()}</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('project.stats.likes')}</p>
+                                <p className="text-2xl font-black text-gray-900">{analytics.stats.likes.toLocaleString(locale)}</p>
                             </div>
                         </div>
                     </div>
@@ -197,11 +200,11 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                     <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
                         <div className="flex items-center gap-3 mb-3">
                             <div className="p-3 bg-indigo-50 text-indigo-600 rounded-lg">
-                                <MessageSquare size={20} />
+                                <MessageSquare size={20} aria-hidden="true" />
                             </div>
                             <div>
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Commentaires</p>
-                                <p className="text-2xl font-black text-gray-900">{analytics.stats.comments.toLocaleString()}</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('project.stats.comments')}</p>
+                                <p className="text-2xl font-black text-gray-900">{analytics.stats.comments.toLocaleString(locale)}</p>
                             </div>
                         </div>
                     </div>
@@ -212,10 +215,10 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                     <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
                         <div className="flex items-center gap-3">
                             <div className="p-3 bg-blue-50 text-blue-600 rounded-lg">
-                                <BookOpen size={20} />
+                                <BookOpen size={20} aria-hidden="true" />
                             </div>
                             <div>
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Parties</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('project.stats.parts')}</p>
                                 <p className="text-2xl font-black text-gray-900">{analytics.stats.parts}</p>
                             </div>
                         </div>
@@ -224,10 +227,10 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                     <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
                         <div className="flex items-center gap-3">
                             <div className="p-3 bg-purple-50 text-purple-600 rounded-lg">
-                                <FileText size={20} />
+                                <FileText size={20} aria-hidden="true" />
                             </div>
                             <div>
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Chapitres</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('project.stats.chapters')}</p>
                                 <p className="text-2xl font-black text-gray-900">{analytics.stats.chapters}</p>
                             </div>
                         </div>
@@ -236,10 +239,10 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                     <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
                         <div className="flex items-center gap-3">
                             <div className="p-3 bg-teal-50 text-teal-600 rounded-lg">
-                                <TrendingUp size={20} />
+                                <TrendingUp size={20} aria-hidden="true" />
                             </div>
                             <div>
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Documents</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('project.stats.documents')}</p>
                                 <p className="text-2xl font-black text-gray-900">{analytics.stats.documents}</p>
                             </div>
                         </div>
@@ -249,16 +252,16 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                 {/* Top Documents */}
                 <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-gray-100">
-                        <h2 className="text-xl font-bold text-gray-900">Documents les Plus Populaires</h2>
+                        <h2 className="text-xl font-bold text-gray-900">{t('project.topDocuments')}</h2>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100">
                                 <tr>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Document</th>
-                                    <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Vues</th>
-                                    <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Téléchargements</th>
-                                    <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Likes</th>
+                                    <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t('project.table.document')}</th>
+                                    <th scope="col" className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t('project.stats.views')}</th>
+                                    <th scope="col" className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t('project.stats.downloads')}</th>
+                                    <th scope="col" className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t('project.stats.likes')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
@@ -268,20 +271,20 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
                                             <p className="font-bold text-gray-900">{doc.name}</p>
                                         </td>
                                         <td className="px-6 py-4 text-center">
-                                            <span className="font-bold text-gray-900">{doc.views.toLocaleString()}</span>
+                                            <span className="font-bold text-gray-900">{doc.views.toLocaleString(locale)}</span>
                                         </td>
                                         <td className="px-6 py-4 text-center">
-                                            <span className="font-bold text-gray-900">{doc.downloads.toLocaleString()}</span>
+                                            <span className="font-bold text-gray-900">{doc.downloads.toLocaleString(locale)}</span>
                                         </td>
                                         <td className="px-6 py-4 text-center">
-                                            <span className="font-bold text-gray-900">{doc.likes.toLocaleString()}</span>
+                                            <span className="font-bold text-gray-900">{doc.likes.toLocaleString(locale)}</span>
                                         </td>
                                     </tr>
                                 ))}
                                 {analytics.topDocuments.length === 0 && (
                                     <tr>
                                         <td colSpan={4} className="px-6 py-12 text-center text-gray-500">
-                                            Aucun document publié pour ce projet.
+                                            {t('project.noDocuments')}
                                         </td>
                                     </tr>
                                 )}

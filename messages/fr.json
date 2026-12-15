@@ -196,6 +196,40 @@
             "Avance": "Avancé",
             "NA": "N/A"
         },
+        "searchLabel": "Rechercher dans la bibliothèque",
+        "clearSearch": "Effacer la recherche",
+        "filterLevel": "Filtrer par niveau",
+        "viewMode": "Mode d'affichage",
+        "viewGrid": "Affichage en grille",
+        "viewList": "Affichage en liste",
+        "readCourse": "Lire le cours",
+        "like": "J'aime",
+        "unlike": "Je n'aime plus",
+        "bookmark": "Ajouter aux favoris",
+        "unbookmark": "Retirer des favoris",
+        "uncategorized": "Non classé",
+        "noDescription": "Aucune description disponible.",
+        "downloadsCount": "{count, plural, one {# téléchargement} other {# téléchargements}}",
+        "viewsCount": "{count, plural, one {# consultation} other {# consultations}}",
+        "likesCount": "{count, plural, one {# j'aime} other {# j'aime}}",
+        "downloadDone": "Téléchargement terminé !",
+        "downloadSourceFailed": "Échec du téléchargement du fichier source",
+        "downloadError": "Erreur lors du téléchargement : {message}",
+        "unknownError": "Erreur inconnue",
+        "likeLoginRequired": "Veuillez vous connecter pour aimer un cours",
+        "likeError": "Impossible d'enregistrer votre j'aime",
+        "fetchError": "Erreur lors de la récupération des documents.",
+        "categories": {
+            "general": "Général",
+            "computerScience": "Informatique",
+            "mathematics": "Mathématiques",
+            "physics": "Physique",
+            "linguistics": "Linguistique",
+            "sciences": "Sciences",
+            "history": "Histoire",
+            "economics": "Économie",
+            "law": "Droit"
+        },
         "noCourseFound": "Aucun cours trouvé",
         "noCourseFoundDesc": "Essayez avec d'autres mots-clés ou revenez bientôt !",
         "results": "{count} résultat{count, plural, =0 {} one {} other {s}}",
@@ -338,6 +372,68 @@
                     "api": "Connecter d’autres outils",
                     "moodle-admin": "Configurer Moodle"
                 }
+            }
+        }
+    },
+    "analytics": {
+        "title": "Mes Analytics",
+        "subtitle": "Vue d'ensemble des performances de vos projets",
+        "loadError": "Erreur lors du chargement des analytics",
+        "stats": {
+            "totalProjects": "Projets Totaux",
+            "publishedDocuments": "Documents Publiés",
+            "totalViews": "Vues Totales",
+            "downloads": "Téléchargements",
+            "likes": "J'aime",
+            "engagement": "Engagement"
+        },
+        "heatmap": {
+            "title": "Carte Thermique d'Engagement",
+            "formula": "Score = vues + téléchargements ×2 + j'aime ×3",
+            "less": "Moins",
+            "more": "Plus",
+            "top5": "Top 5 Projets par Engagement",
+            "cellLabel": "{name} : score d'engagement {score}"
+        },
+        "counts": {
+            "views": "{count, plural, one {# vue} other {# vues}}",
+            "downloads": "{count, plural, one {# téléchargement} other {# téléchargements}}",
+            "likes": "{count, plural, one {# j'aime} other {# j'aime}}"
+        },
+        "table": {
+            "title": "Performance par Projet",
+            "project": "Projet",
+            "views": "Vues",
+            "downloads": "Téléchargements",
+            "likes": "J'aime",
+            "documents": "Documents",
+            "actions": "Actions",
+            "details": "Détails",
+            "detailsFor": "pour {name}",
+            "noCategory": "Sans catégorie",
+            "empty": "Aucun projet trouvé. Créez votre premier projet pour voir vos analytics apparaître ici."
+        },
+        "project": {
+            "notFound": "Projet non trouvé",
+            "backShort": "Retour aux analytics",
+            "back": "Retour aux Analytics",
+            "published": "Publié",
+            "draft": "Brouillon",
+            "createdOn": "Créé le {date}",
+            "uniqueViews": "{count, plural, one {# vue unique} other {# vues uniques}}",
+            "topDocuments": "Documents les Plus Populaires",
+            "noDocuments": "Aucun document publié pour ce projet.",
+            "table": {
+                "document": "Document"
+            },
+            "stats": {
+                "views": "Vues",
+                "downloads": "Téléchargements",
+                "likes": "J'aime",
+                "comments": "Commentaires",
+                "parts": "Parties",
+                "chapters": "Chapitres",
+                "documents": "Documents"
             }
         }
     },
