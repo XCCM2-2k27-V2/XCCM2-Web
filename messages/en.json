@@ -775,6 +775,90 @@
         "notion": "Notion",
         "publish": "Publish / Share"
     },
+    "settingsPage": {
+        "sections": {
+            "notifications": "Notifications",
+            "privacy": "Privacy",
+            "security": "Security",
+            "preferences": "Preferences",
+            "danger": "Danger zone"
+        },
+        "messages": {
+            "saveFailed": "Could not save your settings",
+            "saved": "Settings saved.",
+            "passwordMismatch": "The new passwords do not match",
+            "passwordTooShort": "The password must be at least 8 characters long",
+            "currentPasswordWrong": "Current password is incorrect",
+            "passwordChanged": "Password changed.",
+            "passwordChangeFailed": "Could not change the password",
+            "deleteFailed": "Could not delete the account"
+        },
+        "title": "Settings",
+        "subtitle": "Manage your preferences and account settings",
+        "navLabel": "Settings sections",
+        "toggles": {
+            "emailNotifications": {
+                "title": "Email notifications",
+                "description": "Receive important notifications by email"
+            },
+            "courseUpdates": {
+                "title": "Course updates",
+                "description": "Notifications about new courses and updates"
+            },
+            "weeklyDigest": {
+                "title": "Weekly digest",
+                "description": "Receive a summary of your activity every week"
+            },
+            "marketingEmails": {
+                "title": "Marketing emails",
+                "description": "Receive news and offers from XCCM2"
+            },
+            "profilePublic": {
+                "title": "Public profile",
+                "description": "Make your profile visible to other users"
+            },
+            "showEmail": {
+                "title": "Show email",
+                "description": "Make your email address publicly visible"
+            },
+            "showActivity": {
+                "title": "Show activity",
+                "description": "Let others see your recent activity"
+            },
+            "twoFactorAuth": {
+                "title": "Two-factor authentication",
+                "description": "Add an extra layer of security"
+            }
+        },
+        "password": {
+            "title": "Change password",
+            "current": "Current password",
+            "new": "New password",
+            "confirm": "Confirm new password",
+            "submitting": "Changing...",
+            "show": "Show password",
+            "hide": "Hide password"
+        },
+        "language": "Language",
+        "theme": {
+            "label": "Theme",
+            "light": "Light",
+            "dark": "Dark",
+            "auto": "Automatic"
+        },
+        "delete": {
+            "title": "Delete my account",
+            "warning": "This action cannot be undone. All your data will be permanently deleted.",
+            "confirmTitle": "Confirm deletion",
+            "confirmText": "Are you sure you want to delete your account? This action is <strong>permanent</strong> and all your data will be lost.",
+            "cancel": "Cancel",
+            "confirm": "Delete permanently"
+        },
+        "save": {
+            "saving": "Saving...",
+            "submit": "Save changes"
+        }
+    },
     "toc": {
         "title": "Table of Contents",
         "addPart": "Add part",
