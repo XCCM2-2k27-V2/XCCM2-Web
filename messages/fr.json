@@ -43,6 +43,338 @@
         },
         "menu": "Menu"
     },
+    "admin": {
+        "nav": {
+            "overview": "Vue d'ensemble",
+            "users": "Utilisateurs",
+            "projects": "Projets Globaux",
+            "published": "Projets Publiés",
+            "templates": "Templates",
+            "marketplace": "Marketplace",
+            "analytics": "Analyses",
+            "settings": "Paramètres"
+        },
+        "layout": {
+            "administration": "Administration",
+            "backToEditor": "Retour Éditeur",
+            "closeMenu": "Fermer le menu",
+            "collapseSidebar": "Réduire le menu latéral",
+            "expandSidebar": "Développer le menu latéral",
+            "menuTitle": "Menu d'administration",
+            "navigation": "Navigation de la console d'administration",
+            "openMenu": "Ouvrir le menu"
+        },
+        "dashboard": {
+            "accessDenied": "Accès refusé",
+            "allUsers": "Voir tous les utilisateurs",
+            "contentActivity": "Activité Contenu",
+            "detailedReports": "Rapports Détaillés",
+            "globalVolume": "Volume Global",
+            "impact": "Impact",
+            "latestProjects": "Derniers projets actifs",
+            "loadError": "Erreur chargement statistiques",
+            "metrics": {
+                "activeSpaces": "Espaces Actifs",
+                "conversion": "{rate}% conversion",
+                "publicationIndex": "Indice de Publication",
+                "retention": "{rate}% taux de rétention",
+                "socialImpact": "Impact émotionnel fort",
+                "socialVolume": "Volume Social",
+                "thisMonth": "+{count} ce mois",
+                "userGrowth": "Croissance Utilisateurs"
+            },
+            "newMembers": "Nouveaux membres",
+            "recentUsers": "Utilisateurs Récents",
+            "refresh": "Actualiser les statistiques",
+            "subtitle": "Pilotage Opérationnel & Supervision • XCCM2",
+            "titleAccent": "Gestion Globale",
+            "titleBefore": "Console de",
+            "usage": "Usage"
+        },
+        "users": {
+            "accessDenied": "Accès refusé",
+            "cannotDeleteSelf": "Vous ne pouvez pas vous supprimer",
+            "checkCriteria": "Vérifiez les critères de recherche",
+            "columns": {
+                "actions": "Actions",
+                "activity": "Activité",
+                "registeredOn": "Date d'inscription",
+                "role": "Rôle",
+                "user": "Utilisateur"
+            },
+            "confirm": {
+                "cancel": "Annuler",
+                "deleteMessage": "Le compte « {name} » et ses données associées seront définitivement supprimés. Cette action est irréversible.",
+                "deleteTitle": "Supprimer cet utilisateur ?",
+                "demoteMessage": "Cet utilisateur perdra l'accès aux fonctions de gestion et au dashboard de la console. Êtes-vous certain de vouloir continuer ?",
+                "demoteTitle": "Rétrograder l'administrateur ?",
+                "promoteMessage": "Cet utilisateur aura un accès complet à la console d'administration et pourra gérer les utilisateurs et le contenu. Confirmer l'élévation de privilèges ?",
+                "promoteTitle": "Promouvoir administrateur ?"
+            },
+            "delete": "Supprimer",
+            "deleteFailed": "Échec de la suppression",
+            "deleted": "Utilisateur supprimé",
+            "demote": "Rétrograder",
+            "demoteTitle": "Rétrograder en Utilisateur",
+            "loadError": "Erreur lors de la récupération des utilisateurs",
+            "noMatch": "Aucune correspondance",
+            "promote": "Promouvoir",
+            "promoteTitle": "Promouvoir en Admin",
+            "publishedCount": "{count} Publiés",
+            "refresh": "Rafraîchir la base",
+            "roleUpdateFailed": "Échec de la mise à jour",
+            "roleUpdated": "Rôle mis à jour",
+            "roles": {
+                "admin": "admin",
+                "user": "utilisateur"
+            },
+            "searchLabel": "Rechercher un utilisateur",
+            "searchPlaceholder": "Email, Nom ou ID...",
+            "subtitle": "Supervision des Accès • {count, plural, one {# Utilisateur} other {# Utilisateurs}}",
+            "title": "Gestion des Comptes",
+            "workspaces": "{count, plural, one {# Espace de travail} other {# Espaces de travail}}"
+        },
+        "projects": {
+            "accessDenied": "Accès refusé",
+            "columns": {
+                "created": "Création",
+                "details": "Détails",
+                "owner": "Propriétaire",
+                "status": "État Interne",
+                "workspace": "Espace de travail"
+            },
+            "empty": "Aucun projet trouvé dans la base de données.",
+            "loadError": "Erreur lors du chargement des projets",
+            "missingName": "Nom de projet manquant",
+            "openInEditor": "Ouvrir dans l'éditeur",
+            "refresh": "Rafraîchir",
+            "searchLabel": "Rechercher un projet",
+            "searchPlaceholder": "Projet, auteur...",
+            "status": {
+                "inProgress": "En Travail",
+                "published": "Publié"
+            },
+            "subtitle": "Surveillez l'intégralité des espaces de travail créés ({count}).",
+            "title": "Projets Globaux"
+        },
+        "published": {
+            "accessDenied": "Accès refusé",
+            "columns": {
+                "author": "Auteur",
+                "control": "Contrôle",
+                "impact": "Impact Réel",
+                "snapshot": "Snapshot Publié",
+                "status": "Statut"
+            },
+            "confirm": {
+                "cancel": "Annuler",
+                "confirm": "Dépublier",
+                "message": "Êtes-vous sûr de vouloir retirer « {name} » de la bibliothèque publique ? Il ne sera plus accessible aux autres utilisateurs.",
+                "title": "Dépublier le document ?"
+            },
+            "defaultCategory": "Général",
+            "emptyText": "La bibliothèque est actuellement vide",
+            "emptyTitle": "Aucune publication active",
+            "exports": "Exports",
+            "loadError": "Erreur lors du chargement des publications",
+            "newTab": "s'ouvre dans un nouvel onglet",
+            "openReader": "Ouvrir le Reader",
+            "pagesAndSize": "{pages} Pages • {size} Ko",
+            "refresh": "Rafraîchir",
+            "searchLabel": "Rechercher une publication",
+            "searchPlaceholder": "Titre, thématique ou auteur...",
+            "statusPublished": "Publié",
+            "subtitle": "Management des Publications Live",
+            "title": "Bibliothèque Publique",
+            "unpublish": "Retirer de la vente",
+            "unpublishFailed": "Échec de la dépublication",
+            "unpublished": "Document dépublié avec succès",
+            "visits": "Visites"
+        },
+        "templates": {
+            "by": "Par {name}",
+            "createdOn": "Créé le",
+            "defaultCategory": "Général",
+            "delete": "Supprimer",
+            "deleteConfirm": "Supprimer le modèle « {name} » ?",
+            "deleteFailed": "Échec de la suppression",
+            "deleted": "Modèle supprimé",
+            "emptyText": "Élargissez vos critères de recherche",
+            "emptyTitle": "Aucun template trouvé",
+            "loadError": "Échec du chargement des modèles",
+            "metrics": {
+                "conversionRate": "Taux de Conversion",
+                "newThisMonth": "Nouveaux ce mois",
+                "totalUsage": "Utilisation Totale"
+            },
+            "missingId": "Identifiant modèle manquant",
+            "private": "Privé",
+            "public": "Public",
+            "refresh": "Actualiser",
+            "rename": "Renommer",
+            "renameFailed": "Échec du renommage",
+            "renamePrompt": "Nouveau nom du modèle",
+            "renamed": "Modèle renommé",
+            "searchLabel": "Rechercher un modèle",
+            "searchPlaceholder": "Rechercher un modèle...",
+            "subtitle": "Standardisation & Structures de Documents • {count, plural, one {# modèle réel} other {# modèles réels}}",
+            "title": "Catalogue de Templates",
+            "untitled": "Sans titre"
+        },
+        "marketplace": {
+            "categories": {
+                "academic": "Académique",
+                "active": "Catégorie Active",
+                "itemCount": "{count, plural, one {# élément} other {# éléments}}",
+                "legal": "Juridique",
+                "new": "Nouvelle Catégorie",
+                "professional": "Professionnel",
+                "technical": "Technique",
+                "title": "Taxonomie du Marché"
+            },
+            "featured": {
+                "configure": "Configurer le Carousel",
+                "text": "Gérez les publications qui apparaîtront en première page de la marketplace pour maximiser l'impact visuel.",
+                "title": "Programmation Vedette"
+            },
+            "loadError": "Échec du chargement du marché",
+            "refresh": "Actualiser",
+            "sections": {
+                "label": "Sections de la marketplace",
+                "analytics": {
+                    "desc": "Performance commerciale",
+                    "label": "Métriques Market"
+                },
+                "categories": {
+                    "desc": "Hiérarchie et taxonomie",
+                    "label": "Gestion des Catégories"
+                },
+                "featured": {
+                    "desc": "Mise en avant marketplace",
+                    "label": "Produits Vedettes"
+                },
+                "settings": {
+                    "desc": "Commissions et visibilité",
+                    "label": "Paramètres Boutique"
+                }
+            },
+            "settings": {
+                "autoValidation": "Validation Automatique IA",
+                "commission": "Taux de Commission Plateforme",
+                "disabled": "Désactivé",
+                "enabled": "Activé",
+                "lastEdit": "Dernière modif : {name}",
+                "multiDomain": "Accès Multi-Domaines",
+                "openMarketplace": "Mode « Marketplace Ouverte »",
+                "public": "Public",
+                "title": "Paramètres d'Économie Alpha"
+            },
+            "stats": {
+                "categories": "Catégories",
+                "conversion": "Conversion",
+                "featured": "Items Vedettes",
+                "revenue": "Revenu Alpha"
+            },
+            "subtitle": "Curation & Économie de Contenu • {count, plural, one {# item réel} other {# items réels}}",
+            "title": "Marketplace Control"
+        },
+        "settings": {
+            "deploy": "Déployer",
+            "deploying": "Déploiement...",
+            "general": {
+                "maintenance": "Mode Maintenance",
+                "maintenanceHint": "Désactive l'accès à la plateforme pour les utilisateurs.",
+                "metaDescription": "Description Meta (SEO)",
+                "platformName": "Nom de la Plateforme",
+                "supportUrl": "URL Support",
+                "title": "Configuration Générale"
+            },
+            "loadError": "Erreur chargement paramètres",
+            "nameRequired": "Le nom de la plateforme ne peut pas être vide",
+            "reset": "Réinitialiser",
+            "save": "Enregistrer",
+            "saveFailed": "Erreur lors de l'enregistrement",
+            "saved": "Paramètres enregistrés avec succès !",
+            "saving": "Enregistrement...",
+            "sections": {
+                "apiKeys": "Clés API",
+                "appearance": "Apparence",
+                "general": "Général",
+                "label": "Catégories de paramètres",
+                "notifications": "Notifications",
+                "security": "Sécurité",
+                "storage": "Stockage"
+            },
+            "security": {
+                "backupNow": "Sauvegarder maintenant",
+                "detailedLogs": "Logs de connexion détaillés",
+                "ipWhitelist": "Liste blanche d'IP",
+                "lastBackup": "Dernière sauvegarde : il y a {time}",
+                "sessionExpiration": "Expiration de session (24h)",
+                "title": "Authentification & Sécurité",
+                "twoFactor": "2FA obligatoire pour les admins",
+                "weeklyBackup": "Sauvegarde Cloud Hebdomadaire"
+            },
+            "subtitle": "Configurez les options globales de la plateforme XCCM2.",
+            "title": "Paramètres Système"
+        },
+        "analytics": {
+            "accessDenied": "Accès refusé",
+            "badge": "Suite Alpha",
+            "categories": {
+                "empty": "Aucune donnée taxonomie disponible.",
+                "title": "Performance des Catégories"
+            },
+            "computing": "Calcul de l'Intelligence Alpha...",
+            "defaultCategory": "Général",
+            "growth": {
+                "chartLabel": "Courbes d'évolution des inscriptions et des projets créés : {points}",
+                "dayBefore1": "J-1",
+                "dayBefore2": "J-2",
+                "legend": "Corrélation inscriptions (Rouge) / Créations (Bleu)",
+                "projectsCreated": "Projets Créés",
+                "title": "Vitesse de Croissance & Actifs",
+                "today": "Auj",
+                "users": "Utilisateurs"
+            },
+            "insights": {
+                "creation": {
+                    "desc": "Projets par utilisateur",
+                    "title": "Taux de Création"
+                },
+                "density": {
+                    "desc": "Items par membre",
+                    "title": "Densité Market"
+                },
+                "exports": {
+                    "desc": "Documents générés",
+                    "title": "Volume d'Exports"
+                },
+                "retention": {
+                    "desc": "Basé sur l'activité récente",
+                    "title": "Rétention Estimée"
+                }
+            },
+            "loadError": "Erreur chargement analytics",
+            "range": {
+                "label": "Période",
+                "7J": "7J",
+                "30J": "30J",
+                "12M": "12M"
+            },
+            "subtitle": "Analytics prédictibles & Insights de Curation • Temps réel",
+            "table": {
+                "alphaId": "Alpha ID : {id}",
+                "engagement": "Taux d'Engagement",
+                "estimatedValue": "Valeur Estimée",
+                "subtitle": "Valeur marchande par actif (Engagement x Vues)",
+                "target": "Cible Analytique",
+                "title": "Analyse de Performance des Projets",
+                "visibility": "Score de Visibilité"
+            },
+            "title": "Data Intelligence"
+        }
+    },
     "auth": {
         "register": "S'inscrire",
         "login": "Se connecter",
