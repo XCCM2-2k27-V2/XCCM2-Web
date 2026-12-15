@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { focusCommentAnchor } from '@/extensions/CommentAnchorHighlight';
 
 // Custom Hooks
 import { useAuth } from '@/context/AuthContext';
@@ -570,6 +571,26 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     const { from, to } = state.selection;
     return { text: state.doc.textBetween(from, to, ' '), from, to };
   }, [tiptapEditor]);
+
+  // Clic sur un commentaire ancré : une fois le granule ouvert, on surligne le passage commenté.
+  // Le contenu peut arriver après l'ouverture (synchronisation temps réel) : on réessaie un court instant.
+  const [pendingAnchor, setPendingAnchor] = useState<{ text: string; start?: number | null; nonce: number } | null>(null);
+  useEffect(() => {
+    if (!pendingAnchor || !tiptapEditor) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts++;
+      if (focusCommentAnchor(tiptapEditor, pendingAnchor.text, pendingAnchor.start)) {
+        window.clearInterval(timer);
+        setPendingAnchor(null);
+      } else if (attempts >= 16) {
+        window.clearInterval(timer);
+        setPendingAnchor(null);
+        toast('Le passage commenté a été modifié depuis : il n\'apparaît plus tel quel dans le texte.', { icon: 'ℹ️' });
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [pendingAnchor, tiptapEditor]);
   const lastSaveTimestamp = useRef<number>(0); // ✅ Prevent transition race conditions
   const isSavingInProgress = useRef<boolean>(false); // ✅ Prevent save concurrency
   const contextVersionRef = useRef<number>(0); // ✅ Prevent stale saves during rapid navigation
@@ -1597,8 +1618,11 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
           ) : (
             <div className="max-w-4xl mx-auto min-h-full w-full">
               {/* Blame badge — dernier éditeur de cette notion */}
-              {currentContext?.type === 'notion' && currentContext.notion?.notion_id && blameMap[currentContext.notion.notion_id] && (
+              {currentContext?.type === 'notion' && currentContext.notion?.notion_id && (
                 <div className="flex items-center justify-between px-1 pb-2 pt-1">
+                  {!blameMap[currentContext.notion.notion_id] ? (
+                    <span className="text-[11px] text-gray-400">Aucune modification enregistrée pour cette notion</span>
+                  ) : (
                   <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
                     {blameMap[currentContext.notion.notion_id].author.profile_picture ? (
                       <img
@@ -1624,12 +1648,14 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                       })}
                     </span>
                   </div>
+                  )}
                   <button
                     onClick={() => setShowHistoryPanel(true)}
                     className="flex items-center gap-1 text-[11px] text-gray-400 hover:text-[#99334C] transition-colors"
+                    title="Voir qui a écrit quoi et chaque modification"
                   >
                     <History className="w-3 h-3" />
-                    Historique
+                    Historique et auteurs
                   </button>
                 </div>
               )}
@@ -1718,6 +1744,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
           canComment={collaborationRole !== 'VIEWER'}
           commentAnchor={commentAnchor}
           getCommentSelection={getCommentSelection}
+          onFocusCommentAnchor={(c: any) => setPendingAnchor({ text: c.anchor_text, start: c.anchor_start, nonce: Date.now() })}
           project={projectData}
           structure={structure}
           currentContext={currentContext}
@@ -1820,6 +1847,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
           projectName={projectName}
           notionId={currentContext.notion.notion_id}
           notionName={currentContext.notion.notion_name}
+          currentContent={editorContent}
           onClose={() => setShowHistoryPanel(false)}
           onRestore={async (content) => {
             if (!projectName || !currentContext.notion?.notion_id) return;

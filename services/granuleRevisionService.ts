@@ -35,6 +35,17 @@ export const granuleRevisionService = {
         return json.data.revisions as GranuleRevision[];
     },
 
+    /** Historique complet d'une notion + son auteur d'origine (pour « Qui a fait quoi »). */
+    async getHistory(prName: string, notionId: string): Promise<{ revisions: GranuleRevision[]; creator: RevisionAuthor | null }> {
+        const res = await fetch(
+            `${API_BASE}/api/projects/${encodeURIComponent(prName)}/granules/${notionId}/revisions`,
+            { headers: getAuthHeaders() }
+        );
+        if (!res.ok) throw new Error("Impossible de charger l'historique");
+        const json = await res.json();
+        return { revisions: (json.data.revisions ?? []) as GranuleRevision[], creator: (json.data.creator ?? null) as RevisionAuthor | null };
+    },
+
     async getBlame(prName: string): Promise<BlameMap> {
         const res = await fetch(
             `${API_BASE}/api/projects/${encodeURIComponent(prName)}/blame`,

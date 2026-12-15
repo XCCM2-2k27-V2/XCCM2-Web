@@ -162,6 +162,27 @@ class InvitationService {
     }
 
     /**
+     * Changer le rôle d'un invité (propriétaire du projet uniquement)
+     */
+    async updateInvitationRole(projectName: string, invitationId: string, role: 'EDITOR' | 'COMMENTATOR' | 'VIEWER') {
+        const response = await authenticatedFetch(
+            `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/invitations/${invitationId}`,
+            {
+                method: 'PATCH',
+                body: JSON.stringify({ role }),
+            }
+        );
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || 'Erreur lors du changement de rôle');
+        }
+
+        const result = await response.json();
+        return result.data;
+    }
+
+    /**
      * Récupérer toutes les invitations pour un projet
      */
     async getProjectInvitations(projectName: string) {

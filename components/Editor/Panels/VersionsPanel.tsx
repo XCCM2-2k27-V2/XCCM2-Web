@@ -2,51 +2,32 @@
 
 /**
  * Module 8 — Versions du projet
- * Créer une version nommée, la renommer, comparer deux versions (ou une version
- * avec l'état actuel), restaurer, supprimer, et régler la conservation.
+ * Onglet « Versions » : créer une version nommée, l'ouvrir (lecture seule), cocher
+ * deux versions pour les comparer (avec qui a modifié quoi), restaurer, supprimer,
+ * régler la conservation. Onglet « Activité » : journal de qui a fait quoi.
  */
 
 import React from 'react';
-import { GitCompare, History, Pencil, RotateCcw, Save, Settings2, Trash2, X } from 'lucide-react';
+import { Activity, Eye, GitCompare, History, Pencil, RotateCcw, Save, Settings2, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import {
-  GranuleChange,
-  ProjectRevisionSummary,
-  SnapshotPart,
-  compareStructures,
-  projectRevisionService,
-} from '@/services/projectRevisionService';
-import { DiffView } from '@/components/Editor/NotionHistoryPanel';
-
-const CURRENT = '__current__';
-
-const KIND_LABEL: Record<GranuleChange['kind'], string> = {
-  part: 'Partie',
-  chapter: 'Chapitre',
-  paragraph: 'Paragraphe',
-  notion: 'Notion',
-};
-
-const STATUS_STYLE: Record<GranuleChange['status'], { label: string; className: string }> = {
-  added: { label: 'Ajouté', className: 'bg-green-100 text-green-700' },
-  removed: { label: 'Supprimé', className: 'bg-red-100 text-red-700' },
-  modified: { label: 'Modifié', className: 'bg-amber-100 text-amber-700' },
-  renamed: { label: 'Renommé', className: 'bg-blue-100 text-blue-700' },
-};
+import { ProjectRevisionSummary, projectRevisionService } from '@/services/projectRevisionService';
+import VersionExplorer, { CURRENT_VERSION, ExplorerMode } from '@/components/Editor/VersionExplorer';
+import ActivityFeed from './ActivityFeed';
 
 interface VersionsPanelProps {
   projectName: string;
-  /** Structure actuelle (chargée dans l'éditeur), pour comparer avec « Version actuelle ». */
-  currentStructure: SnapshotPart[];
   /** Recharge le projet après une restauration. */
   onRestored?: () => void;
+  /** Ouvre un granule dans l'éditeur (depuis le journal d'activité). */
+  onOpenGranule?: (granule: { type: string; id: string }) => void;
 }
 
 function revisionTitle(rev: ProjectRevisionSummary) {
   return rev.label || `Version du ${new Date(rev.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`;
 }
 
-const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStructure, onRestored }) => {
+const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, onRestored, onOpenGranule }) => {
+  const [tab, setTab] = React.useState<'versions' | 'activity'>('versions');
   const [revisions, setRevisions] = React.useState<ProjectRevisionSummary[]>([]);
   const [role, setRole] = React.useState<string>('VIEWER');
   const [maxRevisions, setMaxRevisions] = React.useState<number>(10);
@@ -58,11 +39,9 @@ const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStruc
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editLabel, setEditLabel] = React.useState('');
 
-  const [compareFrom, setCompareFrom] = React.useState<string>('');
-  const [compareTo, setCompareTo] = React.useState<string>(CURRENT);
-  const [changes, setChanges] = React.useState<GranuleChange[] | null>(null);
-  const [expandedChange, setExpandedChange] = React.useState<string | null>(null);
-  const [isComparing, setIsComparing] = React.useState(false);
+  // Sélection pour comparaison (2 maximum) et explorateur ouvert
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const [explorer, setExplorer] = React.useState<ExplorerMode | null>(null);
 
   const [showSettings, setShowSettings] = React.useState(false);
   const [settingsMax, setSettingsMax] = React.useState('10');
@@ -82,13 +61,13 @@ const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStruc
       setRetentionDays(data.retention_days);
       setSettingsMax(String(data.max));
       setSettingsDays(data.retention_days ? String(data.retention_days) : '');
-      if (!compareFrom && data.revisions[0]) setCompareFrom(data.revisions[0].id);
+      setSelected((prev) => prev.filter((id) => id === CURRENT_VERSION || data.revisions.some((r) => r.id === id)));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erreur chargement des versions');
     } finally {
       setIsLoading(false);
     }
-  }, [projectName, compareFrom]);
+  }, [projectName]);
 
   React.useEffect(() => {
     load();
@@ -144,31 +123,12 @@ const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStruc
       await projectRevisionService.restore(projectName, rev.id);
       toast.success('Projet restauré (sauvegarde de l\'état précédent créée)');
       onRestored?.();
-      setChanges(null);
+      setExplorer(null);
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erreur');
     } finally {
       setBusyId(null);
-    }
-  };
-
-  const handleCompare = async () => {
-    if (!compareFrom || compareFrom === compareTo) {
-      toast.error('Choisissez deux versions différentes');
-      return;
-    }
-    try {
-      setIsComparing(true);
-      const resolve = async (id: string): Promise<SnapshotPart[]> =>
-        id === CURRENT ? currentStructure : (await projectRevisionService.get(projectName, id)).snapshot.structure;
-      const [before, after] = await Promise.all([resolve(compareFrom), resolve(compareTo)]);
-      setChanges(compareStructures(before, after));
-      setExpandedChange(null);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erreur de comparaison');
-    } finally {
-      setIsComparing(false);
     }
   };
 
@@ -198,13 +158,58 @@ const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStruc
     }
   };
 
-  const options = [
-    { value: CURRENT, label: 'Version actuelle (éditeur)' },
-    ...revisions.map((r) => ({ value: r.id, label: revisionTitle(r) })),
-  ];
+  const toggleSelected = (id: string) => {
+    setSelected((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      return prev.length >= 2 ? [prev[1], id] : [...prev, id];
+    });
+  };
+
+  const openCompare = () => {
+    if (selected.length !== 2) return;
+    setExplorer({ kind: 'compare', from: selected[0], to: selected[1] });
+  };
+
+  const tabs = (
+    <div className="flex rounded-xl bg-gray-100 p-1 text-xs font-semibold">
+      {([
+        { id: 'versions', label: 'Versions', icon: History },
+        { id: 'activity', label: 'Activité', icon: Activity },
+      ] as const).map((t) => (
+        <button
+          key={t.id}
+          onClick={() => setTab(t.id)}
+          className={`flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg ${tab === t.id ? 'bg-white text-[#99334C] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+        >
+          <t.icon size={13} /> {t.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (tab === 'activity') {
+    return (
+      <div className="flex flex-col gap-4 text-sm">
+        {tabs}
+        <ActivityFeed projectName={projectName} onOpenGranule={onOpenGranule} />
+      </div>
+    );
+  }
+
+  const checkbox = (id: string, label: string) => (
+    <input
+      type="checkbox"
+      checked={selected.includes(id)}
+      onChange={() => toggleSelected(id)}
+      title="Sélectionner pour comparer"
+      aria-label={`Sélectionner ${label} pour comparer`}
+      className="mt-0.5 accent-[#99334C] cursor-pointer shrink-0"
+    />
+  );
 
   return (
-    <div className="flex flex-col gap-5 text-sm">
+    <div className="flex flex-col gap-4 text-sm">
+      {tabs}
       {/* Créer une version */}
       {canWrite && (
         <div className="space-y-2">
@@ -262,15 +267,29 @@ const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStruc
         </div>
       )}
 
+      <p className="text-[11px] text-gray-500 -mb-2">
+        Cliquez sur <Eye size={11} className="inline -mt-0.5" /> pour ouvrir une version, ou cochez-en deux pour les comparer.
+      </p>
+
       {/* Liste des versions */}
-      <div className="flex flex-col gap-2 max-h-[320px] overflow-y-auto pr-1 custom-scrollbar">
+      <div className="flex flex-col gap-2">
+        <div className="group rounded-xl border border-[#99334C]/20 bg-[#99334C]/5 p-3 flex items-start gap-2">
+          {checkbox(CURRENT_VERSION, 'la version actuelle')}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-[#99334C]">Version actuelle</p>
+            <p className="text-[10px] text-gray-500">État du projet en ce moment</p>
+          </div>
+          <button onClick={() => setExplorer({ kind: 'view', id: CURRENT_VERSION })} className="p-1 text-gray-400 hover:text-[#99334C]" title="Ouvrir">
+            <Eye size={14} />
+          </button>
+        </div>
         {isLoading ? (
           <p className="text-xs text-gray-500 italic">Chargement des versions...</p>
         ) : revisions.length === 0 ? (
           <p className="text-xs text-gray-500">Aucune version enregistrée pour ce projet.</p>
         ) : (
           revisions.map((rev) => (
-            <div key={rev.id} className="group rounded-xl border border-gray-100 bg-gray-50 p-3">
+            <div key={rev.id} className={`group rounded-xl border p-3 ${selected.includes(rev.id) ? 'border-[#99334C] bg-white' : 'border-gray-100 bg-gray-50'}`}>
               {editingId === rev.id ? (
                 <div className="flex gap-2">
                   <input
@@ -286,16 +305,23 @@ const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStruc
                 </div>
               ) : (
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-gray-800 truncate flex items-center gap-1">
+                  {checkbox(rev.id, revisionTitle(rev))}
+                  <button className="min-w-0 flex-1 text-left" onClick={() => setExplorer({ kind: 'view', id: rev.id })} title="Ouvrir cette version">
+                    <p className="text-xs font-bold text-gray-800 truncate flex items-center gap-1 hover:text-[#99334C]">
                       <History size={12} className="text-[#99334C] shrink-0" /> {revisionTitle(rev)}
                     </p>
                     <p className="text-[10px] text-gray-400">
                       {new Date(rev.created_at).toLocaleString('fr-FR')}
                       {rev.creator ? ` · ${rev.creator.firstname} ${rev.creator.lastname}` : ''}
                     </p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0 opacity-60 group-hover:opacity-100">
+                  </button>
+                  <div className="flex items-center gap-1 shrink-0 opacity-60 group-hover:opacity-100 focus-within:opacity-100">
+                    <button onClick={() => setExplorer({ kind: 'view', id: rev.id })} className="p-1 text-gray-400 hover:text-[#99334C]" title="Ouvrir">
+                      <Eye size={13} />
+                    </button>
+                    <button onClick={() => setExplorer({ kind: 'compare', from: rev.id, to: CURRENT_VERSION })} className="p-1 text-gray-400 hover:text-[#99334C]" title="Comparer avec la version actuelle">
+                      <GitCompare size={13} />
+                    </button>
                     {canWrite && (
                       <button onClick={() => { setEditingId(rev.id); setEditLabel(rev.label || ''); }} className="p-1 text-gray-400 hover:text-[#99334C]" title="Renommer">
                         <Pencil size={13} />
@@ -319,57 +345,28 @@ const VersionsPanel: React.FC<VersionsPanelProps> = ({ projectName, currentStruc
         )}
       </div>
 
-      {/* Comparaison */}
-      {revisions.length > 0 && (
-        <div className="border-t border-gray-100 pt-4 space-y-2">
-          <p className="text-xs font-bold text-gray-700 flex items-center gap-1"><GitCompare size={13} /> Comparer deux versions</p>
-          <select value={compareFrom} onChange={(e) => setCompareFrom(e.target.value)}
-            className="w-full px-2 py-1.5 border border-gray-200 rounded-lg text-xs text-gray-900">
-            {options.map((o) => <option key={o.value} value={o.value}>Avant : {o.label}</option>)}
-          </select>
-          <select value={compareTo} onChange={(e) => setCompareTo(e.target.value)}
-            className="w-full px-2 py-1.5 border border-gray-200 rounded-lg text-xs text-gray-900">
-            {options.map((o) => <option key={o.value} value={o.value}>Après : {o.label}</option>)}
-          </select>
-          <button onClick={handleCompare} disabled={isComparing}
-            className="w-full py-2 text-xs font-bold text-white rounded-xl bg-[#99334C] disabled:opacity-50">
-            {isComparing ? 'Comparaison...' : 'Comparer'}
-          </button>
+      {/* Barre de comparaison */}
+      <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-white/95 dark:bg-gray-950/95 border-t border-gray-100">
+        <button
+          onClick={openCompare}
+          disabled={selected.length !== 2}
+          className="w-full inline-flex items-center justify-center gap-1 py-2 text-xs font-bold text-white rounded-xl bg-[#99334C] disabled:opacity-40"
+        >
+          <GitCompare size={14} />
+          {selected.length === 2 ? 'Comparer les 2 versions cochées' : `Cochez 2 versions à comparer (${selected.length}/2)`}
+        </button>
+      </div>
 
-          {changes && (
-            <div className="space-y-2 pt-2">
-              {changes.length === 0 ? (
-                <p className="text-xs text-gray-500 italic">Aucune différence entre ces deux versions.</p>
-              ) : (
-                <>
-                  <p className="text-[11px] text-gray-500">{changes.length} différence(s)</p>
-                  {changes.map((change) => {
-                    const style = STATUS_STYLE[change.status];
-                    const key = `${change.status}-${change.id}`;
-                    return (
-                      <div key={key} className="rounded-lg border border-gray-100 p-2">
-                        <button className="w-full text-left" onClick={() => setExpandedChange((v) => (v === key ? null : key))}>
-                          <div className="flex items-center gap-2">
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${style.className}`}>{style.label}</span>
-                            <span className="text-[10px] text-gray-400">{KIND_LABEL[change.kind]}</span>
-                          </div>
-                          <p className="text-xs text-gray-700 mt-1 break-words">
-                            {change.status === 'renamed' ? `${change.titleBefore} → ${change.titleAfter}` : change.path}
-                          </p>
-                        </button>
-                        {expandedChange === key && (change.contentBefore || change.contentAfter) && (
-                          <div className="mt-2">
-                            <DiffView before={change.contentBefore} after={change.contentAfter} />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </>
-              )}
-            </div>
-          )}
-        </div>
+      {explorer && (
+        <VersionExplorer
+          projectName={projectName}
+          revisions={revisions}
+          mode={explorer}
+          canRestore={isOwner}
+          onModeChange={setExplorer}
+          onRestore={handleRestore}
+          onClose={() => setExplorer(null)}
+        />
       )}
     </div>
   );

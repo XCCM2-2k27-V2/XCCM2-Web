@@ -171,10 +171,30 @@ export function flattenStructure(structure: SnapshotPart[]): Map<string, FlatGra
 export function compareStructures(before: SnapshotPart[], after: SnapshotPart[]): GranuleChange[] {
     const a = flattenStructure(before);
     const b = flattenStructure(after);
-    const changes: GranuleChange[] = [];
 
+    // Une restauration recrée les granules avec de nouveaux identifiants : un granule
+    // sans correspondant par identifiant est rapproché d'un granule de même type et même chemin.
+    const pairs = new Map<string, string>(); // id après → id avant
+    const unmatchedBefore = new Map<string, string>(); // "type|chemin" → id avant
+    for (const [id, item] of a) {
+        if (b.has(id)) pairs.set(id, id);
+        else unmatchedBefore.set(`${item.kind}|${item.path}`, id);
+    }
     for (const [id, item] of b) {
-        const old = a.get(id);
+        if (pairs.has(id)) continue;
+        const key = `${item.kind}|${item.path}`;
+        const oldId = unmatchedBefore.get(key);
+        if (oldId) {
+            pairs.set(id, oldId);
+            unmatchedBefore.delete(key);
+        }
+    }
+    const pairedBefore = new Set(pairs.values());
+
+    const changes: GranuleChange[] = [];
+    for (const [id, item] of b) {
+        const oldId = pairs.get(id);
+        const old = oldId ? a.get(oldId) : undefined;
         if (!old) {
             changes.push({ id, kind: item.kind, status: 'added', path: item.path, titleAfter: item.title, contentBefore: '', contentAfter: item.content });
         } else if (old.content !== item.content) {
@@ -184,9 +204,19 @@ export function compareStructures(before: SnapshotPart[], after: SnapshotPart[])
         }
     }
     for (const [id, item] of a) {
-        if (!b.has(id)) {
+        if (!pairedBefore.has(id)) {
             changes.push({ id, kind: item.kind, status: 'removed', path: item.path, titleBefore: item.title, contentBefore: item.content, contentAfter: '' });
         }
     }
     return changes;
+}
+
+/** État actuel du projet, lu en base (plus fiable que la structure gardée en mémoire par l'éditeur). */
+export async function fetchCurrentStructure(projectName: string): Promise<SnapshotPart[]> {
+    if (!getAuthToken()) throw new Error('Non authentifié');
+    const response = await authenticatedFetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/structure`, {});
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result?.message || `Erreur chargement du projet (${response.status})`);
+    const data = result.data;
+    return (Array.isArray(data) ? data : data?.structure || data?.parts || []) as SnapshotPart[];
 }

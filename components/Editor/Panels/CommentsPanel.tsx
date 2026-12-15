@@ -257,9 +257,15 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
         </button>
       )}
       {!isReply && comment.anchor_text && (
-        <blockquote className="mb-2 border-l-2 border-[#99334C]/40 pl-2 text-xs italic text-gray-500 line-clamp-3">
+        <button
+          type="button"
+          onClick={() => onOpenAnchor?.(comment)}
+          disabled={!onOpenAnchor}
+          title={onOpenAnchor ? 'Afficher le passage commenté dans le texte' : undefined}
+          className="mb-2 block w-full text-left border-l-2 border-[#99334C]/40 pl-2 text-xs italic text-gray-500 line-clamp-3 rounded-r hover:bg-amber-50 hover:border-amber-400 hover:text-gray-700 disabled:hover:bg-transparent transition-colors"
+        >
           « {comment.anchor_text} »
-        </blockquote>
+        </button>
       )}
 
       <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">

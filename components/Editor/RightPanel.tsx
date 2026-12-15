@@ -60,12 +60,14 @@ const RightPanel = ({
   onAgentRunningChange,
   exerciseRefreshKey,
   authorProjectName,
+  onFocusCommentAnchor,
 }: any) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Module 8 : retrouve le chemin d'un granule commenté pour y naviguer
-  const openCommentAnchor = (comment: any) => {
-    if (!onNavigateToGranule || !comment?.granule_id) return;
+  // Module 8 : retrouve le chemin d'un granule (par type + identifiant) pour y naviguer
+  const openGranuleById = (granuleType: string, granuleId: string) => {
+    if (!onNavigateToGranule || !granuleId) return false;
+    const comment = { granule_type: granuleType, granule_id: granuleId };
     for (const part of structure || []) {
       if (comment.granule_type === 'part' && part.part_id === comment.granule_id) {
         return onNavigateToGranule({ type: 'part', partTitle: part.part_title });
@@ -92,6 +94,15 @@ const RightPanel = ({
         }
       }
     }
+    return false;
+  };
+
+  const openCommentAnchor = (comment: any) => {
+    if (!comment?.granule_id) return;
+    const found = openGranuleById(comment.granule_type, comment.granule_id);
+    if (found === false) return;
+    // Surligne ensuite le passage commenté une fois le granule chargé dans l'éditeur
+    if (comment.anchor_text) onFocusCommentAnchor?.(comment);
   };
 
   const panels = [
@@ -228,8 +239,8 @@ const RightPanel = ({
               {activePanel === 'versions' && (
                 <VersionsPanel
                   projectName={project?.pr_name || authorProjectName || ''}
-                  currentStructure={structure || []}
                   onRestored={onStructureChanged}
+                  onOpenGranule={onNavigateToGranule ? (g: { type: string; id: string }) => openGranuleById(g.type, g.id) : undefined}
                 />
               )}
               {activePanel === 'info' && <InfoPanel project={project} structure={structure} />}
