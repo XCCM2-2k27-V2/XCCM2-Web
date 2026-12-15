@@ -2,10 +2,51 @@
 
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { stripHtml } from '../toc/tocTree';
+
+// ============= STATISTIQUES =============
+
+/**
+ * Nombre de mots d'un contenu HTML (balises ignorées).
+ * Un mot = une suite de lettres ou de chiffres ; les apostrophes et traits
+ * d'union internes ne coupent pas : « qu'est-ce » compte pour 1, comme dans Word.
+ */
+export function countWords(html: string | undefined | null): number {
+  if (!html) return 0;
+  return stripHtml(html).match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+}
+
+export interface CourseStats {
+  parts: number;
+  chapters: number;
+  paragraphs: number;
+  notions: number;
+  words: number;
+}
+
+/** Compte les granules et les mots de tout le cours (introductions et notions). */
+export function computeCourseStats(structure: any[]): CourseStats {
+  const stats: CourseStats = { parts: 0, chapters: 0, paragraphs: 0, notions: 0, words: 0 };
+  for (const part of structure || []) {
+    stats.parts++;
+    stats.words += countWords(part.part_intro);
+    for (const chap of part.chapters || []) {
+      stats.chapters++;
+      stats.words += countWords(chap.chapter_intro);
+      for (const para of chap.paragraphs || []) {
+        stats.paragraphs++;
+        stats.words += countWords(para.para_intro);
+        for (const notion of para.notions || []) {
+          stats.notions++;
+          stats.words += countWords(notion.notion_content);
+        }
+      }
+    }
+  }
+  return stats;
+}
 
 // ============= COMPOSANT: InfoPanel =============
-
-
 
 
 interface InfoPanelProps {
@@ -25,13 +66,9 @@ interface InfoPanelProps {
 const InfoPanel: React.FC<InfoPanelProps> = ({ project, structure }) => {
   const { user } = useAuth();
 
-  if (!project) return <div className="text-gray-500 text-sm">Aucun projet chargé</div>;
+  const stats = React.useMemo(() => computeCourseStats(structure), [structure]);
 
-  const partCount = structure.length;
-  const chapterCount = structure.reduce((acc, part) => acc + (part.chapters?.length || 0), 0);
-  const paragraphCount = structure.reduce((acc, part) =>
-    acc + (part.chapters?.reduce((cAcc: number, chap: any) => cAcc + (chap.paragraphs?.length || 0), 0) || 0)
-    , 0);
+  if (!project) return <div className="text-gray-500 text-sm">Aucun projet chargé</div>;
 
   // Utilise les données de l'utilisateur connecté si c'est son projet
   const isOwner = user?.user_id === project.owner_id;
@@ -65,21 +102,23 @@ const InfoPanel: React.FC<InfoPanelProps> = ({ project, structure }) => {
       <div className="pt-4 border-t border-gray-100">
         <h4 className="text-sm font-semibold text-gray-900 mb-3">Statistiques</h4>
         <div className="grid grid-cols-2 gap-4">
-          <div className="bg-gray-50 p-2 rounded-lg text-center">
-            <span className="block text-2xl font-bold text-[#99334C]">{partCount}</span>
-            <span className="text-xs text-gray-500">Parties</span>
-          </div>
-          <div className="bg-gray-50 p-2 rounded-lg text-center">
-            <span className="block text-2xl font-bold text-[#99334C]">{chapterCount}</span>
-            <span className="text-xs text-gray-500">Chapitres</span>
-          </div>
-          <div className="bg-gray-50 p-2 rounded-lg text-center">
-            <span className="block text-2xl font-bold text-[#99334C]">{paragraphCount}</span>
-            <span className="text-xs text-gray-500">Paragraphes</span>
-          </div>
-          <div className="bg-gray-50 p-2 rounded-lg text-center">
-            {/* Mock stat */}
-            <span className="block text-2xl font-bold text-[#99334C]">~</span>
+          {([
+            ['Parties', stats.parts],
+            ['Chapitres', stats.chapters],
+            ['Paragraphes', stats.paragraphs],
+            ['Notions', stats.notions],
+          ] as const).map(([label, value]) => (
+            <div key={label} data-stat={label} className="bg-gray-50 p-2 rounded-lg text-center">
+              <span className="block text-2xl font-bold text-[#99334C]">{value}</span>
+              <span className="text-xs text-gray-500">{label}</span>
+            </div>
+          ))}
+          <div
+            data-stat="Mots"
+            className="col-span-2 bg-gray-50 p-2 rounded-lg text-center"
+            title="Mots des introductions et des notions, selon la dernière version enregistrée"
+          >
+            <span className="block text-2xl font-bold text-[#99334C]">{stats.words.toLocaleString('fr-FR')}</span>
             <span className="text-xs text-gray-500">Mots</span>
           </div>
         </div>

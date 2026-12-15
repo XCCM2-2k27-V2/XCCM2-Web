@@ -1,9 +1,40 @@
 "use client";
 
-import React from 'react';
-import { BookOpen, Zap, Slash, Code, Type, List, Layout, FileText, PlusCircle, ImageIcon, Bot, Maximize, Info, Sigma, HelpCircle, Eye } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { BookOpen, Zap, Slash, Code, Type, List, Layout, FileText, PlusCircle, ImageIcon, Bot, Maximize, Info, Sigma, HelpCircle, Eye, Search } from 'lucide-react';
+import { SHORTCUT_CATALOG, SHORTCUT_GROUPS, getShortcutParts, type ShortcutInfo } from '@/hooks/useKeyboardShortcuts';
 
-const TutorialPanel: React.FC = () => {
+/** Une combinaison affichée touche par touche : Ctrl + Shift + S. */
+const KeyCombo: React.FC<{ combo: string }> = ({ combo }) => (
+    <span className="inline-flex items-center gap-0.5">
+        {getShortcutParts(combo).map((part, i) => (
+            <React.Fragment key={i}>
+                {i > 0 && <span className="text-[10px] text-gray-400">+</span>}
+                <kbd className="min-w-[1.5rem] text-center px-1.5 py-0.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 border-b-2 rounded text-[11px] font-mono text-gray-700 dark:text-gray-200">
+                    {part}
+                </kbd>
+            </React.Fragment>
+        ))}
+    </span>
+);
+
+/** Filtre les raccourcis sur le libellé, la précision, le groupe ou les touches. */
+export function filterShortcuts(list: ShortcutInfo[], query: string): ShortcutInfo[] {
+    const q = query.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(s =>
+        [s.label, s.hint ?? '', s.group, ...s.combos, ...s.combos.flatMap(getShortcutParts)]
+            .some(text => text.toLowerCase().includes(q))
+    );
+}
+
+type Tab = 'shortcuts' | 'slash';
+
+const TutorialPanel: React.FC<{ initialTab?: Tab }> = ({ initialTab = 'shortcuts' }) => {
+    const [tab, setTab] = useState<Tab>(initialTab);
+    const [query, setQuery] = useState('');
+    const visibleShortcuts = useMemo(() => filterShortcuts(SHORTCUT_CATALOG, query), [query]);
+
     const commandsByCategory = {
         'Formatage': [
             { command: '/h1', title: 'Titre 1', description: 'Grand titre de section', icon: Type },
@@ -33,15 +64,6 @@ const TutorialPanel: React.FC = () => {
         ]
     };
 
-    const shortcuts = [
-        { keys: 'Ctrl + B', action: 'Texte en gras' },
-        { keys: 'Ctrl + I', action: 'Texte en italique' },
-        { keys: 'Ctrl + U', action: 'Texte souligné' },
-        { keys: 'Ctrl + K', action: 'Insérer un lien' },
-        { keys: 'Ctrl + Shift + X', action: 'Barrer le texte' },
-        { keys: 'Ctrl + S', action: 'Sauvegarder' },
-        { keys: 'Ctrl + P', action: 'Prévisualiser' },
-    ];
 
     return (
         <div className="flex flex-col h-full overflow-y-auto custom-scrollbar">
@@ -55,8 +77,26 @@ const TutorialPanel: React.FC = () => {
                 <p className="text-sm text-gray-500">Maîtrisez toutes les fonctionnalités de l'éditeur XCCM2</p>
             </div>
 
+            {/* Onglets */}
+            <div role="tablist" aria-label="Guide" className="flex gap-1 p-1 mb-5 bg-gray-100 dark:bg-gray-800 rounded-xl">
+                {([['shortcuts', 'Raccourcis clavier', Zap], ['slash', 'Commandes /', Slash]] as const).map(([id, label, Icon]) => (
+                    <button
+                        key={id}
+                        role="tab"
+                        aria-selected={tab === id}
+                        onClick={() => setTab(id)}
+                        className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${tab === id
+                            ? 'bg-white dark:bg-gray-900 text-[#99334C] shadow-sm'
+                            : 'text-gray-500 hover:text-[#99334C]'}`}
+                    >
+                        <Icon className="w-3.5 h-3.5" />
+                        {label}
+                    </button>
+                ))}
+            </div>
+
             {/* Commandes Slash */}
-            <div className="mb-6">
+            {tab === 'slash' && <div className="mb-6">
                 <div className="flex items-center gap-2 mb-4">
                     <Slash className="w-4 h-4 text-[#99334C]" />
                     <h4 className="font-semibold text-gray-800">Commandes Slash</h4>
@@ -92,25 +132,60 @@ const TutorialPanel: React.FC = () => {
                         </div>
                     </div>
                 ))}
-            </div>
+            </div>}
 
-            {/* Raccourcis Clavier */}
-            <div>
-                <div className="flex items-center gap-2 mb-4">
-                    <Zap className="w-4 h-4 text-[#99334C]" />
-                    <h4 className="font-semibold text-gray-800">Raccourcis Clavier</h4>
+            {/* Raccourcis Clavier (générés depuis SHORTCUT_CATALOG) */}
+            {tab === 'shortcuts' && (
+                <div data-testid="shortcut-list">
+                    <div className="relative mb-4">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Chercher un raccourci (ex. : enregistrer, alt)…"
+                            aria-label="Chercher un raccourci"
+                            className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-[#99334C]"
+                        />
+                    </div>
+
+                    {visibleShortcuts.length === 0 && (
+                        <p className="text-sm text-gray-400 text-center py-6">Aucun raccourci trouvé.</p>
+                    )}
+
+                    {SHORTCUT_GROUPS.map(group => {
+                        const items = visibleShortcuts.filter(s => s.group === group);
+                        if (items.length === 0) return null;
+                        return (
+                            <section key={group} className="mb-5" aria-label={group}>
+                                <h5 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 px-1">{group}</h5>
+                                <ul className="space-y-1">
+                                    {items.map(s => (
+                                        <li key={s.id} className="flex items-center justify-between gap-3 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors">
+                                            <div className="min-w-0">
+                                                <span className="text-sm text-gray-700 dark:text-gray-200">{s.label}</span>
+                                                {s.hint && <span className="block text-[11px] text-gray-400">{s.hint}</span>}
+                                            </div>
+                                            <span className="flex flex-col items-end gap-1 shrink-0">
+                                                {s.combos.map((combo, i) => (
+                                                    <span key={combo} className="flex items-center gap-1">
+                                                        {i > 0 && <span className="text-[10px] text-gray-400">ou</span>}
+                                                        <KeyCombo combo={combo} />
+                                                    </span>
+                                                ))}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        );
+                    })}
+
+                    <p className="text-[11px] text-gray-400 px-1">
+                        Sur Mac, Ctrl est remplacé par ⌘ et Alt par ⌥. Ouvrez cette liste à tout moment avec F1.
+                    </p>
                 </div>
-                <div className="space-y-2">
-                    {shortcuts.map((shortcut, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors">
-                            <span className="text-sm text-gray-600">{shortcut.action}</span>
-                            <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono text-gray-700">
-                                {shortcut.keys}
-                            </kbd>
-                        </div>
-                    ))}
-                </div>
-            </div>
+            )}
 
             {/* Astuce finale */}
             <div className="mt-6 p-4 bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl border border-purple-100">
