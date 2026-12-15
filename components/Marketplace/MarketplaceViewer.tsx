@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Layers, BookOpen, Layout, MessageSquare, FileText } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 interface MarketplaceViewerProps {
     content: string | any;
@@ -7,6 +8,7 @@ interface MarketplaceViewerProps {
 }
 
 export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, type }) => {
+    const t = useTranslations('marketplace.viewer');
 
     // Essayer de parser le contenu si c'est une chaîne JSON
     const parsedContent = useMemo(() => {
@@ -32,7 +34,7 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
 
     // Gestion des types structurés
     const renderStructure = () => {
-        if (!parsedContent) return <p className="text-gray-400 italic">Contenu vide.</p>;
+        if (!parsedContent) return <p className="text-gray-400 italic">{t('empty')}</p>;
 
         switch (type) {
             case 'item': // Generic fallback
@@ -40,9 +42,9 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
                 return (
                     <div className="space-y-8">
                         <div className="flex items-center gap-3 p-4 bg-purple-50 rounded-xl text-purple-900 border border-purple-100">
-                            <Layers size={24} />
+                            <Layers size={24} aria-hidden="true" />
                             <div>
-                                <h3 className="font-black text-lg">Partie : {parsedContent.part_title || parsedContent.title || 'Sans titre'}</h3>
+                                <h3 className="font-black text-lg">{t('part', { title: parsedContent.part_title || parsedContent.title || t('untitled') })}</h3>
                                 <p className="text-sm opacity-80">{parsedContent.part_intro || parsedContent.description}</p>
                             </div>
                         </div>
@@ -50,10 +52,10 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
                             {(parsedContent.chapters || []).map((chap: any, i: number) => (
                                 <div key={i} className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                                     <h4 className="font-bold text-gray-900 flex items-center gap-2 mb-2">
-                                        <BookOpen size={16} className="text-purple-500" />
+                                        <BookOpen size={16} className="text-purple-500" aria-hidden="true" />
                                         {chap.chapter_title}
                                     </h4>
-                                    <p className="text-xs text-gray-500">{chap.paragraphs?.length || 0} paragraphes</p>
+                                    <p className="text-xs text-gray-500">{t('paragraphsCount', { count: chap.paragraphs?.length || 0 })}</p>
                                 </div>
                             ))}
                         </div>
@@ -64,22 +66,22 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
                 return (
                     <div className="space-y-8">
                         <div className="flex items-center gap-3 p-4 bg-amber-50 rounded-xl text-amber-900 border border-amber-100">
-                            <BookOpen size={24} />
+                            <BookOpen size={24} aria-hidden="true" />
                             <div>
-                                <h3 className="font-black text-lg">Chapitre : {parsedContent.chapter_title || parsedContent.title || 'Sans titre'}</h3>
+                                <h3 className="font-black text-lg">{t('chapter', { title: parsedContent.chapter_title || parsedContent.title || t('untitled') })}</h3>
                             </div>
                         </div>
                         <div className="space-y-4">
                             {(parsedContent.paragraphs || []).map((para: any, i: number) => (
                                 <div key={i} className="p-5 bg-gray-50 rounded-xl border border-gray-100">
                                     <h5 className="font-bold text-gray-800 mb-3 flex items-center gap-2">
-                                        <Layout size={14} className="text-amber-500" />
+                                        <Layout size={14} className="text-amber-500" aria-hidden="true" />
                                         {para.para_name}
                                     </h5>
                                     <div className="grid grid-cols-1 gap-3">
                                         {(para.notions || []).map((notion: any, j: number) => (
                                             <div key={j} className="bg-white p-3 rounded-lg border border-gray-100 text-sm text-gray-600 flex items-center gap-2">
-                                                <MessageSquare size={12} className="text-gray-400" />
+                                                <MessageSquare size={12} className="text-gray-400" aria-hidden="true" />
                                                 {notion.notion_name}
                                             </div>
                                         ))}
@@ -94,9 +96,9 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
                 return (
                     <div className="space-y-6">
                         <div className="flex items-center gap-3 p-4 bg-emerald-50 rounded-xl text-emerald-900 border border-emerald-100">
-                            <Layout size={24} />
+                            <Layout size={24} aria-hidden="true" />
                             <div>
-                                <h3 className="font-black text-lg">Paragraphe : {parsedContent.para_name || parsedContent.title || 'Sans titre'}</h3>
+                                <h3 className="font-black text-lg">{t('paragraph', { title: parsedContent.para_name || parsedContent.title || t('untitled') })}</h3>
                             </div>
                         </div>
                         <div className="grid md:grid-cols-2 gap-4">
@@ -117,9 +119,9 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
                 return (
                     <div className="space-y-6">
                         <div className="flex items-center gap-3 p-4 bg-rose-50 rounded-xl text-rose-900 border border-rose-100">
-                            <MessageSquare size={24} />
+                            <MessageSquare size={24} aria-hidden="true" />
                             <div>
-                                <h3 className="font-black text-lg">Notion : {parsedContent.notion_name || parsedContent.title || 'Sans titre'}</h3>
+                                <h3 className="font-black text-lg">{t('notion', { title: parsedContent.notion_name || parsedContent.title || t('untitled') })}</h3>
                             </div>
                         </div>
                         <article
