@@ -37,7 +37,7 @@ vi.mock('@/services/structureService', () => ({
 }));
 
 import TemplatesPage from '@/app/templates/page';
-import { TEMPLATE_DATA } from '@/app/templates/TemplateData';
+import { TEMPLATE_DATA, getTemplateStructure } from '@/app/templates/TemplateData';
 
 // ─── Outils ──────────────────────────────────────────────────────────────────────────────────
 
@@ -272,7 +272,8 @@ describe.each(LOCALES)('Page Templates — utiliser un modèle (%s)', (locale) =
     expect(mocks.createPart).toHaveBeenCalledTimes(TEMPLATE_DATA[5].parts.length);
     expect(mocks.createPart).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ part_title: TEMPLATE_DATA[5].parts[0].title }),
+      // Le projet reçoit la structure dans la langue de l'utilisateur.
+      expect.objectContaining({ part_title: getTemplateStructure(5, locale).parts[0].title }),
     );
   });
 
