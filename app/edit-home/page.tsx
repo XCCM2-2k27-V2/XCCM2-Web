@@ -39,7 +39,7 @@ import { structureService } from '@/services/structureService';
 import { invitationService } from '@/services/invitationService';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
-import { TEMPLATE_DATA, GENERIC_TEMPLATE } from '@/app/templates/TemplateData';
+import { getTemplateStructure } from '@/app/templates/TemplateData';
 import { useOnboarding } from '@/context/OnboardingContext';
 import Dialog from '@/components/UI/Dialog';
 import { editHomeTour } from '@/data/tours/edit-home.tour';
@@ -91,7 +91,7 @@ const EditHomePage = () => {
   // Templates (Top 4)
   // Les textes (nom, description, niveau) ne sont plus écrits ici : ils viennent du catalogue
   // partagé « templateCatalog » (messages/fr.json et en.json), via le « slug » de chaque modèle.
-  // « id » reste inchangé : il sert à retrouver la structure du cours dans TEMPLATE_DATA.
+  // « id » reste inchangé : il sert à retrouver la structure du cours (getTemplateStructure).
   const templates = [
     { id: 1, slug: 'university', category: 'computing', icon: GraduationCap, parts: 5, chapters: 12, difficulty: 'intermediate', rating: 4.8, downloads: 1240, author: "XCCM2 Team" },
     { id: 2, slug: 'tutorial', category: 'computing', icon: Code, parts: 3, chapters: 8, difficulty: 'beginner', rating: 4.9, downloads: 2100, author: "XCCM2 Team" },
@@ -163,7 +163,7 @@ const EditHomePage = () => {
       const newProjectName = `${templateName} ${timestamp}`;
       const newProject = await projectService.createProject({ pr_name: newProjectName });
 
-      const structure = TEMPLATE_DATA[templateId] || GENERIC_TEMPLATE;
+      const structure = getTemplateStructure(templateId, locale);
 
       for (let i = 0; i < structure.parts.length; i++) {
         const partData = structure.parts[i];
