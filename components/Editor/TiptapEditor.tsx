@@ -299,7 +299,8 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
   // Gérer le mode lecture seule
   useEffect(() => {
     if (editor) {
-      editor.setEditable(!readOnly);
+      // Sans « update » : TipTap en émet un par défaut, pris ici pour une saisie
+      editor.setEditable(!readOnly, false);
     }
   }, [readOnly, editor]);
 
