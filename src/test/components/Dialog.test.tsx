@@ -64,6 +64,35 @@ describe('Dialog — sémantique', () => {
   });
 });
 
+describe('Dialog — clic sur le fond', () => {
+  it('ne ferme pas la fenêtre par défaut', () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog titleId="t" onClose={onClose}>
+        <h2 id="t">T</h2>
+      </Dialog>,
+    );
+    fireEvent.click(screen.getByRole('dialog').parentElement!);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('avec closeOnBackdropClick : un clic sur le fond ferme, un clic dans le panneau non', () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog titleId="t" onClose={onClose} closeOnBackdropClick>
+        <h2 id="t">T</h2>
+        <button>Dedans</button>
+      </Dialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Dedans' }));
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('dialog').parentElement!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Dialog — Échap', () => {
   it('appelle onClose quand on appuie sur Échap', () => {
     const onClose = vi.fn();
