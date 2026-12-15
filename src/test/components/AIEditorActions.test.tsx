@@ -10,30 +10,78 @@ const baseToolbar = {
     activeFormats: { bold: false, italic: false, underline: false, strikethrough: false },
 };
 
+const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Actions IA" }));
+
 describe("FloatingToolbar — actions IA", () => {
-    it("propose reformuler, simplifier, développer, corriger, traduire et exemple", () => {
+    it("range les actions dans un menu fermé par défaut, ouvert par le bouton ⋯", () => {
         render(<FloatingToolbar {...baseToolbar} onAIAction={vi.fn()} />);
-        for (const label of ["Reformuler", "Simplifier", "Développer", "Corriger", "Traduire (EN)", "Exemple"]) {
-            expect(screen.getByRole("button", { name: new RegExp(label.replace(/[()]/g, "\\$&")) })).toBeInTheDocument();
-        }
-        expect(AI_ACTIONS.map(([style]) => style)).toEqual(
-            expect.arrayContaining(["correct", "english", "example"])
-        );
+        const trigger = screen.getByRole("button", { name: "Actions IA" });
+        expect(trigger).toHaveAttribute("aria-expanded", "false");
+        expect(screen.queryByRole("menuitem")).toBeNull();
+
+        openMenu();
+        expect(trigger).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual([
+            "Simplifier", "Reformuler", "Développer", "Résumer", "Corriger", "Traduire (EN)", "Exemple",
+        ]);
+        expect(AI_ACTIONS).toHaveLength(7);
+
+        openMenu();
+        expect(screen.queryByRole("menu")).toBeNull();
     });
 
-    it("appelle onAIAction avec le style de l'action", () => {
+    it("n'affiche pas le bouton ⋯ quand l'IA n'est pas disponible", () => {
+        render(<FloatingToolbar {...baseToolbar} />);
+        expect(screen.queryByRole("button", { name: "Actions IA" })).toBeNull();
+    });
+
+    it("appelle onAIAction avec le style de l'action, puis ferme le menu", () => {
         const onAIAction = vi.fn();
         render(<FloatingToolbar {...baseToolbar} onAIAction={onAIAction} />);
-        fireEvent.click(screen.getByRole("button", { name: /Corriger/ }));
+        openMenu();
+        fireEvent.click(screen.getByRole("menuitem", { name: "Corriger" }));
         expect(onAIAction).toHaveBeenCalledWith("correct");
+        expect(screen.queryByRole("menu")).toBeNull();
+    });
+
+    it("se ferme avec Échap ou un clic ailleurs, et garde la sélection de l'éditeur", () => {
+        render(<FloatingToolbar {...baseToolbar} onAIAction={vi.fn()} />);
+        openMenu();
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("menu")).toBeNull();
+
+        openMenu();
+        // fireEvent renvoie false quand preventDefault a été appelé : la sélection n'est pas perdue
+        expect(fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Résumer" }))).toBe(false);
+        expect(screen.getByRole("menu")).toBeInTheDocument();
+        fireEvent.mouseDown(document.body);
+        expect(screen.queryByRole("menu")).toBeNull();
+    });
+
+    it("se parcourt au clavier", () => {
+        render(<FloatingToolbar {...baseToolbar} onAIAction={vi.fn()} />);
+        openMenu();
+        const items = screen.getAllByRole("menuitem");
+        expect(items[0]).toHaveFocus();
+        fireEvent.keyDown(items[0], { key: "ArrowDown" });
+        expect(items[1]).toHaveFocus();
+        fireEvent.keyDown(items[1], { key: "Home" });
+        fireEvent.keyDown(items[0], { key: "ArrowUp" });
+        expect(items[6]).toHaveFocus();
+    });
+
+    it("bloque le bouton pendant que l'IA travaille", () => {
+        render(<FloatingToolbar {...baseToolbar} onAIAction={vi.fn()} aiBusy />);
+        expect(screen.getByRole("button", { name: "Actions IA" })).toBeDisabled();
     });
 
     it("désactive les actions IA sur une sélection non textuelle et explique pourquoi", () => {
         const onAIAction = vi.fn();
         render(<FloatingToolbar {...baseToolbar} onAIAction={onAIAction} aiDisabledReason={AI_DISABLED_NON_TEXT} />);
-        const btn = screen.getByRole("button", { name: /Simplifier/ });
+        openMenu();
+        expect(screen.getByText(AI_DISABLED_NON_TEXT)).toBeInTheDocument();
+        const btn = screen.getByRole("menuitem", { name: "Simplifier" });
         expect(btn).toBeDisabled();
-        expect(btn).toHaveAttribute("title", AI_DISABLED_NON_TEXT);
         fireEvent.click(btn);
         expect(onAIAction).not.toHaveBeenCalled();
     });

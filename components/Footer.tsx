@@ -24,6 +24,8 @@ const Footer = () => {
   const tc = useTranslations('common');
   const tAuth = useTranslations('auth');
   const tContact = useTranslations('contact');
+  // Libellés restants du pied de page (liens « À propos », publics visés, message newsletter)
+  const tShared = useTranslations('shared.footer');
 
   // Masquer le footer sur les pages d'édition (edit-home, edit, etc.) si l'utilisateur le souhaite, 
   // mais la demande spécifique était "page edit". On va inclure /edit et /edit-home par sécurité ou juste /edit.
@@ -61,7 +63,7 @@ const Footer = () => {
                 if (!email) return;
 
                 if (!user) {
-                  toast.error("Vous devez être connecté pour vous abonner à la newsletter", {
+                  toast.error(tShared('newsletterLoginRequired'), {
                     icon: '🔒',
                     duration: 4000
                   });
@@ -114,7 +116,6 @@ const Footer = () => {
             <ul className="space-y-4 text-gray-400">
               <li><Link href="/" className="hover:text-[#99334C] transition-colors">{th('links.home')}</Link></li>
               <li><Link href="/library" className="hover:text-[#99334C] transition-colors">{th('links.library')}</Link></li>
-              <li><Link href="/library" className="hover:text-[#99334C] transition-colors">{th('links.library')}</Link></li>
               <li><Link href="/login" className="hover:text-[#99334C] transition-colors">{tAuth('login')}</Link></li>
             </ul>
           </div>
@@ -123,9 +124,9 @@ const Footer = () => {
           <div>
             <h4 className="font-bold text-lg mb-6 text-white/90">{t('links.about')}</h4>
             <ul className="space-y-4 text-gray-400">
-              <li><Link href="/about#presentation" className="hover:text-[#99334C] transition-colors">Le projet IHM</Link></li>
-              <li><Link href="/about#vision" className="hover:text-[#99334C] transition-colors">Notre Vision</Link></li>
-              <li><Link href="/about#equipe" className="hover:text-[#99334C] transition-colors">L'équipe</Link></li>
+              <li><Link href="/about#presentation" className="hover:text-[#99334C] transition-colors">{tShared('aboutProject')}</Link></li>
+              <li><Link href="/about#vision" className="hover:text-[#99334C] transition-colors">{tShared('aboutVision')}</Link></li>
+              <li><Link href="/about#equipe" className="hover:text-[#99334C] transition-colors">{tShared('aboutTeam')}</Link></li>
               <li><Link href="/about#contact" className="hover:text-[#99334C] transition-colors">{tContact('sectionLabel')}</Link></li>
             </ul>
           </div>
@@ -146,12 +147,12 @@ const Footer = () => {
               </li>
               <li>
                 <Link href="/help#guide" className="hover:text-[#99334C] transition-colors">
-                  Guide Auteurs
+                  {tShared('guideAuthors')}
                 </Link>
               </li>
               <li>
                 <Link href="/help#support" className="hover:text-[#99334C] transition-colors">
-                  Support Technique
+                  {tShared('technicalSupport')}
                 </Link>
               </li>
             </ul>
@@ -161,10 +162,10 @@ const Footer = () => {
           <div>
             <h4 className="font-bold text-lg mb-6 text-white/90">{t('links.solutions')}</h4>
             <ul className="space-y-4 text-gray-400">
-              <li className="text-sm italic">Enseignants & Formateurs</li>
-              <li className="text-sm italic">Institutions éducatives</li>
-              <li className="text-sm italic">Étudiants</li>
-              <li className="text-sm italic">Créateurs de contenu</li>
+              <li className="text-sm italic">{tShared('audienceTeachers')}</li>
+              <li className="text-sm italic">{tShared('audienceInstitutions')}</li>
+              <li className="text-sm italic">{tShared('audienceStudents')}</li>
+              <li className="text-sm italic">{tShared('audienceCreators')}</li>
             </ul>
           </div>
         </div>

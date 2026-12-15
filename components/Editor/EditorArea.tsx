@@ -10,7 +10,7 @@ import { AIPreview } from './AIPreview';
 import { chatbotService } from '@/services/chatbotService';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
-import TiptapEditor from './TiptapEditor';
+import TiptapEditor, { type ContentChangeMeta } from './TiptapEditor';
 import { SocraticHighlight } from '@/extensions/SocraticExtension';
 import { AlertCircle, RefreshCcw } from 'lucide-react';
 
@@ -21,7 +21,7 @@ interface EditorAreaProps {
     fontSize: string;
     color?: string;
   };
-  onChange: (content: string) => void;
+  onChange: (content: string, meta?: ContentChangeMeta) => void;
   onEditorReady?: (editor: any) => void;
   onDrop: (content: any, targetType?: string, targetId?: string, targetParentId?: string | null) => void;
   editorRef: React.RefObject<HTMLDivElement | null>;
@@ -404,8 +404,10 @@ const EditorArea: React.FC<EditorAreaProps> = ({
   };
 
   // Nouvelle gestion Tiptap
-  const handleTiptapUpdate = (html: string) => {
-    onChange(html);
+  const handleTiptapUpdate = (html: string, meta?: ContentChangeMeta) => {
+    onChange(html, meta);
+    // Changement venu d'un autre auteur : pas de menu « / » à ouvrir ici
+    if (meta?.isRemote) return;
 
     if (tiptapInstance) {
       const { selection } = tiptapInstance.state;

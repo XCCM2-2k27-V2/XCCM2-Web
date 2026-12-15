@@ -13,6 +13,7 @@ import LanguageToggle from '@/components/LanguageToggle';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useTranslations } from 'next-intl';
 import NotificationBell from '@/components/Classroom/NotificationBell';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 const COLORS = {
   primary: "#99334C",
@@ -25,6 +26,8 @@ export default function Header() {
   const { user, isAuthenticated, logout, isLoading, isAdmin } = useAuth();
   const tHeader = useTranslations('header');
   const tAuth = useTranslations('auth');
+  // Libellés d'accessibilité (aria-label) de l'en-tête, traduits dans l'espace de noms « shared.header »
+  const tShared = useTranslations('shared.header');
 
   const LINKS = [
     { label: tHeader('links.home'), href: '/', icon: <FaHome /> },
@@ -32,7 +35,7 @@ export default function Header() {
     { label: tHeader('links.edit'), href: '/edit-home', authOnly: true, icon: <FaEdit /> },
     { label: tHeader('links.library'), href: '/library', icon: <FaBook /> },
     { label: tHeader('links.marketplace'), href: '/marketplace', authOnly: true, icon: <FaStore /> },
-    { label: 'Mes Classes', href: '/classrooms', authOnly: true, icon: <GraduationCap className="w-4 h-4" /> },
+    { label: tShared('myClasses'), href: '/classrooms', authOnly: true, icon: <GraduationCap className="w-4 h-4" /> },
     { label: tHeader('links.help'), href: '/help', icon: <FaQuestionCircle /> },
   ];
 
@@ -41,6 +44,26 @@ export default function Header() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   // État pour le menu mobile (burger)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Menu mobile : le focus reste dans le panneau tant qu'il est ouvert, puis revient au bouton.
+  const mobileMenuRef = useFocusTrap<HTMLDivElement>(isMobileMenuOpen);
+  const userMenuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Touche Échap : ferme le menu mobile ou le menu utilisateur ouvert.
+  useEffect(() => {
+    if (!isMobileMenuOpen && !showUserMenu) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isMobileMenuOpen) {
+        setIsMobileMenuOpen(false);
+      } else {
+        setShowUserMenu(false);
+        userMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isMobileMenuOpen, showUserMenu]);
 
   // Fermer le menu mobile automatiquement quand on change de page
   useEffect(() => {
@@ -79,7 +102,7 @@ export default function Header() {
 
   return (
     <header className="w-full bg-white dark:bg-gray-900 shadow-md border-b border-gray-100 dark:border-gray-800 fixed top-0 left-0 right-0" style={{ zIndex: 2 }}>
-      <nav aria-label="Navigation principale" className="mx-auto flex max-w-[1400px] items-center justify-between px-4 py-2 min-h-[60px] lg:min-h-[70px]">
+      <nav aria-label={tShared('mainNav')} className="mx-auto flex max-w-[1400px] items-center justify-between px-4 py-2 min-h-[60px] lg:min-h-[70px]">
 
         {/* --- LOGO --- */}
         <div className="flex-shrink-0">
@@ -136,8 +159,9 @@ export default function Header() {
           ) : isAuthenticated && user ? (
             <div className="relative" ref={userMenuRef}>
               <button
+                ref={userMenuButtonRef}
                 onClick={() => setShowUserMenu(!showUserMenu)}
-                aria-label="Menu utilisateur"
+                aria-label={tShared('userMenu')}
                 aria-expanded={showUserMenu}
                 aria-haspopup="menu"
                 className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
@@ -146,7 +170,7 @@ export default function Header() {
                   {user.profile_picture ? (
                     <img
                       src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
-                      alt="Profile"
+                      alt={tShared('profilePicture')}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -251,7 +275,7 @@ export default function Header() {
         <button
           className="lg:hidden p-2 text-gray-600 hover:text-gray-900 focus:outline-none"
           onClick={() => setIsMobileMenuOpen(true)}
-          aria-label="Ouvrir le menu"
+          aria-label={tShared('openMenu')}
           aria-expanded={isMobileMenuOpen}
           aria-controls="mobile-menu"
         >
@@ -277,9 +301,10 @@ export default function Header() {
             {/* Panneau Latéral */}
             <motion.div
               id="mobile-menu"
+              ref={mobileMenuRef}
               role="dialog"
               aria-modal="true"
-              aria-label="Menu de navigation"
+              aria-label={tShared('navMenu')}
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
@@ -288,8 +313,8 @@ export default function Header() {
               style={{ zIndex: 1000001 }}
             >
               <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                <span className="font-bold text-lg" style={{ color: COLORS.primary }}>Menu</span>
-                <button onClick={() => setIsMobileMenuOpen(false)} aria-label="Fermer le menu" className="p-2 text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400">
+                <span className="font-bold text-lg" style={{ color: COLORS.primary }}>{tHeader('menu')}</span>
+                <button onClick={() => setIsMobileMenuOpen(false)} aria-label={tShared('closeMenu')} className="p-2 text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400">
                   <X size={24} aria-hidden="true" />
                 </button>
               </div>
@@ -329,7 +354,7 @@ export default function Header() {
                         {user.profile_picture ? (
                           <img
                             src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
-                            alt="Profile"
+                            alt={tShared('profilePicture')}
                             className="w-full h-full object-cover"
                           />
                         ) : (

@@ -12,21 +12,13 @@ import {
     Palette,
     AlignLeft,
     AlignCenter,
-    AlignRight,
-    Sparkles
+    AlignRight
 } from 'lucide-react';
 
-export type AIStyle = 'simple' | 'formal' | 'summary' | 'detailed' | 'correct' | 'english' | 'example';
+import GlassPanel from '../UI/GlassPanel';
+import { AIActionsMenu, type AIStyle } from './AIActionsMenu';
 
-export const AI_ACTIONS: ReadonlyArray<readonly [AIStyle, string]> = [
-    ['simple', 'Simplifier'],
-    ['formal', 'Reformuler'],
-    ['detailed', 'Développer'],
-    ['summary', 'Résumer'],
-    ['correct', 'Corriger'],
-    ['english', 'Traduire (EN)'],
-    ['example', 'Exemple'],
-];
+export { AI_ACTIONS, type AIStyle } from './AIActionsMenu';
 
 /** Raison affichée quand les actions IA ne peuvent pas s'appliquer à la sélection. */
 export const AI_DISABLED_NON_TEXT =
@@ -47,8 +39,6 @@ interface FloatingToolbarProps {
     /** Si défini, les actions IA sont désactivées et ce texte explique pourquoi. */
     aiDisabledReason?: string;
 }
-
-import GlassPanel from '../UI/GlassPanel';
 
 export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
     isVisible,
@@ -147,18 +137,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                     {onAIAction && (
                         <>
                             <div className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1"></div>
-                            {AI_ACTIONS.map(([style, label]) => (
-                                <button
-                                    key={style}
-                                    disabled={aiBusy || !!aiDisabledReason}
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => onAIAction(style)}
-                                    className={`px-2 py-1 text-xs rounded-full hover:bg-[#99334C]/10 text-[#99334C] dark:text-[#ff4d7d] transition-colors flex items-center gap-1 disabled:opacity-50 ${aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'}`}
-                                    title={aiDisabledReason || `${label} avec l'IA`}
-                                >
-                                    <Sparkles size={12} />{label}
-                                </button>
-                            ))}
+                            <AIActionsMenu onAction={onAIAction} busy={aiBusy} disabledReason={aiDisabledReason} />
                         </>
                     )}
                 </GlassPanel>
