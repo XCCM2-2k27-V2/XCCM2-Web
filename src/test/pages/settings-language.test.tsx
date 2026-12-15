@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import fr from '@/messages/fr.json';
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -48,7 +50,7 @@ function mockApi(profile: Record<string, unknown>) {
 
 /** Affiche la page, ouvre la section « Préférences » et attend la fin du chargement. */
 async function openPreferences(fetchMock: ReturnType<typeof mockApi>) {
-  render(<SettingsPage />);
+  render(<NextIntlClientProvider locale="fr" messages={fr}><SettingsPage /></NextIntlClientProvider>);
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   fireEvent.click(screen.getByRole('button', { name: 'Préférences' }));
   return screen.getByRole('combobox', { name: 'Langue' }) as HTMLSelectElement;
