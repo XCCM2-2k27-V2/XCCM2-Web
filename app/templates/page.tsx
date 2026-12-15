@@ -2,11 +2,11 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { projectService } from '@/services/projectService';
 import { structureService } from '@/services/structureService';
 import { useAuth } from '@/context/AuthContext';
-import { TEMPLATE_DATA, GENERIC_TEMPLATE } from './TemplateData';
+import { getTemplateStructure } from './TemplateData';
 import {
   BookTemplate,
   Search,
@@ -55,6 +55,7 @@ import toast from 'react-hot-toast';
 const TemplatesPage = () => {
   const router = useRouter();
   const t = useTranslations('templatesPage');
+  const locale = useLocale();
   const tCatalog = useTranslations('templateCatalog');
   const tc = useTranslations('common');
   const { user, isAuthenticated, isLoading: authLoading } = useAuth(); // Auth protection
@@ -84,7 +85,7 @@ const TemplatesPage = () => {
 
   const difficultyLevels: Array<'all' | Difficulty> = ['all', 'beginner', 'intermediate', 'advanced'];
 
-  // « id » reste inchangé : il sert à retrouver la structure du cours dans TEMPLATE_DATA.
+  // « id » reste inchangé : il sert à retrouver la structure du cours (getTemplateStructure).
   const templates: Template[] = [
     { id: 1, slug: 'university', category: 'computing', icon: GraduationCap, parts: 5, chapters: 12, difficulty: 'intermediate', rating: 4.8, downloads: 1240, author: "XCCM2 Team" },
     { id: 2, slug: 'tutorial', category: 'computing', icon: Code, parts: 3, chapters: 8, difficulty: 'beginner', rating: 4.9, downloads: 2100, author: "XCCM2 Team" },
@@ -137,7 +138,7 @@ const TemplatesPage = () => {
       const newProject = await projectService.createProject({ pr_name: newProjectName });
 
       // 2. Get Structure Data
-      const structure = TEMPLATE_DATA[templateId] || GENERIC_TEMPLATE;
+      const structure = getTemplateStructure(templateId, locale);
 
       // 3. Create Structure (Parts -> Chapters -> Paragraphs)
       // We do this sequentially to respect order and dependency, though Promise.all could be used for parallel sibling creation.
