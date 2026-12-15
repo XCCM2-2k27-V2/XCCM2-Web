@@ -13,6 +13,7 @@ import { useOptimisticUpdate } from '@/hooks/useOptimisticUpdate';
 import { usePrefetch } from '@/hooks/usePrefetch'; // ✅ Prefetching
 import { showError } from '../UI/ErrorToast'; // ✅ Error messages améliorés
 import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation'; // ✅ Navigation clavier
+import { escapeHtml, escapeRegExp } from '@/lib/sanitizeHtml';
 
 // Animation variants pour les conteneurs expandables
 const expandVariants = {
@@ -1153,7 +1154,7 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({
                   </div>
                   {res.snippet && (
                      <div className="text-[11px] text-gray-500 italic bg-white p-2 rounded-lg border border-gray-100 group-hover:border-[#99334C]/20 shadow-sm mt-1.5 leading-relaxed">
-                       <span dangerouslySetInnerHTML={{ __html: res.snippet.replace(new RegExp(`(${searchQuery})`, 'gi'), '<mark class="bg-amber-100 text-[#99334C] font-black p-0.5 rounded shadow-sm">$1</mark>') }} />
+                       <span dangerouslySetInnerHTML={{ __html: escapeHtml(res.snippet).replace(new RegExp(`(${escapeRegExp(escapeHtml(searchQuery))})`, 'gi'), '<mark class="bg-amber-100 text-[#99334C] font-black p-0.5 rounded shadow-sm">$1</mark>') }} />
                      </div>
                   )}
                 </div>

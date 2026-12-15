@@ -32,6 +32,7 @@ import { executeAIAction, type AIAction } from '@/services/courseAgentExecutor';
 import { useCourseAgent, type PanelMode } from '@/hooks/useCourseAgent';
 import { formatCourseCreatedSummary } from '@/lib/agentUxHelpers';
 import toast from 'react-hot-toast';
+import { sanitizeHtml, escapeHtml } from '@/lib/sanitizeHtml';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
@@ -470,7 +471,8 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
   const renderContent = (content: string) => {
     if (!content) return null;
     // Simple markdown: bold, italic, code
-    const html = content
+    // Le texte de l'IA est échappé avant la mise en forme : il ne peut pas injecter de HTML.
+    const html = escapeHtml(content)
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(/`(.*?)`/g, '<code class="bg-gray-100 dark:bg-gray-700 px-1 rounded text-xs">$1</code>')
@@ -781,7 +783,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                   </h4>
                   <div
                     className="text-xs text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3 max-h-48 overflow-y-auto prose prose-xs dark:prose-invert shadow-sm"
-                    dangerouslySetInnerHTML={{ __html: socraticData.bloomScore.improvedContent }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(socraticData.bloomScore.improvedContent) }}
                   />
                   {onContentChanged && (
                     <button

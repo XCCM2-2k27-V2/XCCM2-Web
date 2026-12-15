@@ -6,6 +6,7 @@ import { Part } from '@/services/documentService';
 import { Exercise, Submission, SubmissionResult } from '@/services/exerciseService';
 import { useLinearNavigation } from '@/app/book-reader/hooks/useLinearNavigation';
 import ExerciseCarousel from '@/components/Editor/ExerciseCarousel';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 
 interface ClassroomReaderContentProps {
     doc: any;
@@ -122,7 +123,7 @@ const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
                                     className="prose prose-gray dark:prose-invert max-w-none"
                                     style={{ fontSize: `${fontSize}px`, lineHeight: 1.75 }}
                                     onClick={handleCrossRefClick as any}
-                                    dangerouslySetInnerHTML={{ __html: currentItem.data.notion_content }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(currentItem.data.notion_content) }}
                                 />
                             </div>
                         )}

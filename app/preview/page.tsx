@@ -36,6 +36,7 @@ import toast from 'react-hot-toast';
 import { renderBlockContent } from '@/utils/block-renderer';
 import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 
 const PreviewPage = () => {
     const { user } = useAuth();
@@ -1288,7 +1289,7 @@ const PreviewPage = () => {
                                 <div
                                     className="mb-12 text-lg text-gray-600 leading-relaxed italic border-l-4 border-[#99334C]/20 pl-6"
                                     style={getStyleObject(projectData?.styles?.part?.intro)}
-                                    dangerouslySetInnerHTML={{ __html: part.part_intro }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(part.part_intro) }}
                                 />
                             )}
 
@@ -1343,7 +1344,7 @@ const PreviewPage = () => {
                                                                 <div
                                                                     className="text-gray-700 leading-relaxed prose prose-lg max-w-none [&_p]:mb-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_li]:mb-1 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-200 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_a]:text-[#99334C] [&_a]:underline hover:[&_a]:text-[#7a283d]"
                                                                     style={{ fontSize: '1.125rem', lineHeight: '1.8' }}
-                                                                    dangerouslySetInnerHTML={{ __html: renderBlockContent(notion.notion_content) }}
+                                                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderBlockContent(notion.notion_content)) }}
                                                                 />
                                                             </div>
                                                         ))}
