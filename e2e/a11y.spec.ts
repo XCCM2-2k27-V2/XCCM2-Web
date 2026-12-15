@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3001";
+// Même adresse par défaut que playwright.config.ts (front sur 3000, l'API étant sur 3001).
+const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
+
+// Les libellés vérifiés ci-dessous sont les libellés français. La langue de l'interface
+// suit celle du navigateur à la première visite (Playwright : en-US par défaut) : on la fixe.
+test.use({ locale: "fr-FR" });
 
 /** Routes accessible without authentication */
 const PUBLIC_ROUTES = [
@@ -94,7 +99,7 @@ test.describe("Accessibility — responsive layout", () => {
 });
 
 test.describe("Accessibility — mobile menu", () => {
-    test("mobile drawer opens, traps focus concept, closes", async ({ page }) => {
+    test("mobile drawer opens, keeps focus inside, closes with Escape", async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await page.goto(`${BASE}/`);
         await page.waitForLoadState("networkidle");
@@ -106,12 +111,17 @@ test.describe("Accessibility — mobile menu", () => {
         const drawer = page.getByRole("dialog", { name: /menu de navigation/i });
         await expect(drawer).toBeVisible();
 
-        // Close button present inside drawer
-        const closeBtn = drawer.getByRole("button", { name: /fermer le menu/i });
-        await expect(closeBtn).toBeVisible();
+        // Focus is moved into the drawer and stays there when tabbing past the end
+        await expect(drawer.locator(":focus")).toHaveCount(1);
+        for (let i = 0; i < 30; i++) await page.keyboard.press("Tab");
+        await expect(drawer.locator(":focus")).toHaveCount(1);
 
-        // Pressing Escape closes it (no custom hook, just clicking close)
-        await closeBtn.click();
+        // Close button present inside drawer
+        await expect(drawer.getByRole("button", { name: /fermer le menu/i })).toBeVisible();
+
+        // Escape closes it and focus returns to the menu button
+        await page.keyboard.press("Escape");
         await expect(drawer).not.toBeVisible();
+        await expect(openBtn).toBeFocused();
     });
 });

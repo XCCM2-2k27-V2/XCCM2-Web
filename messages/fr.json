@@ -148,6 +148,9 @@
                 "Sans carte bancaire",
                 "Support 24/7"
             ]
+        },
+        "resume": {
+            "cta": "Reprendre « {name} »"
         }
     },
     "editor": {
@@ -179,6 +182,44 @@
         "addNotion": "Ajouter une notion",
         "rename": "Renommer",
         "delete": "Supprimer"
+    },
+    "shared": {
+        "header": {
+            "mainNav": "Navigation principale",
+            "userMenu": "Menu utilisateur",
+            "openMenu": "Ouvrir le menu",
+            "navMenu": "Menu de navigation",
+            "closeMenu": "Fermer le menu",
+            "myClasses": "Mes Classes",
+            "profilePicture": "Photo de profil"
+        },
+        "footer": {
+            "newsletterLoginRequired": "Vous devez être connecté pour vous abonner à la newsletter",
+            "aboutProject": "Le projet IHM",
+            "aboutVision": "Notre Vision",
+            "aboutTeam": "L'équipe",
+            "audienceTeachers": "Enseignants & Formateurs",
+            "audienceInstitutions": "Institutions éducatives",
+            "audienceStudents": "Étudiants",
+            "audienceCreators": "Créateurs de contenu",
+            "guideAuthors": "Guide Auteurs",
+            "technicalSupport": "Support Technique"
+        },
+        "theme": {
+            "group": "Thème d'affichage",
+            "light": "Mode Clair",
+            "system": "Système",
+            "dark": "Mode Sombre"
+        },
+        "errorBoundary": {
+            "title": "Une erreur est survenue",
+            "hint": "Rechargez la page ou contactez le support.",
+            "retry": "Réessayer",
+            "inline": "Une erreur est survenue dans ce composant.",
+            "fullTitle": "Quelque chose s'est mal passé",
+            "fullText": "Une erreur inattendue s'est produite. Vous pouvez recharger la page ou réessayer.",
+            "reload": "Recharger la page"
+        }
     },
     "library": {
         "title": "Bibliothèque Universitaire",

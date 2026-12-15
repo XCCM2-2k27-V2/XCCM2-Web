@@ -162,8 +162,11 @@ class OnboardingService {
                     discoveries: this.getDiscoveryState(),
                 },
             };
+            // PATCH : seule la clé onboarding_state est modifiée, les autres préférences
+            // (langue, thème…) sont conservées. L'ancien POST n'existait pas côté API (405) :
+            // l'état de l'onboarding n'était jamais sauvegardé.
             await fetch(`${apiBase}/api/user/settings`, {
-                method: 'POST',
+                method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,

@@ -16,7 +16,7 @@ vi.mock('@/services/exerciseService', () => ({
     exerciseService: { getExercises: vi.fn().mockResolvedValue([]) },
 }));
 
-import { MindMapWorkspace, buildMentionGraph } from '@/components/Editor/MindMapWorkspace';
+import { MindMapWorkspace, buildMentionGraph, type MindMapViewState, type MindMapWorkspaceProps } from '@/components/Editor/MindMapWorkspace';
 
 const ID_A = '64b000000000000000000001';
 const ID_B = '64b000000000000000000002';
@@ -129,7 +129,7 @@ describe('buildMentionGraph', () => {
 
 // ─── 2. MindMapWorkspace — vue graphe ─────────────────────────────────────────
 
-function renderWorkspace(parts: unknown[]) {
+function renderWorkspace(parts: unknown[], props: Partial<MindMapWorkspaceProps> = {}) {
     const noop = vi.fn();
     return render(
         <MindMapWorkspace
@@ -137,6 +137,7 @@ function renderWorkspace(parts: unknown[]) {
             onClose={noop} onSaveContent={noop} onUpdateContext={noop}
             onCreatePart={noop} onCreateChapter={noop} onCreateParagraph={noop} onCreateNotion={noop}
             onRename={noop} onDelete={noop} onMove={noop}
+            {...props}
         />,
     );
 }
@@ -180,5 +181,37 @@ describe('MindMapWorkspace — bascule vers le graphe des mentions', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Mentions (0)' }));
         fireEvent.click(screen.getByRole('button', { name: /Hiérarchie/ }));
         expect(screen.getByText('Chapitre 1')).toBeInTheDocument();
+    });
+
+    it('un clic sur une notion du graphe l’ouvre ; une notion supprimée ne fait rien', () => {
+        const onUpdateContext = vi.fn();
+        renderWorkspace(courseWith(notion(ID_A, 'Alpha', `<p>${mention(ID_GONE)}</p>`, 1)), { onUpdateContext });
+        fireEvent.click(screen.getByRole('button', { name: 'Mentions (1)' }));
+        fireEvent.click(screen.getByText('Notion supprimée'));
+        expect(onUpdateContext).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByText('Alpha'));
+        expect(onUpdateContext).toHaveBeenCalledWith('notion', ID_A);
+    });
+
+    it('en lecture seule, le double-clic n’ouvre pas le panneau d’édition', () => {
+        const course = courseWith(notion(ID_A, 'Alpha', '<p>a</p>', 1));
+        const { unmount } = renderWorkspace(course, { readOnly: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Mentions (0)' }));
+        fireEvent.doubleClick(screen.getByText('Alpha'));
+        expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument();
+        unmount();
+    });
+
+    it('retrouve la vue graphe à la réouverture de la carte', () => {
+        const course = courseWith(notion(ID_A, 'Alpha', '<p>a</p>', 1));
+        const onViewChange = vi.fn();
+        const { unmount } = renderWorkspace(course, { onViewChange });
+        fireEvent.click(screen.getByRole('button', { name: 'Mentions (0)' }));
+        unmount();
+
+        const view = onViewChange.mock.calls[0][0] as MindMapViewState;
+        expect(view.mode).toBe('graph');
+        renderWorkspace(course, { initialView: view });
+        expect(screen.getByRole('button', { name: 'Mentions (0)' })).toHaveAttribute('aria-pressed', 'true');
     });
 });

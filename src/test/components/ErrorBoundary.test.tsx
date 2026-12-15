@@ -2,6 +2,18 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ErrorBoundary } from "@/components/UI/ErrorBoundary";
 
+// Les composants sont traduits : on les rend avec les VRAIS textes français (messages/fr.json),
+// comme en production, au lieu d'exiger un fournisseur de contexte next-intl dans ce test.
+vi.mock('next-intl', async () => {
+  const actual = await vi.importActual<typeof import('next-intl')>('next-intl');
+  const { default: fr } = await import('@/messages/fr.json');
+  return {
+    ...actual,
+    useTranslations: (namespace?: string) => actual.createTranslator({ locale: 'fr', messages: fr as any, namespace } as any),
+    useLocale: () => 'fr',
+  };
+});
+
 const ThrowError = ({ shouldThrow }: { shouldThrow: boolean }) => {
     if (shouldThrow) throw new Error("Test crash");
     return <div>Contenu OK</div>;
