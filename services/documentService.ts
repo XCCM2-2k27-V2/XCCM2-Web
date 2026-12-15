@@ -45,6 +45,8 @@ export interface Part {
   part_title: string;
   part_number: number;
   part_intro?: string;
+  /** Objectifs d'apprentissage de la partie (P6) */
+  objectives?: { id: string; label: string }[];
   chapters: Chapter[];
 }
 
@@ -52,6 +54,8 @@ export interface Chapter {
   chapter_id: string;
   chapter_title: string;
   chapter_number: number;
+  /** Objectifs d'apprentissage du chapitre (P6) */
+  objectives?: { id: string; label: string }[];
   paragraphs: Paragraph[];
 }
 

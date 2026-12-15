@@ -270,6 +270,8 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
     /** Barème (points) et seuil de réussite propre (%, vide = seuil de la classe). */
     const [points, setPoints] = useState('10');
     const [passThreshold, setPassThreshold] = useState('');
+    /** Objectifs d'apprentissage évalués par l'exercice (P6). */
+    const [objectiveIds, setObjectiveIds] = useState<string[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isReordering, setIsReordering] = useState(false);
     
@@ -289,6 +291,32 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
         else if (currentContext?.partTitle) setSelectedLevel('part');
         else setSelectedLevel('project');
     }, [currentContext]);
+
+    // ═══════ OBJECTIFS D'APPRENTISSAGE DU COURS (P6) ═══════
+    // Ceux de la partie et du chapitre courants d'abord, puis ceux du reste du cours.
+    const objectiveGroups = React.useMemo(() => {
+        const groups: { key: string; label: string; current: boolean; objectives: { id: string; label: string }[] }[] = [];
+        for (const part of structure || []) {
+            const partCurrent = part.part_title === currentContext?.partTitle;
+            if (part.objectives?.length) {
+                groups.push({ key: part.part_id, label: `Partie : ${part.part_title}`, current: partCurrent, objectives: part.objectives });
+            }
+            for (const chapter of part.chapters || []) {
+                if (chapter.objectives?.length) {
+                    groups.push({
+                        key: chapter.chapter_id,
+                        label: `Chapitre : ${chapter.chapter_title}`,
+                        current: partCurrent && chapter.chapter_title === currentContext?.chapterTitle,
+                        objectives: chapter.objectives,
+                    });
+                }
+            }
+        }
+        return groups.sort((a, b) => Number(b.current) - Number(a.current));
+    }, [structure, currentContext]);
+
+    const toggleObjective = (id: string) =>
+        setObjectiveIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
 
     // ═══════ RESOLVE GRANULE IDS FROM STRUCTURE ═══════
     const resolveGranuleIds = useCallback((level: GranuleLevel) => {
@@ -421,7 +449,7 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
         setSelectedType(null); setTitle(''); setQuestion('');
         setOptions([{ id: 'opt_1', text: '', isCorrect: false }, { id: 'opt_2', text: '', isCorrect: false }]);
         setExpectedAnswer(''); setEvaluationPrompt(''); setStarterCode(''); setLanguage('python');
-        setFillText(''); setIsBlocking(false); setMaxAttempts(3); setPoints('10'); setPassThreshold(''); setShowCreator(false);
+        setFillText(''); setIsBlocking(false); setMaxAttempts(3); setPoints('10'); setPassThreshold(''); setObjectiveIds([]); setShowCreator(false);
         setImageUrl('');
     };
 
@@ -508,6 +536,7 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
         maxAttempts,
         points: Number(points),
         passThreshold: passThreshold.trim() === '' ? null : Number(passThreshold),
+        objectiveIds,
     });
 
     const handleSubmit = async () => {
@@ -567,6 +596,7 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
         setMaxAttempts(settings.maxAttempts || 3);
         setPoints(String(settings.points ?? 10));
         setPassThreshold(settings.passThreshold ? String(settings.passThreshold) : '');
+        setObjectiveIds(Array.isArray(settings.objectiveIds) ? settings.objectiveIds : []);
         
         setShowCreator(true);
     };
@@ -746,6 +776,37 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
                                                 placeholder="classe"
                                                 title="Laisser vide pour appliquer le seuil de réussite de la classe (50 % par défaut)"
                                                 className="w-20 px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-center dark:bg-gray-800 dark:border-gray-700 dark:text-white" />
+                                        </div>
+
+                                        {/* Objectifs évalués (P6) */}
+                                        <div className="pt-2">
+                                            <p className="text-sm text-gray-700 dark:text-gray-300 mb-1.5">Objectifs évalués :</p>
+                                            {objectiveGroups.length === 0 ? (
+                                                <p className="text-xs text-gray-400">
+                                                    Aucun objectif dans ce cours. Clic droit sur une partie ou un chapitre du sommaire → « Objectifs d&apos;apprentissage ».
+                                                </p>
+                                            ) : (
+                                                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                                                    {objectiveGroups.map(group => (
+                                                        <div key={group.key}>
+                                                            <p className={`text-[11px] font-semibold uppercase tracking-wide ${group.current ? 'text-[#99334C]' : 'text-gray-400'}`}>
+                                                                {group.label}
+                                                            </p>
+                                                            {group.objectives.map(o => (
+                                                                <label key={o.id} className="flex items-start gap-2 py-0.5 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={objectiveIds.includes(o.id)}
+                                                                        onChange={() => toggleObjective(o.id)}
+                                                                        className="mt-0.5 accent-[#99334C]"
+                                                                    />
+                                                                    <span>{o.label}</span>
+                                                                </label>
+                                                            ))}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </motion.div>

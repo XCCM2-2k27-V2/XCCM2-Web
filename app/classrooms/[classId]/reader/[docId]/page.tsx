@@ -9,6 +9,8 @@ import { useReaderState } from '@/app/book-reader/hooks/useReaderState';
 import { useExerciseProgress } from '@/app/book-reader/hooks/useExerciseProgress';
 import { useLinearNavigation } from '@/app/book-reader/hooks/useLinearNavigation';
 import { useActivityTracker } from '../hooks/useActivityTracker';
+import { useResumePosition } from '@/app/book-reader/hooks/useResumePosition';
+import LearningPathPanel from '@/app/book-reader/components/LearningPathPanel';
 
 // Specialized Classroom Components
 import ClassroomReaderHeader from '../components/ClassroomReaderHeader';
@@ -43,11 +45,12 @@ const ClassroomReaderPageContent = () => {
     const {
         exercises, submissions, submittingId,
         totalExercises, completedExercises, attemptedExercises, progressPercentage,
-        lockedIds,
+        lockedIds, pathProgress, pendingReviewCount,
         submitAnswer, getExercisesForGranule, getLatestSubmission, getSubmissionCount
     } = useExerciseProgress({
         projectId: data?.project?.pr_id,
-        structure: data?.structure
+        structure: data?.structure,
+        classroomId: classId,
     });
 
     // Build notionId → Exercise[] map for linear navigation
@@ -75,6 +78,15 @@ const ClassroomReaderPageContent = () => {
         docId,
         notionId: nav.currentItem?.type === 'notion' ? nav.currentItem.data.notion_id : null,
         enabled: Boolean(data),
+    });
+
+    // Parcours étudiant (P6) : reprendre à la dernière notion lue dans la classe
+    const { resumedNotionName, dismissResume } = useResumePosition({
+        classId,
+        docId,
+        playlist: nav.playlist,
+        currentIndex: nav.currentIndex,
+        goToId: nav.goToId,
     });
 
     // Sync activeSection with current step for AI context
@@ -214,6 +226,21 @@ const ClassroomReaderPageContent = () => {
                         nextStep={nav.nextStep}
                         prevStep={nav.prevStep}
                         exercisesByNotion={exercisesByNotion}
+                        learningPathSlot={
+                            <LearningPathPanel
+                                structure={data.structure}
+                                currentNotionId={
+                                    nav.currentItem?.type === 'notion' ? nav.currentItem.data.notion_id
+                                        : nav.currentItem?.type === 'exercises' ? nav.currentItem.notionId : null
+                                }
+                                progress={pathProgress}
+                                pendingReviewCount={pendingReviewCount}
+                                resumedNotionName={resumedNotionName}
+                                onDismissResume={dismissResume}
+                                onRestart={() => nav.goTo(0)}
+                                onGoToNotion={(id) => nav.goToId(id, 'notion')}
+                            />
+                        }
                     />
 
                     <StudentAIPanel

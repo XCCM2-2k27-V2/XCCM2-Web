@@ -9,6 +9,7 @@ import { useReaderState } from './hooks/useReaderState';
 import { useCollection } from './hooks/useCollection';
 import { useExerciseProgress } from './hooks/useExerciseProgress';
 import { useLinearNavigation } from './hooks/useLinearNavigation';
+import { useResumePosition } from './hooks/useResumePosition';
 
 // Components
 import ReaderHeader from './components/ReaderHeader';
@@ -74,7 +75,8 @@ const BookReaderPageContent = () => {
         submitAnswer, getExercisesForGranule, getLatestSubmission, getSubmissionCount
     } = useExerciseProgress({
         projectId: data?.project?.pr_id,
-        structure: data?.structure
+        structure: data?.structure,
+        classroomId: classId ?? undefined,
     });
 
     // Build notionId → Exercise[] map for linear navigation
@@ -95,6 +97,15 @@ const BookReaderPageContent = () => {
     }, [data?.structure, getExercisesForGranule]);
 
     const nav = useLinearNavigation(data?.structure || [], exercisesByNotion);
+
+    // Parcours étudiant (P6) : hors classe, la position de lecture est gardée dans le navigateur
+    useResumePosition({
+        classId,
+        docId,
+        playlist: nav.playlist,
+        currentIndex: nav.currentIndex,
+        goToId: nav.goToId,
+    });
 
     // Sync activeSection with current step for AI context
     useEffect(() => {

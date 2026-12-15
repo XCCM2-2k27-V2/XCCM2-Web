@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     Users, BookOpen, Copy, Check, ArrowLeft,
     Trash2, Loader2,
-    AlertCircle, School, X, Plus, BarChart3,
+    AlertCircle, School, X, Plus, BarChart3, ClipboardCheck,
     Megaphone, FileText, RefreshCw, Eye,
     TrendingUp,
 } from 'lucide-react';
@@ -267,6 +267,14 @@ const ClassroomDetailPage = () => {
 
                         {isTeacher && (
                             <div className="flex items-center gap-3">
+                                <TactileButton
+                                    variant="ghost"
+                                    className="!text-white !border-white/30 border hover:!bg-white/10"
+                                    leftIcon={<ClipboardCheck className="w-4 h-4" />}
+                                    onClick={() => router.push(`/classrooms/${classId}/submissions`)}
+                                >
+                                    Copies à corriger
+                                </TactileButton>
                                 <TactileButton
                                     variant="ghost"
                                     className="!text-white !border-white/30 border hover:!bg-white/10"

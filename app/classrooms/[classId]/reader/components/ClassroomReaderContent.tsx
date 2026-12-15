@@ -30,6 +30,8 @@ interface ClassroomReaderContentProps {
     nextStep: () => void;
     prevStep: () => void;
     exercisesByNotion: Record<string, any[]>;
+    /** Repères du parcours étudiant (P6), affichés au-dessus de l'étape en cours */
+    learningPathSlot?: React.ReactNode;
 }
 
 const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
@@ -37,7 +39,7 @@ const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
     exercises, submissions, submittingId, onSubmitAnswer,
     getExercisesForGranule, getLatestSubmission, getSubmissionCount, lockedIds = new Set(),
     playlist, currentIndex, currentItem, isFirst, isLast, progress, nextStep, prevStep,
-    exercisesByNotion
+    exercisesByNotion, learningPathSlot
 }) => {
     // Build the map: notionId → Exercise[] for external logic if needed, 
     // but here we use the playlist directly.
@@ -99,6 +101,8 @@ const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
                         </>
                     )}
                 </div>
+
+                {learningPathSlot}
 
                 {/* ═══ Step Content ═══ */}
                 <AnimatePresence mode="wait">

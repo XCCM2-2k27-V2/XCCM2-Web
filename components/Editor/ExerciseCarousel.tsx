@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, CheckCircle, Lock } from 'lucide-react';
 import { Exercise, Submission, SubmissionResult } from '@/services/exerciseService';
 import ExerciseBlock from '@/app/book-reader/components/ExerciseBlock';
+import { isSubmissionPassed } from '@/app/book-reader/hooks/useExerciseProgress';
 
 interface ExerciseCarouselProps {
   exercises: Exercise[];
@@ -33,13 +34,17 @@ const ExerciseCarousel: React.FC<ExerciseCarouselProps> = ({
     setActiveSlide(Math.max(0, Math.min(index, totalExos - 1)));
   };
 
+  // Réglage enregistré par l'éditeur : settings.isBlocking (« Bloquant pour la suite »)
   const isBlocking = (exo: Exercise): boolean => {
-    return (exo.settings as any)?.blocking === true;
+    const settings = exo.settings as any;
+    return settings?.isBlocking === true || settings?.blocking === true;
   };
 
+  // Franchi seulement si la dernière tentative est réussie selon le seuil (pas « note > 0 »,
+  // et pas une copie en attente de correction)
   const isCompleted = (exo: Exercise): boolean => {
     const sub = getLatestSubmission(exo.id);
-    return !!sub && (sub.score !== undefined && sub.score !== null ? sub.score > 0 : true);
+    return !!sub && isSubmissionPassed(sub);
   };
 
   // Can we navigate forward? Only blocked if the current exercise is blocking AND not completed

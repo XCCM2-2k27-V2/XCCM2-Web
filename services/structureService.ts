@@ -4,10 +4,17 @@ import pLimit from 'p-limit';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
+/** Objectif d'apprentissage d'une partie ou d'un chapitre (parcours étudiant, P6). */
+export interface LearningObjective {
+  id: string;
+  label: string;
+}
+
 export interface Part {
   part_id: string;
   part_title: string;
   part_intro?: string | null;
+  objectives?: LearningObjective[];
   part_number: number;
   parent_pr: string;
   chapters?: Chapter[];
@@ -17,6 +24,7 @@ export interface Chapter {
   chapter_id: string;
   chapter_title: string;
   chapter_intro?: string | null;
+  objectives?: LearningObjective[];
   chapter_number: number;
   parent_part: string;
   paragraphs?: Paragraph[];

@@ -49,6 +49,22 @@ export interface ExerciseSettings {
     /** Seuil de réussite propre à l'exercice, en % (absent ou null = seuil de la classe). */
     passThreshold?: number | null;
     timeLimit?: number; // en secondes
+    /** Objectifs d'apprentissage évalués (identifiants des objectifs de la partie ou du chapitre). */
+    objectiveIds?: string[];
+}
+
+/** État de correction d'une soumission (parcours étudiant, P6). */
+export type SubmissionStatus = 'AUTO_GRADED' | 'PENDING_REVIEW' | 'GRADED';
+
+/** Champs de notation calculés par l'API avec les règles partagées (isPassed). */
+export interface GradingFields {
+    status?: SubmissionStatus;
+    maxPoints?: number;
+    passThreshold?: number;
+    /** Note en % du barème ; null si en attente de correction. */
+    percent?: number | null;
+    /** Réussi selon le seuil ; null si en attente de correction. */
+    passed?: boolean | null;
 }
 
 export interface Exercise {
@@ -70,7 +86,7 @@ export interface Exercise {
     };
 }
 
-export interface Submission {
+export interface Submission extends GradingFields {
     id: string;
     exercise_id: string;
     student_id: string;
@@ -78,10 +94,13 @@ export interface Submission {
     score: number | null;
     feedback: string | null;
     submitted_at: string;
+    /** La note a été révisée par l'enseignant. */
+    revised?: boolean;
     exercise?: {
         id: string;
         type: ExerciseType;
         title: string;
+        settings?: ExerciseSettings | null;
     };
 }
 
@@ -93,7 +112,53 @@ export interface SubmissionResult {
         feedback: string | null;
         isAutoGraded: boolean;
         isPerfect: boolean;
+        status?: SubmissionStatus;
+        percent?: number | null;
+        passed?: boolean | null;
+        passThreshold?: number;
+        pendingReview?: boolean;
     };
+}
+
+/** Progression d'un étudiant sur un exercice (calculée par l'API). */
+export interface ExerciseProgress {
+    exercise_id: string;
+    title: string;
+    type: ExerciseType;
+    notion_id: string | null;
+    objectiveIds: string[];
+    isCheckpoint: boolean;
+    attempts: number;
+    bestPercent: number | null;
+    passed: boolean | null;
+    pending: boolean;
+    repeatedFailure: boolean;
+    checkpointCleared: boolean;
+}
+
+/** Progression d'un étudiant sur un cours : points d'étape et révisions recommandées. */
+export interface LearningPathProgress {
+    exercises: ExerciseProgress[];
+    notionsToReview: { notion_id: string; failedExerciseIds: string[] }[];
+    exercisesToReview: string[];
+}
+
+/** Soumission vue par l'enseignant dans la file de correction. */
+export interface ReviewSubmission extends Submission {
+    classroom_id: string | null;
+    ai_score: number | null;
+    ai_feedback: string | null;
+    reviewed_at: string | null;
+    grade_history: { score: number | null; feedback: string | null; status: SubmissionStatus | null; changed_at: string; reason: string | null }[];
+    exercise: {
+        id: string;
+        type: ExerciseType;
+        title: string;
+        description?: string | null;
+        parameters: any;
+        settings?: ExerciseSettings | null;
+    };
+    student: { user_id: string; firstname: string; lastname: string; email: string };
 }
 
 class ExerciseService {
@@ -187,10 +252,10 @@ class ExerciseService {
     /**
      * Soumettre une réponse à un exercice
      */
-    async submitAnswer(exerciseId: string, answers: any): Promise<SubmissionResult> {
+    async submitAnswer(exerciseId: string, answers: any, classroomId?: string): Promise<SubmissionResult> {
         const response = await authenticatedFetch(`${API_BASE_URL}/api/submissions`, {
             method: 'POST',
-            body: JSON.stringify({ exercise_id: exerciseId, answers }),
+            body: JSON.stringify({ exercise_id: exerciseId, answers, ...(classroomId && { classroom_id: classroomId }) }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Erreur lors de la soumission');
@@ -203,10 +268,24 @@ class ExerciseService {
     async getMySubmissions(filters?: {
         exercise_id?: string;
         project_id?: string;
+        classroom_id?: string;
     }): Promise<Submission[]> {
+        return (await this.getMyProgress(filters)).submissions;
+    }
+
+    /**
+     * Soumissions de l'étudiant connecté et, avec project_id, sa progression
+     * (points d'étape, notions à réviser). classroom_id applique le seuil de la classe.
+     */
+    async getMyProgress(filters?: {
+        exercise_id?: string;
+        project_id?: string;
+        classroom_id?: string;
+    }): Promise<{ submissions: Submission[]; progress: LearningPathProgress | null }> {
         const params = new URLSearchParams();
         if (filters?.exercise_id) params.set('exercise_id', filters.exercise_id);
         if (filters?.project_id) params.set('project_id', filters.project_id);
+        if (filters?.classroom_id) params.set('classroom_id', filters.classroom_id);
 
         const queryString = params.toString();
         const url = `${API_BASE_URL}/api/submissions${queryString ? `?${queryString}` : ''}`;
@@ -215,7 +294,44 @@ class ExerciseService {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Erreur');
         const raw = data.data?.submissions ?? data.data ?? [];
+        return {
+            submissions: Array.isArray(raw) ? raw : [],
+            progress: data.data?.progress ?? null,
+        };
+    }
+
+    /**
+     * File de correction de l'enseignant : soumissions des inscrits de la classe.
+     * @param review - pending (à corriger), graded (déjà notées) ou all
+     */
+    async getReviewQueue(classroomId: string, review: 'pending' | 'graded' | 'all' = 'pending'): Promise<ReviewSubmission[]> {
+        const params = new URLSearchParams({ classroom_id: classroomId, review });
+        const response = await authenticatedFetch(`${API_BASE_URL}/api/submissions?${params}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Erreur lors du chargement des copies');
+        const raw = data.data?.submissions ?? [];
         return Array.isArray(raw) ? raw : [];
+    }
+
+    /**
+     * Valide la note proposée par l'IA (accept_ai) ou fixe une note ; sur une copie déjà notée,
+     * c'est une révision (l'ancienne note est conservée).
+     */
+    async reviewSubmission(input: {
+        submission_id: string;
+        classroom_id?: string;
+        accept_ai?: boolean;
+        score?: number;
+        feedback?: string | null;
+        reason?: string;
+    }): Promise<{ submission: ReviewSubmission; revision: boolean }> {
+        const response = await authenticatedFetch(`${API_BASE_URL}/api/submissions`, {
+            method: 'PATCH',
+            body: JSON.stringify(input),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Erreur lors de la validation de la note');
+        return data.data;
     }
 
     /**
