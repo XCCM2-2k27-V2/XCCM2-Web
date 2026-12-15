@@ -506,6 +506,40 @@
             "Avance": "Advanced",
             "NA": "N/A"
         },
+        "searchLabel": "Search the library",
+        "clearSearch": "Clear search",
+        "filterLevel": "Filter by level",
+        "viewMode": "Display mode",
+        "viewGrid": "Grid view",
+        "viewList": "List view",
+        "readCourse": "Read the course",
+        "like": "Like",
+        "unlike": "Unlike",
+        "bookmark": "Add to bookmarks",
+        "unbookmark": "Remove from bookmarks",
+        "uncategorized": "Uncategorized",
+        "noDescription": "No description available.",
+        "downloadsCount": "{count, plural, one {# download} other {# downloads}}",
+        "viewsCount": "{count, plural, one {# view} other {# views}}",
+        "likesCount": "{count, plural, one {# like} other {# likes}}",
+        "downloadDone": "Download complete!",
+        "downloadSourceFailed": "Could not download the source file",
+        "downloadError": "Download error: {message}",
+        "unknownError": "Unknown error",
+        "likeLoginRequired": "Please sign in to like a course",
+        "likeError": "Could not save your like",
+        "fetchError": "Error while fetching the documents.",
+        "categories": {
+            "general": "General",
+            "computerScience": "Computer science",
+            "mathematics": "Mathematics",
+            "physics": "Physics",
+            "linguistics": "Linguistics",
+            "sciences": "Sciences",
+            "history": "History",
+            "economics": "Economics",
+            "law": "Law"
+        },
         "noCourseFound": "No course found",
         "noCourseFoundDesc": "Try with other keywords or come back soon!",
         "results": "{count} result{count, plural, =0 {} one {} other {s}}",
@@ -998,6 +1032,68 @@
                     "api": "Connect other tools",
                     "moodle-admin": "Set up Moodle"
                 }
+            }
+        }
+    },
+    "analytics": {
+        "title": "My Analytics",
+        "subtitle": "Overview of how your projects are performing",
+        "loadError": "Error while loading the analytics",
+        "stats": {
+            "totalProjects": "Total Projects",
+            "publishedDocuments": "Published Documents",
+            "totalViews": "Total Views",
+            "downloads": "Downloads",
+            "likes": "Likes",
+            "engagement": "Engagement"
+        },
+        "heatmap": {
+            "title": "Engagement Heatmap",
+            "formula": "Score = views + downloads ×2 + likes ×3",
+            "less": "Less",
+            "more": "More",
+            "top5": "Top 5 Projects by Engagement",
+            "cellLabel": "{name}: engagement score {score}"
+        },
+        "counts": {
+            "views": "{count, plural, one {# view} other {# views}}",
+            "downloads": "{count, plural, one {# download} other {# downloads}}",
+            "likes": "{count, plural, one {# like} other {# likes}}"
+        },
+        "table": {
+            "title": "Performance by Project",
+            "project": "Project",
+            "views": "Views",
+            "downloads": "Downloads",
+            "likes": "Likes",
+            "documents": "Documents",
+            "actions": "Actions",
+            "details": "Details",
+            "detailsFor": "for {name}",
+            "noCategory": "No category",
+            "empty": "No project found. Create your first project to see your analytics appear here."
+        },
+        "project": {
+            "notFound": "Project not found",
+            "backShort": "Back to analytics",
+            "back": "Back to Analytics",
+            "published": "Published",
+            "draft": "Draft",
+            "createdOn": "Created on {date}",
+            "uniqueViews": "{count, plural, one {# unique view} other {# unique views}}",
+            "topDocuments": "Most Popular Documents",
+            "noDocuments": "No published document for this project.",
+            "table": {
+                "document": "Document"
+            },
+            "stats": {
+                "views": "Views",
+                "downloads": "Downloads",
+                "likes": "Likes",
+                "comments": "Comments",
+                "parts": "Parts",
+                "chapters": "Chapters",
+                "documents": "Documents"
             }
         }
     },
