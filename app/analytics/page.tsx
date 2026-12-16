@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -20,7 +21,6 @@ import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { useTranslations, useLocale } from 'next-intl';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 interface ProjectStats {
     id: string;
@@ -158,7 +158,7 @@ export default function UserAnalyticsPage() {
 
     useEffect(() => {
         if (!user) {
-            router.push('/login');
+            router.push(PAGES.login);
             return;
         }
         fetchProjects();
@@ -168,7 +168,7 @@ export default function UserAnalyticsPage() {
         try {
             setLoading(true);
             const token = authService.getAuthToken();
-            const response = await fetch(`${API_BASE_URL}/api/user/projects`, {
+            const response = await fetch(apiUrl(API_ROUTES.user.projects), {
                 headers: { 'Authorization': `Bearer ${token}` },
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -263,7 +263,7 @@ export default function UserAnalyticsPage() {
                                         <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.documents}</td>
                                         <td className="px-6 py-4 text-right">
                                             <Link
-                                                href={`/analytics/project/${project.id}`}
+                                                href={PAGES.projectAnalytics(project.id)}
                                                 className="inline-flex items-center gap-2 text-[#99334C] hover:text-[#7a283d] font-bold transition-colors"
                                             >
                                                 {t('table.details')} <ArrowRight size={16} aria-hidden="true" />

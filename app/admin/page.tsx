@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -34,7 +35,7 @@ const AdminDashboard = () => {
         if (!isLoading) {
             if (!isAdmin) {
                 toast.error(t('accessDenied'));
-                router.push('/edit-home');
+                router.push(PAGES.editHome);
                 return;
             }
             fetchAdminStats();
@@ -88,7 +89,7 @@ const AdminDashboard = () => {
                     >
                         <Clock size={18} aria-hidden="true" />
                     </button>
-                    <Link href="/admin/analytics" className="px-6 py-3 bg-[#99334C] text-white rounded-xl font-bold text-[10px] uppercase tracking-widest hover:bg-[#7a283d] transition-all shadow-sm active:scale-95">
+                    <Link href={PAGES.adminAnalytics} className="px-6 py-3 bg-[#99334C] text-white rounded-xl font-bold text-[10px] uppercase tracking-widest hover:bg-[#7a283d] transition-all shadow-sm active:scale-95">
                         {t('detailedReports')}
                     </Link>
                 </div>
@@ -135,7 +136,7 @@ const AdminDashboard = () => {
                             <h2 className="text-xs font-bold text-gray-900 uppercase tracking-tight">{t('recentUsers')}</h2>
                             <p className="text-[9px] text-gray-400 font-bold uppercase">{t('newMembers')}</p>
                         </div>
-                        <Link href="/admin/users" aria-label={t('allUsers')} title={t('allUsers')} className="p-2 bg-white border border-gray-100 rounded-xl hover:bg-gray-50 text-gray-400 transition-all">
+                        <Link href={PAGES.adminUsers} aria-label={t('allUsers')} title={t('allUsers')} className="p-2 bg-white border border-gray-100 rounded-xl hover:bg-gray-50 text-gray-400 transition-all">
                             <ArrowRight size={16} aria-hidden="true" />
                         </Link>
                     </div>
@@ -167,7 +168,7 @@ const AdminDashboard = () => {
                             </h2>
                             <p className="text-[9px] text-gray-500 font-bold uppercase">{t('latestProjects')}</p>
                         </div>
-                        <Link href="/admin/projects" className="px-4 py-2 bg-white/5 hover:bg-white/10 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all glass-effect border border-white/10">
+                        <Link href={PAGES.adminProjects} className="px-4 py-2 bg-white/5 hover:bg-white/10 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all glass-effect border border-white/10">
                             {t('globalVolume')}
                         </Link>
                     </div>

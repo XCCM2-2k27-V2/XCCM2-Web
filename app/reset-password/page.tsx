@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState, useEffect, Suspense } from 'react';
 import { Lock, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -31,7 +32,7 @@ function ResetPasswordForm() {
                 </div>
                 <h1 className="text-2xl font-black text-gray-900 mb-2">{t('invalidTitle')}</h1>
                 <p className="text-gray-500 font-medium mb-8">{t('invalidBody')}</p>
-                <Link href="/forgot-password" className="text-[#99334C] font-black hover:underline text-sm">{t('requestNewLink')}</Link>
+                <Link href={PAGES.forgotPassword} className="text-[#99334C] font-black hover:underline text-sm">{t('requestNewLink')}</Link>
             </div>
         );
     }
@@ -52,7 +53,7 @@ function ResetPasswordForm() {
         setIsLoading(true);
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/reset-password`, {
+            const response = await fetch(apiUrl(API_ROUTES.auth.resetPassword), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token, password }),
@@ -63,7 +64,7 @@ function ResetPasswordForm() {
             if (response.ok) {
                 setIsSuccess(true);
                 toast.success(t('updated'));
-                setTimeout(() => router.push('/login'), 3000);
+                setTimeout(() => router.push(PAGES.login), 3000);
             } else {
                 toast.error(result.message || t('linkExpired'));
             }

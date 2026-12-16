@@ -1,6 +1,6 @@
 import { authenticatedFetch } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 
 export interface MarketplaceItem {
     id: string;
@@ -38,7 +38,7 @@ export const marketplaceService = {
             if (filters?.search) params.append('search', filters.search);
 
             const response = await authenticatedFetch(
-                `${API_BASE_URL}/api/marketplace?${params.toString()}`,
+                apiUrl(withQuery(API_ROUTES.marketplace.list, params.toString())),
                 {
                     method: 'GET'
                 }
@@ -73,7 +73,7 @@ export const marketplaceService = {
     }): Promise<MarketplaceItem> {
         try {
             const response = await authenticatedFetch(
-                `${API_BASE_URL}/api/marketplace`,
+                apiUrl(API_ROUTES.marketplace.list),
                 {
                     method: 'POST',
                     body: JSON.stringify(data)
@@ -99,7 +99,7 @@ export const marketplaceService = {
     async deleteItem(itemId: string): Promise<void> {
         try {
             const response = await authenticatedFetch(
-                `${API_BASE_URL}/api/marketplace/${itemId}`,
+                apiUrl(API_ROUTES.marketplace.item(itemId)),
                 {
                     method: 'DELETE'
                 }
@@ -121,7 +121,7 @@ export const marketplaceService = {
     async recordDownload(itemId: string): Promise<void> {
         try {
             await authenticatedFetch(
-                `${API_BASE_URL}/api/marketplace/${itemId}`,
+                apiUrl(API_ROUTES.marketplace.item(itemId)),
                 {
                     method: 'PATCH'
                 }

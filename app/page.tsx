@@ -1,4 +1,5 @@
 "use client";
+import { PAGES, withQuery } from '@/lib/routes';
 import React, { useState, useEffect } from 'react';
 import { BookOpen, Users, GraduationCap, Sparkles, FileText, Share2, Zap, Star, ArrowRight, Check, Router } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -62,17 +63,17 @@ const HomePage = () => {
   ];
 
   const goToEditor = () => {
-    if (lastProject) router.push(`/edit?projectName=${encodeURIComponent(lastProject)}`);
-    else if (user) router.push('/edit-home');
-    else router.push('/login');
+    if (lastProject) router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(lastProject)}`));
+    else if (user) router.push(PAGES.editHome);
+    else router.push(PAGES.login);
   }
 
   const goToHelp = () => {
-    router.push('/help');
+    router.push(PAGES.help);
   }
 
   const goToAbout = () => {
-    router.push('/about');
+    router.push(PAGES.about);
   }
 
   return (
@@ -184,7 +185,7 @@ const HomePage = () => {
 
                 <div className="flex flex-wrap gap-4">
                   <button
-                    onClick={() => router.push('/help#fonctionnalites')}
+                    onClick={() => router.push(`${PAGES.help}#fonctionnalites`)}
                     className="bg-[#99334C] text-white px-8 py-4 rounded-xl font-bold shadow-lg hover:shadow-[#99334C]/30 transition-all flex items-center gap-2">
                     {t('hero.discoverFeatures')} <Zap className="w-5 h-5" />
                   </button>
@@ -329,7 +330,7 @@ const HomePage = () => {
                   {t('ctaBlock.primary')} <ArrowRight className="w-5 h-5" />
                 </button>
                 <button
-                  onClick={() => router.push('/demo')}
+                  onClick={() => router.push(PAGES.demo)}
                   className="border-2 border-white text-white px-8 py-4 rounded-xl font-bold hover:bg-white/10 transition-all">
                   {t('ctaBlock.demo')}
                 </button>

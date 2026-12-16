@@ -1,5 +1,6 @@
 "use client";
 
+import { API_ROUTES, API_BASE_URL, apiUrl } from '@/lib/routes';
 import React from 'react';
 import { Award, UserPlus, Users, BookOpen, Star, Trophy, Eye } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -9,13 +10,10 @@ const CreatorsPage = () => {
     const [creators, setCreators] = React.useState<any[]>([]);
     const [isLoading, setIsLoading] = React.useState(true);
 
-    // Define API URL with fallback
-    const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-
     React.useEffect(() => {
         const fetchCreators = async () => {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/creators/top`);
+                const response = await fetch(apiUrl(API_ROUTES.creatorsTop));
                 const data = await response.json();
                 if (data.success) {
                     setCreators(data.data);

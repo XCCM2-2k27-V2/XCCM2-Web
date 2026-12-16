@@ -1,4 +1,5 @@
 // lib/apiHelper.ts
+import { API_ROUTES } from '@/lib/routes';
 
 /**
  * Récupère le token d'authentification depuis les cookies
@@ -52,7 +53,7 @@ export async function authenticatedFetch(url: string, options: RequestInit = {})
   // Détection globale de l'expiration du token
   if (response.status === 401 && typeof window !== 'undefined') {
     // Éviter les boucles si on est déjà en train de vérifier l'auth ou de se déconnecter
-    if (!url.includes('/api/auth/me') && !url.includes('/api/auth/logout')) {
+    if (!url.includes(API_ROUTES.auth.me) && !url.includes(API_ROUTES.auth.logout)) {
       console.warn("🔒 Session expirée détectée via 401. Notification globale envoyée.");
       window.dispatchEvent(new CustomEvent('xccm2:auth-expired'));
     }

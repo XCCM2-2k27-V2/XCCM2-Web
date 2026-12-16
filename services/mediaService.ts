@@ -1,6 +1,6 @@
 import { authService } from '@/services/authService';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
+import { API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 
 export type MediaKind = 'video' | 'audio';
 
@@ -37,7 +37,7 @@ export async function uploadMediaFile(file: File, kind: MediaKind): Promise<stri
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch(`${API_BASE_URL}/api/upload?type=media`, {
+    const response = await fetch(apiUrl(withQuery(API_ROUTES.upload, 'type=media')), {
         method: 'POST',
         headers: {
             Authorization: `Bearer ${authService.getAuthToken() || ''}`,

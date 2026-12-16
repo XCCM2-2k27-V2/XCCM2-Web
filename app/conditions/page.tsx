@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React from 'react';
 import { FileText, CheckCircle, XCircle, AlertTriangle, Scale, UserCheck, BookOpen, Shield } from 'lucide-react';
 
@@ -296,13 +297,13 @@ const ConditionsPage = () => {
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <a
-                  href="/about#contact"
+                  href={`${PAGES.about}#contact`}
                   className="bg-white text-[#99334C] px-6 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all hover:scale-105"
                 >
                   Nous contacter
                 </a>
                 <a
-                  href="/confidentialite"
+                  href={PAGES.privacy}
                   className="bg-white/20 backdrop-blur-sm text-white px-6 py-3 rounded-xl font-bold hover:bg-white/30 transition-all"
                 >
                   Politique de confidentialité

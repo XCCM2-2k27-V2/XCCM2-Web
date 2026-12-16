@@ -1,4 +1,5 @@
 "use client";
+import { PAGES, withQuery } from '@/lib/routes';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus,
@@ -141,7 +142,7 @@ const EditHomePage = () => {
       setShowCreateModal(false);
       setShowOverwriteModal(false);
       setNewProjectName('');
-      router.push(`/edit?projectName=${encodeURIComponent(newProject.pr_name)}`);
+      router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(newProject.pr_name)}`));
     } catch (err: any) {
       // Le service signale « projet déjà existant » par un message contenant 409 / « déjà » (voir module 11 :
       // ce repérage par texte est fragile si les messages de l'API changent ou sont traduits).
@@ -217,7 +218,7 @@ const EditHomePage = () => {
       }
 
       toast.success(t('templateCreated'));
-      router.push(`/edit?projectName=${encodeURIComponent(newProject.pr_name)}`);
+      router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(newProject.pr_name)}`));
 
     } catch (error: any) {
       console.error("Error creating template project:", error);
@@ -374,7 +375,7 @@ const EditHomePage = () => {
 
   // --- Navigation ---
   const handleOpenEditor = (projectName: string) => {
-    router.push(`/edit?projectName=${encodeURIComponent(projectName)}`);
+    router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(projectName)}`));
   };
 
   const formatDate = (dateString: string) => {
@@ -436,7 +437,7 @@ const EditHomePage = () => {
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-3xl font-bold text-gray-900 dark:text-white">{t('templatesTitle')}</h2>
             <Link
-              href="/templates"
+              href={PAGES.templates}
               className="group flex items-center gap-2 text-[#99334C] font-semibold hover:text-[#7a283d] transition-colors"
             >
               {t('seeMore')}

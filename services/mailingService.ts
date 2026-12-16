@@ -1,6 +1,6 @@
 // services/mailingService.ts
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface ContactData {
     name: string;
@@ -16,7 +16,7 @@ class MailingService {
      */
     async subscribeNewsletter(email: string): Promise<any> {
         try {
-            const response = await fetch(`${API_BASE_URL}/api/newsletter/subscribe`, {
+            const response = await fetch(apiUrl(API_ROUTES.newsletterSubscribe), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -42,7 +42,7 @@ class MailingService {
      */
     async sendContact(data: ContactData): Promise<any> {
         try {
-            const response = await fetch(`${API_BASE_URL}/api/contact`, {
+            const response = await fetch(apiUrl(API_ROUTES.contact), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -51,13 +52,11 @@ const SettingsPage = () => {
   const languageRef = useRef<Language>(language);
   languageRef.current = language;
 
-  const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-
   // Chargement des paramètres initiaux
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/user/settings`, {
+        const response = await fetch(apiUrl(API_ROUTES.user.settings), {
           headers: getAuthHeaders(),
         });
         if (response.ok) {
@@ -82,7 +81,7 @@ const SettingsPage = () => {
     };
 
     fetchSettings();
-  }, [API_BASE_URL]);
+  }, []);
 
   // États pour les paramètres
   const [settings, setSettings] = useState({
@@ -150,7 +149,7 @@ const SettingsPage = () => {
       }
 
       // ✅ Appel API pour sauvegarder les paramètres
-      const response = await fetch(`${API_BASE_URL}/api/user/settings`, {
+      const response = await fetch(apiUrl(API_ROUTES.user.settings), {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify(settings),
@@ -185,7 +184,7 @@ const SettingsPage = () => {
     setSuccess('');
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/user/password`, {
+      const response = await fetch(apiUrl(API_ROUTES.user.password), {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -210,7 +209,7 @@ const SettingsPage = () => {
 
   const handleDeleteAccount = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/user/account`, {
+      const response = await fetch(apiUrl(API_ROUTES.user.account), {
         method: 'DELETE',
         headers: getAuthHeaders(),
       });
@@ -220,14 +219,14 @@ const SettingsPage = () => {
       }
 
       await logout();
-      router.push('/');
+      router.push(PAGES.home);
     } catch (err: any) {
       setError(err.message || t('messages.deleteFailed'));
     }
   };
 
   if (!user) {
-    router.push('/login');
+    router.push(PAGES.login);
     return null;
   }
 
