@@ -38,6 +38,7 @@ import { renderBlockContent } from '@/utils/block-renderer';
 import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useNotionMentionReading } from '@/lib/notionMentions';
+import { sanitizeHtml, escapeHtml } from '@/lib/sanitizeHtml';
 import { PAGES } from '@/lib/routes';
 
 const MENTION_TARGET_HIGHLIGHT_MS = 1600;
@@ -735,7 +736,7 @@ const PreviewPage = () => {
             <div class="page title-page">
                 <div class="title-bar"></div>
                 ${coverImageUrl ? `<img src="${coverImageUrl}" style="max-width: 100%; max-height: 300px; object-fit: contain; margin-bottom: 32px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);" />` : ''}
-                <h1>${projectName?.toUpperCase() || 'DOCUMENT'}</h1>
+                <h1>${escapeHtml(projectName?.toUpperCase() || 'DOCUMENT')}</h1>
                 <p class="subtitle">Document de Composition</p>
                 <div class="title-footer">
                     <div class="icon-circle">${coverImageUrl ? '�️' : '�📄'}</div>
@@ -753,11 +754,11 @@ const PreviewPage = () => {
                     <div class="toc-list">
                         ${structure.map((part, pIdx) => `
                             <div class="toc-item-part">
-                                <a href="#part-${pIdx}" class="toc-link">Partie ${pIdx + 1}: ${part.part_title}</a>
+                                <a href="#part-${pIdx}" class="toc-link">Partie ${pIdx + 1}: ${escapeHtml(part.part_title || '')}</a>
                             </div>
                             ${part.chapters?.map((chap, cIdx) => `
                                 <div class="toc-item-chapter">
-                                    <a href="#part-${pIdx}-chap-${cIdx}" class="toc-link">${chap.chapter_title}</a>
+                                    <a href="#part-${pIdx}-chap-${cIdx}" class="toc-link">${escapeHtml(chap.chapter_title || '')}</a>
                                 </div>
                             `).join('') || ''}
                         `).join('')}
@@ -779,7 +780,7 @@ const PreviewPage = () => {
                 bodyContent += `
                     <div class="part-header">
                         <span class="part-label">Partie ${partIndex + 1}</span>
-                        <h2>${part.part_title}</h2>
+                        <h2>${escapeHtml(part.part_title || '')}</h2>
                     </div>
                 `;
 
@@ -791,7 +792,7 @@ const PreviewPage = () => {
                     bodyContent += `
                         <h3 id="part-${partIndex}-chap-${chapIndex}">
                             <span class="chapter-number">#</span>
-                            ${chapter.chapter_title}
+                            ${escapeHtml(chapter.chapter_title || '')}
                         </h3>
                         <div class="chapter-content">
                     `;
@@ -800,15 +801,15 @@ const PreviewPage = () => {
                         bodyContent += `
                             <div class="paragraph">
                                 <h4>
-                                    ${para.para_name}
+                                    ${escapeHtml(para.para_name || '')}
                                 </h4>
                         `;
 
                         para.notions?.forEach((notion: any) => {
                             if (notion.notion_name) {
-                                bodyContent += `<h5>${notion.notion_name}</h5>`;
+                                bodyContent += `<h5>${escapeHtml(notion.notion_name || '')}</h5>`;
                             }
-                            bodyContent += `<div class="notion-content">${renderBlockContent(notion.notion_content || '')}</div>`;
+                            bodyContent += `<div class="notion-content">${sanitizeHtml(renderBlockContent(notion.notion_content || ''))}</div>`;
                         });
 
                         bodyContent += `</div>`;
@@ -829,7 +830,7 @@ const PreviewPage = () => {
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 ${css}
             </head>
-            <body>${bodyContent}</body>
+            <body>${sanitizeHtml(bodyContent)}</body>
             </html>
         `;
     };
@@ -1433,7 +1434,7 @@ const PreviewPage = () => {
                                 <div
                                     className="mb-12 text-lg text-gray-600 leading-relaxed italic border-l-4 border-[#99334C]/20 pl-6"
                                     style={getStyleObject(projectData?.styles?.part?.intro)}
-                                    dangerouslySetInnerHTML={{ __html: part.part_intro }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(part.part_intro) }}
                                 />
                             )}
 
@@ -1489,7 +1490,7 @@ const PreviewPage = () => {
                                                                     className="text-gray-700 leading-relaxed prose prose-lg max-w-none [&_p]:mb-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_li]:mb-1 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-200 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_a]:text-[#99334C] [&_a]:underline hover:[&_a]:text-[#7a283d]"
                                                                     style={{ fontSize: '1.125rem', lineHeight: '1.8' }}
                                                                     onClick={handleMentionClick}
-                                                                    dangerouslySetInnerHTML={{ __html: annotateMentions(renderBlockContent(notion.notion_content)) }}
+                                                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(annotateMentions(renderBlockContent(notion.notion_content))) }}
                                                                 />
                                                             </div>
                                                         ))}

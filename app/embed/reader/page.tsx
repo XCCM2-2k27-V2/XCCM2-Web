@@ -23,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import ExerciseCarousel from '@/components/Editor/ExerciseCarousel';
 import CommentsPanel, { CommentAnchor } from '@/components/Editor/Panels/CommentsPanel';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 
 type GranuleType = 'part' | 'chapter' | 'paragraph' | 'notion';
 
@@ -316,7 +317,7 @@ function EmbeddedReader() {
 
               <p className="text-xs text-gray-400 mb-1">{item.breadcrumb}</p>
               <h2 className="text-2xl font-bold text-gray-900 mb-6">{item.title}</h2>
-              <div className="prose prose-gray max-w-none" style={{ lineHeight: 1.75 }} dangerouslySetInnerHTML={{ __html: item.html }} />
+              <div className="prose prose-gray max-w-none" style={{ lineHeight: 1.75 }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.html) }} />
 
               {currentExercises.length > 0 && (
                 <section className="mt-10">

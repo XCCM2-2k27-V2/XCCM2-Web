@@ -6,6 +6,7 @@ import { granuleRevisionService, GranuleRevision, RevisionAuthor } from "@/servi
 import { AuthorshipView } from "@/components/Editor/AuthorshipView";
 import { htmlToTokens, matchTokens, BLOCK_BREAK } from "@/lib/authorship";
 import { wordDiff } from "@/lib/editorContentUtils";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
 export function DiffView({ before, after }: { before: string; after: string }) {
     const tokens = wordDiff(before, after);
@@ -268,7 +269,7 @@ export function NotionHistoryPanel({
                                         </p>
                                         <div
                                             className="text-xs text-gray-700 dark:text-gray-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/30 rounded-lg p-3 max-h-48 overflow-y-auto prose prose-xs dark:prose-invert"
-                                            dangerouslySetInnerHTML={{ __html: selected.content_before || "<em>Vide</em>" }}
+                                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(selected.content_before) || "<em>Vide</em>" }}
                                         />
                                     </div>
                                     <div>
@@ -277,7 +278,7 @@ export function NotionHistoryPanel({
                                         </p>
                                         <div
                                             className="text-xs text-gray-700 dark:text-gray-300 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900/30 rounded-lg p-3 max-h-48 overflow-y-auto prose prose-xs dark:prose-invert"
-                                            dangerouslySetInnerHTML={{ __html: selected.content_after || "<em>Vide</em>" }}
+                                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(selected.content_after) || "<em>Vide</em>" }}
                                         />
                                     </div>
                                 </div>

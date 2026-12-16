@@ -7,6 +7,7 @@ import { Exercise, Submission, SubmissionResult } from '@/services/exerciseServi
 import { useLinearNavigation } from '@/app/book-reader/hooks/useLinearNavigation';
 import ExerciseCarousel from '@/components/Editor/ExerciseCarousel';
 import { useNotionMentionReading } from '@/lib/notionMentions';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 
 const NO_LOCKED_IDS: Set<string> = new Set(); // jamais modifié
 
@@ -54,7 +55,7 @@ const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
         structure, lockedIds, onNavigate: navigateToNotion,
     });
     const notionHtml = useMemo(
-        () => (currentItem?.type === 'notion' ? annotate(currentItem.data.notion_content) : ''),
+        () => (currentItem?.type === 'notion' ? sanitizeHtml(annotate(currentItem.data.notion_content)) : ''),
         [currentItem, annotate]
     );
 
