@@ -38,6 +38,8 @@ interface ReaderContentProps {
     nextStep: () => void;
     prevStep: () => void;
     exercisesByNotion: Record<string, any[]>;
+    /** Repères du parcours étudiant (P6), affichés au-dessus de l'étape en cours */
+    learningPathSlot?: React.ReactNode;
 }
 
 const ReaderContent: React.FC<ReaderContentProps> = ({
@@ -45,7 +47,8 @@ const ReaderContent: React.FC<ReaderContentProps> = ({
     exercises, submissions, submittingId, onSubmitAnswer,
     getExercisesForGranule, getLatestSubmission, getSubmissionCount, lockedIds = NO_LOCKED_IDS,
     onNavigateToNotion,
-    playlist, currentIndex, currentItem, isFirst, isLast, progress, nextStep, prevStep, exercisesByNotion
+    playlist, currentIndex, currentItem, isFirst, isLast, progress, nextStep, prevStep, exercisesByNotion,
+    learningPathSlot
 }) => {
     // Mentions de notions : ouvrir la notion visée (ou expliquer pourquoi c'est impossible)
     const navigateToNotion = useCallback((notionId: string) => {
@@ -100,6 +103,8 @@ const ReaderContent: React.FC<ReaderContentProps> = ({
                         </>
                     )}
                 </div>
+
+                {learningPathSlot}
 
                 {/* Step content */}
                 <AnimatePresence mode="wait">

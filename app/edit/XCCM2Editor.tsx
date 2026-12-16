@@ -551,6 +551,12 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
               <TableOfContents
                 projectName={projectName || ''}
                 structure={structure}
+                onObjectivesSaved={(type, id, objectives) => {
+                  setStructure(prev => prev.map(part => {
+                    if (type === 'part') return part.part_id === id ? { ...part, objectives } : part;
+                    return { ...part, chapters: part.chapters?.map(ch => ch.chapter_id === id ? { ...ch, objectives } : ch) };
+                  }));
+                }}
                 width={sidebar.width}
                 onSelectNotion={(ctx) => selectFromToc('notion', ctx.notion?.notion_id)}
                 onSelectPart={(ctx) => selectFromToc('part', ctx.part?.part_id)}

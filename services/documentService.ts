@@ -1,7 +1,7 @@
 // services/documentService.ts
 import { authenticatedFetch } from '@/lib/apiHelper';
+import { apiUrl, API_ROUTES, withQuery } from '@/lib/routes';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
 export interface Document {
   doc_id: string;
@@ -45,6 +45,8 @@ export interface Part {
   part_title: string;
   part_number: number;
   part_intro?: string;
+  /** Objectifs d'apprentissage de la partie (P6) */
+  objectives?: { id: string; label: string }[];
   chapters: Chapter[];
 }
 
@@ -52,6 +54,8 @@ export interface Chapter {
   chapter_id: string;
   chapter_title: string;
   chapter_number: number;
+  /** Objectifs d'apprentissage du chapitre (P6) */
+  objectives?: { id: string; label: string }[];
   paragraphs: Paragraph[];
 }
 
@@ -73,7 +77,7 @@ class DocumentService {
   async getPublishedDocuments(page: number = 1, limit: number = 20): Promise<{ documents: Document[], hasMore: boolean }> {
     try {
       const response = await authenticatedFetch(
-        `${API_BASE_URL}/api/documents?page=${page}&limit=${limit}`,
+        apiUrl(withQuery(API_ROUTES.documents.list, `page=${page}&limit=${limit}`)),
         {
           method: 'GET'
         }
@@ -99,7 +103,7 @@ class DocumentService {
   async getDocumentById(docId: string): Promise<DocumentWithStructure> {
     try {
       const response = await authenticatedFetch(
-        `${API_BASE_URL}/api/documents/${docId}`,
+        apiUrl(API_ROUTES.documents.detail(docId)),
         {
           method: 'GET'
         }
@@ -120,7 +124,7 @@ class DocumentService {
   async downloadDocument(docId: string): Promise<{ url: string; doc_name: string }> {
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/documents/${docId}/download`,
+        apiUrl(API_ROUTES.documents.download(docId)),
         {
           method: 'POST',
           headers: {
@@ -144,7 +148,7 @@ class DocumentService {
   async toggleLike(docId: string): Promise<{ likes: number, isLiked: boolean }> {
     try {
       const response = await authenticatedFetch(
-        `${API_BASE_URL}/api/documents/${docId}/like`,
+        apiUrl(API_ROUTES.documents.like(docId)),
         {
           method: 'POST'
         }
@@ -165,7 +169,7 @@ class DocumentService {
   async getMyPublishedDocuments(): Promise<{ documents: Document[] }> {
     try {
       const response = await authenticatedFetch(
-        `${API_BASE_URL}/api/documents/me`,
+        apiUrl(API_ROUTES.documents.me),
         {
           method: 'GET'
         }
@@ -188,7 +192,7 @@ class DocumentService {
   async unpublishDocument(docId: string): Promise<boolean> {
     try {
       const response = await authenticatedFetch(
-        `${API_BASE_URL}/api/documents/${docId}`,
+        apiUrl(API_ROUTES.documents.detail(docId)),
         {
           method: 'DELETE'
         }

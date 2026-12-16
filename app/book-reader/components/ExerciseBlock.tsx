@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     CircleDot, CheckSquare, Type, Brain, Code2, PuzzleIcon,
     ChevronDown, ChevronUp, Check, X, Loader2, Send,
-    Award, RefreshCw, AlertCircle
+    Award, RefreshCw, AlertCircle, Hourglass
 } from 'lucide-react';
 import { Exercise, Submission, SubmissionResult, ExerciseType } from '@/services/exerciseService';
 
@@ -34,6 +35,7 @@ interface ExerciseBlockProps {
 const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
     exercise, submission, isSubmitting, submissionCount = 0, onSubmit
 }) => {
+    const tLp = useTranslations('learningPath.exercise');
     const [isExpanded, setIsExpanded] = useState(!submission);
     const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
 
@@ -44,6 +46,15 @@ const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
     const hasSubmitted = !!submission || !!lastResult;
     const isPerfect = (submission?.score !== null && submission?.score !== undefined && submission.score >= (settings.points || 10)) || 
                       (lastResult?.result?.isPerfect);
+
+    // État de correction (P6) : la dernière réponse envoyée l'emporte sur la soumission chargée
+    const status = lastResult?.result?.status ?? submission?.status;
+    const isPendingReview = status === 'PENDING_REVIEW';
+    const passed = lastResult ? lastResult.result.passed : submission?.passed;
+    const isPassed = passed === true || (passed === undefined && !!isPerfect);
+    const percent = lastResult ? lastResult.result.percent : submission?.percent;
+    const passThreshold = lastResult?.result?.passThreshold ?? submission?.passThreshold;
+    const isRevised = !lastResult && !!submission?.revised;
 
     const maxAttempts = settings.maxAttempts || 0;
     const isMaxAttemptsReached = maxAttempts > 0 && submissionCount >= maxAttempts;
@@ -58,7 +69,8 @@ const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
 
     return (
         <div className={`my-6 rounded-2xl border-2 overflow-hidden transition-all ${
-            isPerfect ? 'border-green-300 bg-green-50/50' :
+            isPassed ? 'border-green-300 bg-green-50/50' :
+            isPendingReview ? 'border-indigo-200 bg-indigo-50/30' :
             hasSubmitted ? 'border-amber-200 bg-amber-50/20' :
             `${config.borderColor} ${config.bgColor}/30`
         }`}>
@@ -82,12 +94,17 @@ const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
                             Tentatives : {submissionCount} / {maxAttempts}
                         </span>
                     )}
-                    {isPerfect && (
+                    {isPassed && (
                         <span className="flex items-center gap-1 text-xs font-bold text-green-600 bg-green-100 px-2 py-1 rounded-full">
                             <Award className="w-3 h-3" /> Réussi
                         </span>
                     )}
-                    {hasSubmitted && !isPerfect && (
+                    {isPendingReview && (
+                        <span className="flex items-center gap-1 text-xs font-bold text-indigo-600 bg-indigo-100 px-2 py-1 rounded-full">
+                            <Hourglass className="w-3 h-3" aria-hidden="true" /> {tLp('pendingBadge')}
+                        </span>
+                    )}
+                    {hasSubmitted && !isPassed && !isPendingReview && (
                         <span className="flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-100 px-2 py-1 rounded-full">
                             <RefreshCw className="w-3 h-3" /> {isMaxAttemptsReached ? 'Terminé' : 'Tenté'}
                         </span>
@@ -114,16 +131,32 @@ const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
                     {/* Last result feedback */}
                     {(lastResult || submission) && (
                         <div className={`mt-4 p-3 rounded-xl text-sm ${
-                            (lastResult?.result?.isPerfect || isPerfect)
+                            isPassed
                                 ? 'bg-green-100 text-green-800 border border-green-200'
-                                : 'bg-amber-100 text-amber-800 border border-amber-200'
+                                : isPendingReview
+                                    ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+                                    : 'bg-amber-100 text-amber-800 border border-amber-200'
                         }`}>
                             <p className="font-medium">
                                 {lastResult?.result?.feedback || submission?.feedback || ''}
                             </p>
-                            {(lastResult?.result?.score !== null && lastResult?.result?.score !== undefined) && (
+                            {isPendingReview && (
+                                <p className="text-xs mt-1 opacity-80">
+                                    {tLp('pendingHint')}
+                                </p>
+                            )}
+                            {(lastResult?.result?.score !== null && lastResult?.result?.score !== undefined) ? (
                                 <p className="text-xs mt-1 opacity-70">
                                     Score : {lastResult.result.score}/{lastResult.result.maxPoints}
+                                    {percent !== null && percent !== undefined && ` (${percent} %)`}
+                                    {passThreshold !== undefined && ` · ${tLp('threshold', { threshold: passThreshold })}`}
+                                </p>
+                            ) : (!lastResult && submission?.score !== null && submission?.score !== undefined) && (
+                                <p className="text-xs mt-1 opacity-70">
+                                    Score : {submission.score}/{submission.maxPoints ?? settings.points ?? 10}
+                                    {percent !== null && percent !== undefined && ` (${percent} %)`}
+                                    {passThreshold !== undefined && ` · ${tLp('threshold', { threshold: passThreshold })}`}
+                                    {isRevised && ` · ${tLp('revised')}`}
                                 </p>
                             )}
                         </div>

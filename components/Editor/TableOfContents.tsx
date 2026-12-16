@@ -14,10 +14,11 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Folder, GripVertical, Search, X } from 'lucide-react';
-import { Part, Notion } from '@/services/structureService';
+import { Part, Notion, LearningObjective } from '@/services/structureService';
 import { Language } from '@/services/locales';
 import { useTranslations } from 'next-intl';
 import ContextMenu from './ContextMenu';
+import ObjectivesDialog from './ObjectivesDialog';
 import RichTooltip from '../UI/RichTooltip';
 import { useOptimisticUpdate } from '@/hooks/useOptimisticUpdate';
 import { usePrefetch } from '@/hooks/usePrefetch';
@@ -71,6 +72,8 @@ interface TableOfContentsProps {
   onExternalDrop?: (granule: any, targetType?: string, targetId?: string, targetParentId?: string | null) => Promise<void>;
   onDelete?: (type: TocItemType, id: string) => Promise<void>;
   onPublishToMarketplace?: (type: string, id: string, title: string) => void;
+  /** Objectifs d'une partie ou d'un chapitre enregistrés : mettre à jour la structure locale (P6) */
+  onObjectivesSaved?: (type: 'part' | 'chapter', id: string, objectives: LearningObjective[]) => void;
   language?: Language;
   width?: number;
   isNotionOpen?: boolean;
@@ -111,6 +114,7 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({
   onExternalDrop,
   onDelete,
   onPublishToMarketplace,
+  onObjectivesSaved,
   width = 320,
   pulsingId = null,
   pendingGranule = null,
@@ -123,6 +127,24 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ isOpen: false, x: 0, y: 0 });
+
+  // Objectifs d'apprentissage (P6) : partie ou chapitre en cours d'édition
+  const [objectivesTarget, setObjectivesTarget] = useState<{ type: 'part' | 'chapter'; id: string; title: string; objectives: LearningObjective[] } | null>(null);
+
+  const openObjectives = (type: 'part' | 'chapter', id: string) => {
+    if (type === 'part') {
+      const part = structure.find(p => p.part_id === id);
+      if (part) setObjectivesTarget({ type, id, title: part.part_title, objectives: part.objectives ?? [] });
+      return;
+    }
+    for (const p of structure) {
+      const chap = p.chapters?.find(c => c.chapter_id === id);
+      if (chap) {
+        setObjectivesTarget({ type, id, title: chap.chapter_title, objectives: chap.objectives ?? [] });
+        return;
+      }
+    }
+  };
   const isSubmitting = useRef(false);
 
   // Structure affichée : mise à jour tout de suite, annulée si le serveur refuse
@@ -642,8 +664,20 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({
             onPublishToMarketplace(contextMenu.type, contextMenu.id, titleOf(contextMenu.type, contextMenu.id));
           }
         }}
+        onEditObjectives={(contextMenu.type === 'part' || contextMenu.type === 'chapter') ? () => {
+          if (contextMenu.id && (contextMenu.type === 'part' || contextMenu.type === 'chapter')) openObjectives(contextMenu.type, contextMenu.id);
+        } : undefined}
         onDelete={handleContextMenuDelete}
         onClose={() => setContextMenu(prev => ({ ...prev, isOpen: false }))}
+      />
+
+      <ObjectivesDialog
+        isOpen={!!objectivesTarget}
+        onClose={() => setObjectivesTarget(null)}
+        projectName={projectName}
+        granule={objectivesTarget}
+        initialObjectives={objectivesTarget?.objectives ?? []}
+        onSaved={onObjectivesSaved}
       />
     </div>
   );

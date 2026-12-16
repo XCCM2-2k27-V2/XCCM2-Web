@@ -6,16 +6,27 @@ import {
     Exercise,
     Submission,
     SubmissionResult,
+    LearningPathProgress,
 } from '@/services/exerciseService';
 
 interface UseExerciseProgressProps {
     projectId?: string;
     structure?: any[];
+    /** Classe de lecture : seuil de réussite de la classe et correction par l'enseignant (P6). */
+    classroomId?: string;
 }
 
-export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgressProps) => {
+/**
+ * Une soumission est réussie selon l'API (isPassed : barème et seuil de réussite).
+ * Repli pour une réponse d'une ancienne API sans `passed` : note > 0.
+ */
+export const isSubmissionPassed = (s: Submission): boolean =>
+    s.passed !== undefined ? s.passed === true : (s.score !== null && s.score > 0);
+
+export const useExerciseProgress = ({ projectId, structure, classroomId }: UseExerciseProgressProps) => {
     const [exercises, setExercises] = useState<Exercise[]>([]);
     const [submissions, setSubmissions] = useState<Submission[]>([]);
+    const [pathProgress, setPathProgress] = useState<LearningPathProgress | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [submittingId, setSubmittingId] = useState<string | null>(null);
 
@@ -24,10 +35,12 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
         if (!projectId) return;
         setIsLoading(true);
         try {
-            const [exs, subs] = await Promise.all([
+            const [exs, mine] = await Promise.all([
                 exerciseService.getProjectExercises(projectId),
-                exerciseService.getMySubmissions({ project_id: projectId }),
+                exerciseService.getMyProgress({ project_id: projectId, classroom_id: classroomId }),
             ]);
+            const subs = mine.submissions;
+            setPathProgress(mine.progress);
             // Extract embedded exercises from structure as fallback
             const embeddedExercises: Exercise[] = [];
             if (structure) {
@@ -60,17 +73,30 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
         } finally {
             setIsLoading(false);
         }
-    }, [projectId]);
+    }, [projectId, classroomId]);
 
     useEffect(() => { fetchData(); }, [fetchData]);
+
+    // Recharge seulement la progression (notions à réviser) après une réponse
+    const refreshProgress = useCallback(async () => {
+        if (!projectId) return;
+        try {
+            const mine = await exerciseService.getMyProgress({ project_id: projectId, classroom_id: classroomId });
+            setSubmissions(mine.submissions);
+            setPathProgress(mine.progress);
+        } catch (err) {
+            console.error('Error refreshing progress:', err);
+        }
+    }, [projectId, classroomId]);
 
     // Submit an answer to an exercise
     const submitAnswer = async (exerciseId: string, answers: any): Promise<SubmissionResult | null> => {
         setSubmittingId(exerciseId);
         try {
-            const result = await exerciseService.submitAnswer(exerciseId, answers);
+            const result = await exerciseService.submitAnswer(exerciseId, answers, classroomId);
             // Add the submission to local state
             setSubmissions(prev => [result.submission, ...prev]);
+            void refreshProgress();
             return result;
         } catch (err: any) {
             console.error('Submit error:', err);
@@ -101,8 +127,13 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
 
     // Progress calculation
     const totalExercises = exercises.length;
-    const completedExercises = exercises.filter(ex => 
-        submissions.some(s => s.exercise_id === ex.id && s.score !== null && s.score > 0)
+    // Réussi = au moins une tentative réussie selon le seuil (et non « note > 0 »)
+    const isExercisePassed = useCallback((exerciseId: string): boolean =>
+        submissions.some(s => s.exercise_id === exerciseId && isSubmissionPassed(s)),
+    [submissions]);
+    const completedExercises = exercises.filter(ex => isExercisePassed(ex.id)).length;
+    const pendingReviewCount = exercises.filter(ex =>
+        submissions.some(s => s.exercise_id === ex.id && s.status === 'PENDING_REVIEW')
     ).length;
     const attemptedExercises = exercises.filter(ex => 
         submissions.some(s => s.exercise_id === ex.id)
@@ -127,7 +158,7 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
             const partExs = exercises.filter(ex => ex.part_id === part.part_id);
             const hasUncompletedBlockingPart = partExs.some(ex => 
                 (ex.settings as any)?.isBlocking && 
-                !submissions.some(s => s.exercise_id === ex.id && s.score && s.score > 0)
+                !isExercisePassed(ex.id)
             );
 
             for (const chapter of (part.chapters || [])) {
@@ -137,7 +168,7 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
                 const chapExs = exercises.filter(ex => ex.chapter_id === chapter.chapter_id);
                 const hasUncompletedBlockingChap = chapExs.some(ex => 
                     (ex.settings as any)?.isBlocking && 
-                    !submissions.some(s => s.exercise_id === ex.id && s.score && s.score > 0)
+                    !isExercisePassed(ex.id)
                 );
 
                 for (const para of (chapter.paragraphs || [])) {
@@ -147,7 +178,7 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
                     const paraExs = exercises.filter(ex => ex.para_id === para.para_id);
                     const hasUncompletedBlockingPara = paraExs.some(ex => 
                         (ex.settings as any)?.isBlocking && 
-                        !submissions.some(s => s.exercise_id === ex.id && s.score && s.score > 0)
+                        !isExercisePassed(ex.id)
                     );
 
                     for (const notion of (para.notions || [])) {
@@ -159,7 +190,7 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
                         const notionExs = exercises.filter(ex => ex.notion_id === notion.notion_id);
                         const hasUncompletedBlockingNotion = notionExs.some(ex => 
                             (ex.settings as any)?.isBlocking && 
-                            !submissions.some(s => s.exercise_id === ex.id && s.score && s.score > 0)
+                            !isExercisePassed(ex.id)
                         );
                         
                         // If any blocking exercise at ANY level (Para, Chap, Part, Notion) is not done, 
@@ -172,7 +203,7 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
             }
         }
         return locked;
-    }, [structure, exercises, submissions]);
+    }, [structure, exercises, isExercisePassed]);
 
     // Get submission count for an exercise
     const getSubmissionCount = useCallback((exerciseId: string): number => {
@@ -188,6 +219,9 @@ export const useExerciseProgress = ({ projectId, structure }: UseExerciseProgres
         completedExercises,
         attemptedExercises,
         progressPercentage,
+        pendingReviewCount,
+        pathProgress,
+        isExercisePassed,
         lockedIds,
         submitAnswer,
         getExercisesForGranule,

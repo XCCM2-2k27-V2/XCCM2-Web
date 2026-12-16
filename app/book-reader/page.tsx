@@ -9,6 +9,8 @@ import { useReaderState } from './hooks/useReaderState';
 import { useCollection } from './hooks/useCollection';
 import { useExerciseProgress } from './hooks/useExerciseProgress';
 import { useLinearNavigation } from './hooks/useLinearNavigation';
+import { useResumePosition } from './hooks/useResumePosition';
+import LearningPathPanel from './components/LearningPathPanel';
 
 // Components
 import ReaderHeader from './components/ReaderHeader';
@@ -18,6 +20,7 @@ import CollectionModal from './components/CollectionModal';
 import ReaderSkeleton from './components/ReaderSkeleton';
 import ProgressBar from './components/ProgressBar';
 import StudentAIPanel from './components/StudentAIPanel';
+import { PAGES } from '@/lib/routes';
 
 const BookReaderPageContent = () => {
     const searchParams = useSearchParams();
@@ -70,11 +73,12 @@ const BookReaderPageContent = () => {
     const {
         exercises, submissions, submittingId,
         totalExercises, completedExercises, attemptedExercises, progressPercentage,
-        lockedIds,
+        lockedIds, pathProgress, pendingReviewCount,
         submitAnswer, getExercisesForGranule, getLatestSubmission, getSubmissionCount
     } = useExerciseProgress({
         projectId: data?.project?.pr_id,
-        structure: data?.structure
+        structure: data?.structure,
+        classroomId: classId ?? undefined,
     });
 
     // Build notionId → Exercise[] map for linear navigation
@@ -95,6 +99,15 @@ const BookReaderPageContent = () => {
     }, [data?.structure, getExercisesForGranule]);
 
     const nav = useLinearNavigation(data?.structure || [], exercisesByNotion);
+
+    // Parcours étudiant (P6) : hors classe, la position de lecture est gardée dans le navigateur
+    const { resumedNotionName, dismissResume } = useResumePosition({
+        classId,
+        docId,
+        playlist: nav.playlist,
+        currentIndex: nav.currentIndex,
+        goToId: nav.goToId,
+    });
 
     // Sync activeSection with current step for AI context
     useEffect(() => {
@@ -161,7 +174,7 @@ const BookReaderPageContent = () => {
                         <button onClick={() => router.back()} className="px-6 py-3 border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all flex items-center gap-2">
                             <ArrowLeft className="w-4 h-4" /> Retour
                         </button>
-                        <button onClick={() => router.push('/library')} className="px-6 py-3 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all">Bibliothèque</button>
+                        <button onClick={() => router.push(PAGES.library)} className="px-6 py-3 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all">Bibliothèque</button>
                     </div>
                 </div>
             </div>
@@ -254,6 +267,21 @@ const BookReaderPageContent = () => {
                         nextStep={nav.nextStep}
                         prevStep={nav.prevStep}
                         exercisesByNotion={exercisesByNotion}
+                        learningPathSlot={
+                            <LearningPathPanel
+                                structure={data.structure}
+                                currentNotionId={
+                                    nav.currentItem?.type === 'notion' ? nav.currentItem.data.notion_id
+                                        : nav.currentItem?.type === 'exercises' ? nav.currentItem.notionId : null
+                                }
+                                progress={pathProgress}
+                                pendingReviewCount={pendingReviewCount}
+                                resumedNotionName={resumedNotionName}
+                                onDismissResume={dismissResume}
+                                onRestart={() => nav.goTo(0)}
+                                onGoToNotion={(id) => nav.goToId(id, 'notion')}
+                            />
+                        }
                     />
 
                     <StudentAIPanel

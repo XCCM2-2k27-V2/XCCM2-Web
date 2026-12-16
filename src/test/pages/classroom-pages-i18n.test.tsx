@@ -426,7 +426,7 @@ describe.each(LOCALES)('Détail d’une classe — vue professeur (%s)', (locale
     // le titre est un bouton (accès clavier) : ouvre l'éditeur pour le professeur, une seule fois
     fireEvent.click(screen.getByRole('button', { name: t('openCourse', { name: 'Course One' }) }));
     expect(mocks.router.push).toHaveBeenCalledTimes(1);
-    expect(mocks.router.push).toHaveBeenCalledWith('/edit/Course%20One');
+    expect(mocks.router.push).toHaveBeenCalledWith('/edit?projectName=Course%20One');
   });
 
   it('onglet Cours : l’aperçu étudiant d’un cours non synchronisé affiche le message de la langue', async () => {

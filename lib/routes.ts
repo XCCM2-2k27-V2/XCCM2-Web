@@ -112,6 +112,8 @@ export const PAGES = {
     classroomStudent: (classId: string, studentId: string) =>
         `/classrooms/${seg(classId)}/analytics/${seg(studentId)}`,
     classroomProgress: (classId: string) => `/classrooms/${seg(classId)}/progress`,
+    /** Correction des copies de la classe (P6) : même nom que FRONT_PAGES.classroomSubmissions de l'API. */
+    classroomSubmissions: (classId: string) => `/classrooms/${seg(classId)}/submissions`,
     classroomReader: (classId: string, docId: string) => `/classrooms/${seg(classId)}/reader/${seg(docId)}`,
 
     // Administration
@@ -236,6 +238,8 @@ export const API_ROUTES = {
 
     documents: {
         list: '/api/documents',
+        /** Documents publiés par l'utilisateur connecté */
+        me: '/api/documents/me',
         detail: doc,
         download: (id: string) => `${doc(id)}/download`,
         like: (id: string) => `${doc(id)}/like`,
