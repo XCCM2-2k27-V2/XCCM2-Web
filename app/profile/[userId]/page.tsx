@@ -1,6 +1,6 @@
 "use client";
 
-import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
+import { PAGES, API_ROUTES, apiUrl, withQuery, mediaUrl } from '@/lib/routes';
 import React, { useState, useEffect } from 'react';
 import {
   User,
@@ -109,7 +109,7 @@ const PublicProfilePage = () => {
                     <div className="w-full h-full rounded-full overflow-hidden bg-gray-100 relative">
                       {user.profile_picture ? (
                         <img
-                          src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
+                          src={mediaUrl(user.profile_picture)}
                           alt={`${user.firstname} ${user.lastname}`}
                           className="w-full h-full object-cover"
                         />
