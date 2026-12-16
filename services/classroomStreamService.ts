@@ -1,6 +1,6 @@
 import { authenticatedFetch } from '@/lib/apiHelper';
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -64,14 +64,14 @@ export interface Notification {
 
 class ClassroomStreamService {
   async getAnnouncements(classId: string): Promise<Announcement[]> {
-    const res = await authenticatedFetch(`${API_BASE}/api/classrooms/${classId}/announcements`);
+    const res = await authenticatedFetch(apiUrl(API_ROUTES.classrooms.announcements(classId)));
     if (!res.ok) throw new Error('Erreur récupération annonces');
     const json = await res.json();
     return json.data.announcements;
   }
 
   async postAnnouncement(classId: string, content: string): Promise<Announcement> {
-    const res = await authenticatedFetch(`${API_BASE}/api/classrooms/${classId}/announcements`, {
+    const res = await authenticatedFetch(apiUrl(API_ROUTES.classrooms.announcements(classId)), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
@@ -83,7 +83,7 @@ class ClassroomStreamService {
 
   async postComment(classId: string, announcementId: string, content: string): Promise<AnnouncementComment> {
     const res = await authenticatedFetch(
-      `${API_BASE}/api/classrooms/${classId}/announcements/${announcementId}/comments`,
+      apiUrl(API_ROUTES.classrooms.announcementComments(classId, announcementId)),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -97,7 +97,7 @@ class ClassroomStreamService {
 
   async deleteComment(classId: string, announcementId: string, commentId: string): Promise<void> {
     const res = await authenticatedFetch(
-      `${API_BASE}/api/classrooms/${classId}/announcements/${announcementId}/comments?commentId=${commentId}`,
+      apiUrl(withQuery(API_ROUTES.classrooms.announcementComments(classId, announcementId), `commentId=${commentId}`)),
       { method: 'DELETE' }
     );
     if (!res.ok) throw new Error('Erreur suppression commentaire');
@@ -106,7 +106,7 @@ class ClassroomStreamService {
   // ─── Assignments ────────────────────────────────────────────────────────────
 
   async getAssignments(classId: string): Promise<{ assignments: Assignment[]; isTeacher: boolean }> {
-    const res = await authenticatedFetch(`${API_BASE}/api/classrooms/${classId}/assignments`);
+    const res = await authenticatedFetch(apiUrl(API_ROUTES.classrooms.assignments(classId)));
     if (!res.ok) throw new Error('Erreur récupération devoirs');
     const json = await res.json();
     return json.data;
@@ -116,7 +116,7 @@ class ClassroomStreamService {
     classId: string,
     payload: { title: string; description?: string; due_date?: string; type: 'TEXT' | 'FILE'; attachment_url?: string; attachment_name?: string; max_points?: number }
   ): Promise<Assignment> {
-    const res = await authenticatedFetch(`${API_BASE}/api/classrooms/${classId}/assignments`, {
+    const res = await authenticatedFetch(apiUrl(API_ROUTES.classrooms.assignments(classId)), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -128,7 +128,7 @@ class ClassroomStreamService {
 
   async submitAssignment(classId: string, assignmentId: string, content: string): Promise<AssignmentSubmission> {
     const res = await authenticatedFetch(
-      `${API_BASE}/api/classrooms/${classId}/assignments/${assignmentId}/submit`,
+      apiUrl(API_ROUTES.classrooms.assignmentSubmit(classId, assignmentId)),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -148,7 +148,7 @@ class ClassroomStreamService {
     feedback?: string
   ): Promise<AssignmentSubmission> {
     const res = await authenticatedFetch(
-      `${API_BASE}/api/classrooms/${classId}/assignments/${assignmentId}/submit`,
+      apiUrl(API_ROUTES.classrooms.assignmentSubmit(classId, assignmentId)),
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -163,7 +163,7 @@ class ClassroomStreamService {
   async uploadFile(file: File): Promise<{ url: string }> {
     const formData = new FormData();
     formData.append('file', file);
-    const res = await authenticatedFetch(`${API_BASE}/api/upload`, {
+    const res = await authenticatedFetch(apiUrl(API_ROUTES.upload), {
       method: 'POST',
       body: formData,
     });
@@ -175,14 +175,14 @@ class ClassroomStreamService {
   // ─── Notifications ──────────────────────────────────────────────────────────
 
   async getNotifications(): Promise<{ notifications: Notification[]; unreadCount: number }> {
-    const res = await authenticatedFetch(`${API_BASE}/api/notifications`);
+    const res = await authenticatedFetch(apiUrl(API_ROUTES.notifications));
     if (!res.ok) throw new Error('Erreur récupération notifications');
     const json = await res.json();
     return json.data;
   }
 
   async markAllRead(): Promise<void> {
-    await authenticatedFetch(`${API_BASE}/api/notifications`, {
+    await authenticatedFetch(apiUrl(API_ROUTES.notifications), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ all: true }),
@@ -190,7 +190,7 @@ class ClassroomStreamService {
   }
 
   async markRead(notificationId: string): Promise<void> {
-    await authenticatedFetch(`${API_BASE}/api/notifications`, {
+    await authenticatedFetch(apiUrl(API_ROUTES.notifications), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notificationId }),

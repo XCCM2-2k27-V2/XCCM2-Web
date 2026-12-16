@@ -5,12 +5,12 @@
  * S'applique à tous les exercices qui n'ont pas leur propre seuil, et aux devoirs.
  */
 
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState } from 'react';
 import { Pencil, Check, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authService } from '@/services/authService';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 const DEFAULT_THRESHOLD = 50;
 
 export const PassThresholdControl = ({ classId, value, onSaved }: {
@@ -31,7 +31,7 @@ export const PassThresholdControl = ({ classId, value, onSaved }: {
         setSaving(true);
         try {
             const token = authService.getAuthToken();
-            const res = await fetch(`${API_BASE_URL}/api/classrooms/${classId}`, {
+            const res = await fetch(apiUrl(API_ROUTES.classrooms.detail(classId)), {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
                 body: JSON.stringify({ pass_threshold: next }),

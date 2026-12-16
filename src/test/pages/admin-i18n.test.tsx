@@ -537,7 +537,7 @@ describe.each(LOCALES)('Bibliothèque publique – administration (%s)', (locale
   it('le lien du lecteur prévient qu\'il s\'ouvre dans un nouvel onglet et protège l\'ouverture (noopener)', async () => {
     await renderUI(locale, <PublishedProjects />);
     const link = screen.getByRole('link', { name: `${l('openReader')} : Algebra basics (${l('newTab')})` });
-    expect(link).toHaveAttribute('href', '/book-reader/a');
+    expect(link).toHaveAttribute('href', '/book-reader?docId=a');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
     const group = link.parentElement as HTMLElement;

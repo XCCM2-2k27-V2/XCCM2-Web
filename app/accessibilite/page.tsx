@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React from 'react';
 import { Accessibility, Eye, Keyboard, Monitor, Volume2, Contrast, Type, MousePointer, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 
@@ -311,7 +312,7 @@ const AccessibilitePage = () => {
                   <h3 className="font-bold mb-2">Moyens de contact :</h3>
                   <ul className="space-y-2 text-white/90">
                     <li>• Email : <a href="mailto:accessibilite@xccm2.com" className="underline hover:text-white">accessibilite@xccm2.com</a></li>
-                    <li>• Formulaire de contact : <a href="/about#contact" className="underline hover:text-white">Nous contacter</a></li>
+                    <li>• Formulaire de contact : <a href={`${PAGES.about}#contact`} className="underline hover:text-white">Nous contacter</a></li>
                     <li>• Téléphone : +237 6XX XXX XXX</li>
                   </ul>
                 </div>
@@ -325,7 +326,7 @@ const AccessibilitePage = () => {
 
               <div className="mt-8">
                 <a
-                  href="/about#contact"
+                  href={`${PAGES.about}#contact`}
                   className="inline-block bg-white text-[#99334C] px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all hover:scale-105"
                 >
                   Signaler un problème

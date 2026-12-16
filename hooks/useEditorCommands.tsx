@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { PAGES } from '@/lib/routes';
 import {
     Save,
     Eye,
@@ -143,7 +144,7 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <Home size={16} />,
                 keywords: ['home', 'accueil', 'dashboard'],
-                action: () => router.push('/'),
+                action: () => router.push(PAGES.home),
             },
             {
                 id: 'nav.library',
@@ -151,7 +152,7 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <BookOpen size={16} />,
                 keywords: ['library', 'bibliothèque', 'projets'],
-                action: () => router.push('/library'),
+                action: () => router.push(PAGES.library),
             },
             {
                 id: 'nav.help',
@@ -159,7 +160,7 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <HelpCircle size={16} />,
                 keywords: ['help', 'aide', 'documentation'],
-                action: () => router.push('/help'),
+                action: () => router.push(PAGES.help),
             },
             {
                 id: 'nav.profile',
@@ -167,7 +168,8 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <User size={16} />,
                 keywords: ['profile', 'profil', 'compte'],
-                action: () => router.push('/profile'),
+                // Il n'existe pas de page /profile sans identifiant (ancienne adresse = 404) : la commande ouvre « Mon compte ».
+                action: () => router.push(PAGES.account),
             },
 
             // Settings

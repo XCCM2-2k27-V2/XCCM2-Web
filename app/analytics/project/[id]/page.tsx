@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { use, useEffect, useState } from 'react';
 import {
     ArrowLeft,
@@ -19,7 +20,6 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { useTranslations, useLocale } from 'next-intl';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 interface ProjectAnalytics {
     project: {
@@ -62,7 +62,7 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
 
     useEffect(() => {
         if (!user) {
-            router.push('/login');
+            router.push(PAGES.login);
             return;
         }
         fetchAnalytics();
@@ -73,7 +73,7 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
             setLoading(true);
             const token = getAuthToken();
 
-            const response = await fetch(`${API_BASE_URL}/api/user/projects/${id}/analytics`, {
+            const response = await fetch(apiUrl(API_ROUTES.user.projectAnalytics(id)), {
                 headers: {
                     'Authorization': `Bearer ${token}`
                 }
@@ -82,7 +82,7 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
             if (!response.ok) {
                 if (response.status === 404) {
                     toast.error(t('project.notFound'));
-                    router.push('/analytics');
+                    router.push(PAGES.analytics);
                     return;
                 }
                 throw new Error(`HTTP ${response.status}`);
@@ -111,7 +111,7 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
                 <div className="text-center">
                     <p className="text-gray-500 mb-4">{t('project.notFound')}</p>
-                    <Link href="/analytics" className="text-[#99334C] hover:underline font-bold">
+                    <Link href={PAGES.analytics} className="text-[#99334C] hover:underline font-bold">
                         {t('project.backShort')}
                     </Link>
                 </div>
@@ -125,7 +125,7 @@ export default function ProjectAnalyticsPage({ params }: { params: Promise<{ id:
 
                 {/* Back Button */}
                 <Link
-                    href="/analytics"
+                    href={PAGES.analytics}
                     className="inline-flex items-center gap-2 text-gray-600 hover:text-[#99334C] mb-8 transition-colors font-semibold"
                 >
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />

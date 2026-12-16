@@ -1,6 +1,6 @@
 // services/publishService.ts
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface PublishResponse {
   doc_id: string;
@@ -35,7 +35,7 @@ class PublishService {
       if (!token) throw new Error('Non authentifié');
 
       const response = await fetch(
-        `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/publish`,
+        apiUrl(API_ROUTES.projects.publish(projectName)),
         {
           method: 'POST',
           headers: {

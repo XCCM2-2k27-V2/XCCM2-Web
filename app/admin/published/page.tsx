@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, withQuery, mediaUrl } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import {
     CheckCircle2,
@@ -39,7 +40,7 @@ export default function PublishedProjects() {
         if (!authLoading) {
             if (!isAdmin) {
                 toast.error(t('accessDenied'));
-                router.push('/edit-home');
+                router.push(PAGES.editHome);
                 return;
             }
             fetchPublishedItems();
@@ -163,7 +164,7 @@ export default function PublishedProjects() {
                                             <div className="flex items-center gap-5 min-w-[300px]">
                                                 <div className="w-14 h-14 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-center overflow-hidden shadow-inner group-hover:border-[#99334C]/30 transition-all duration-500 shrink-0">
                                                     {doc.cover_image ? (
-                                                        <img src={`${process.env.NEXT_PUBLIC_API_URL}${doc.cover_image}`} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                                        <img src={mediaUrl(doc.cover_image)} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
                                                         <FileText size={24} className="text-gray-200 group-hover:text-[#99334C]/30 transition-colors" aria-hidden="true" />
                                                     )}
@@ -218,7 +219,7 @@ export default function PublishedProjects() {
                                             {/* Visibles au survol de la ligne ET dès qu'un lien ou bouton reçoit le focus clavier */}
                                             <div className="flex items-center justify-end gap-3 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all duration-300">
                                                 <a
-                                                    href={`/book-reader/${doc.doc_id}`}
+                                                    href={withQuery(PAGES.bookReader, `docId=${encodeURIComponent(doc.doc_id)}`)}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="p-2.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all shadow-sm bg-white border border-gray-100 hover:border-blue-100"

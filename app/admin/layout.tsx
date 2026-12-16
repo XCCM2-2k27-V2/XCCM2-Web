@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -24,14 +25,14 @@ import { useTranslations } from 'next-intl';
 
 // Entrées du menu latéral : `labelKey` pointe vers `admin.nav.*` dans messages/fr.json et en.json
 const sidebarItems = [
-    { labelKey: 'overview', href: '/admin', icon: LayoutDashboard },
-    { labelKey: 'users', href: '/admin/users', icon: Users },
-    { labelKey: 'projects', href: '/admin/projects', icon: FileStack },
-    { labelKey: 'published', href: '/admin/published', icon: CheckCircle2 },
-    { labelKey: 'templates', href: '/admin/templates', icon: LayoutTemplate },
-    { labelKey: 'marketplace', href: '/admin/marketplace', icon: Store },
-    { labelKey: 'analytics', href: '/admin/analytics', icon: BarChart3 },
-    { labelKey: 'settings', href: '/admin/settings', icon: Settings },
+    { labelKey: 'overview', href: PAGES.admin, icon: LayoutDashboard },
+    { labelKey: 'users', href: PAGES.adminUsers, icon: Users },
+    { labelKey: 'projects', href: PAGES.adminProjects, icon: FileStack },
+    { labelKey: 'published', href: PAGES.adminPublished, icon: CheckCircle2 },
+    { labelKey: 'templates', href: PAGES.adminTemplates, icon: LayoutTemplate },
+    { labelKey: 'marketplace', href: PAGES.adminMarketplace, icon: Store },
+    { labelKey: 'analytics', href: PAGES.adminAnalytics, icon: BarChart3 },
+    { labelKey: 'settings', href: PAGES.adminSettings, icon: Settings },
 ] as const;
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -117,7 +118,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
                 <div className="p-4 border-t border-gray-50">
                     <Link
-                        href="/"
+                        href={PAGES.home}
                         aria-label={isCollapsed ? t('backToEditor') : undefined}
                         title={isCollapsed ? t('backToEditor') : undefined}
                         className="flex items-center gap-3.5 px-4 py-3 text-gray-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all group"
@@ -224,7 +225,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             </nav>
                             <div className="p-4 border-t border-gray-50">
                                 <Link
-                                    href="/"
+                                    href={PAGES.home}
                                     className="flex items-center gap-3.5 px-4 py-3 text-gray-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
                                 >
                                     <LogOut className="w-4.5 h-4.5" aria-hidden="true" />

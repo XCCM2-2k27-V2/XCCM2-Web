@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl, withQuery, mediaUrl } from '@/lib/routes';
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
@@ -105,9 +106,7 @@ const AccountPage = () => {
         const token = authService.getAuthToken();
         if (!token) return;
 
-        const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-
-        const response = await fetch(`${API_BASE_URL}/api/user/stats`, {
+        const response = await fetch(apiUrl(API_ROUTES.user.stats), {
           headers: {
             'Authorization': `Bearer ${token}`,
             'x-user-id': user?.user_id || ''
@@ -146,8 +145,7 @@ const AccountPage = () => {
     if (!user?.user_id) return;
     try {
       setLoadingDocs(true);
-      const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-      const response = await fetch(`${API_BASE_URL}/api/users/${user.user_id}`);
+      const response = await fetch(apiUrl(API_ROUTES.users.detail(user.user_id)));
       const data = await response.json();
 
       if (data.success && data.data.projects) {
@@ -228,9 +226,7 @@ const AccountPage = () => {
         updateData.append('profile_picture', newProfilePicture);
       }
 
-      const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-
-      const response = await fetch(`${API_BASE_URL}/api/user/profile`, {
+      const response = await fetch(apiUrl(API_ROUTES.user.profile), {
         method: 'PUT',
         headers: {
           'Authorization': (getAuthHeaders() as Record<string, string>).Authorization,
@@ -284,7 +280,7 @@ const AccountPage = () => {
 
   const handlePublicProfile = () => {
     if (user?.user_id) {
-      router.push(`/profile/${user.user_id}`);
+      router.push(PAGES.profile(user.user_id));
     }
   };
 
@@ -300,7 +296,7 @@ const AccountPage = () => {
   }
 
   if (!user) {
-    router.push('/login');
+    router.push(PAGES.login);
     return null;
   }
 
@@ -390,7 +386,7 @@ const AccountPage = () => {
                           <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-3xl font-bold overflow-hidden border-2 border-white/50">
                             {(previewUrl || user.profile_picture) ? (
                               <img
-                                src={previewUrl || `${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
+                                src={previewUrl || mediaUrl(user.profile_picture)}
                                 alt={t('avatarAlt')}
                                 className="w-full h-full object-cover"
                               />
@@ -701,7 +697,7 @@ const AccountPage = () => {
                           </div>
                           <div className="flex gap-2">
                             <button
-                              onClick={() => router.push(`/book-reader?docId=${project.documents?.[0]?.doc_id || ''}`)}
+                              onClick={() => router.push(withQuery(PAGES.bookReader, `docId=${project.documents?.[0]?.doc_id || ''}`))}
                               aria-label={t('viewProject', { name: project.pr_name })}
                               className="flex-1 py-2 text-xs font-bold bg-white text-gray-700 border border-gray-200 rounded-lg hover:border-[#99334C] hover:text-[#99334C] transition-all"
                             >
@@ -724,7 +720,7 @@ const AccountPage = () => {
                       <h4 className="font-bold text-gray-900 mb-2">{t('noPublished')}</h4>
                       <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">{t('noPublishedHint')}</p>
                       <button
-                        onClick={() => router.push('/edit-home')}
+                        onClick={() => router.push(PAGES.editHome)}
                         className="px-6 py-2.5 bg-[#99334C] text-white rounded-xl font-bold hover:bg-[#7a283d] transition-all shadow-md"
                       >
                         {t('goToProjects')}
@@ -787,7 +783,7 @@ const AccountPage = () => {
                       <p className="text-gray-500 font-medium">{t('vaultEmpty')}</p>
                       <p className="text-xs text-gray-400 mt-1">{t('vaultEmptyHint')}</p>
                       <button
-                        onClick={() => router.push('/library')}
+                        onClick={() => router.push(PAGES.library)}
                         className="mt-4 px-4 py-2 text-sm text-[#99334C] font-medium hover:underline"
                       >
                         {t('goToLibrary')}
@@ -862,13 +858,13 @@ const AccountPage = () => {
               <h3 className="text-lg font-bold text-gray-900 mb-4">{t('quickActions')}</h3>
               <div className="space-y-3">
                 <button
-                  onClick={() => router.push('/edit-home')}
+                  onClick={() => router.push(PAGES.editHome)}
                   className="w-full px-4 py-3 bg-[#99334C] text-white rounded-xl font-semibold hover:bg-[#7a283d] transition-all"
                 >
                   {t('createCourse')}
                 </button>
                 <button
-                  onClick={() => router.push('/settings')}
+                  onClick={() => router.push(PAGES.settings)}
                   className="w-full px-4 py-3 border-2 border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition-all"
                 >
                   {t('settings')}

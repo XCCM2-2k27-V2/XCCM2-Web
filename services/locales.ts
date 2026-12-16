@@ -6,6 +6,7 @@
  * Les fonctions qui appellent l'API ne s'exécutent que dans le navigateur.
  */
 import { getAuthHeaders } from '@/lib/apiHelper';
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export type Language = 'fr' | 'en';
 
@@ -20,8 +21,6 @@ export const LANGUAGE_COOKIE = 'NEXT_LOCALE';
 
 /** Clé du choix de langue dans le stockage du navigateur. */
 export const LANGUAGE_STORAGE_KEY = 'xccm2_language';
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
 /** Vrai si la valeur est une langue prise en charge ("fr" ou "en"). */
 export function isSupportedLanguage(value: unknown): value is Language {
@@ -87,7 +86,7 @@ export function browserLanguage(): Language {
  * @throws si la requête échoue (hors ligne, session expirée…)
  */
 export async function fetchProfileLanguage(): Promise<Language | null> {
-  const response = await fetch(`${API_BASE_URL}/api/user/settings`, {
+  const response = await fetch(apiUrl(API_ROUTES.user.settings), {
     headers: getAuthHeaders(),
   });
   if (!response.ok) throw new Error(`Lecture des préférences impossible (HTTP ${response.status})`);
@@ -104,7 +103,7 @@ export async function fetchProfileLanguage(): Promise<Language | null> {
  * @throws si la requête échoue
  */
 export async function saveProfileLanguage(language: Language): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/user/settings`, {
+  const response = await fetch(apiUrl(API_ROUTES.user.settings), {
     method: 'PATCH',
     headers: getAuthHeaders(),
     body: JSON.stringify({ language }),

@@ -9,6 +9,8 @@
  * then synced to the server after 1.5s of inactivity.
  */
 
+import { API_ROUTES } from '@/lib/routes';
+
 const STORAGE_KEY = 'xccm2_onboarding';
 const DISCOVERY_KEY = 'xccm2_discoveries';
 const SYNC_DEBOUNCE = 1500; // ms
@@ -121,7 +123,7 @@ class OnboardingService {
     async loadFromServer(token: string): Promise<void> {
         try {
             const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').trim();
-            const res = await fetch(`${apiBase}/api/user/settings`, {
+            const res = await fetch(`${apiBase}${API_ROUTES.user.settings}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             if (!res.ok) return;
@@ -165,7 +167,7 @@ class OnboardingService {
             // PATCH : seule la clé onboarding_state est modifiée, les autres préférences
             // (langue, thème…) sont conservées. L'ancien POST n'existait pas côté API (405) :
             // l'état de l'onboarding n'était jamais sauvegardé.
-            await fetch(`${apiBase}/api/user/settings`, {
+            await fetch(`${apiBase}${API_ROUTES.user.settings}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',

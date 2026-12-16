@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -57,7 +58,7 @@ const AnalyticsPage = () => {
         if (!isLoading) {
             if (!isAdmin) {
                 toast.error(t('accessDenied'));
-                router.push('/edit-home');
+                router.push(PAGES.editHome);
                 return;
             }
             fetchAnalytics();

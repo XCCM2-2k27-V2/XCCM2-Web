@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, withQuery } from '@/lib/routes';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -67,7 +68,7 @@ const TemplatesPage = () => {
   // Redirect if not authenticated
   React.useEffect(() => {
     if (!authLoading && !isAuthenticated) {
-      router.push('/login');
+      router.push(PAGES.login);
     }
   }, [authLoading, isAuthenticated, router]);
 
@@ -179,7 +180,7 @@ const TemplatesPage = () => {
       toast.success(t('created'));
 
       // 4. Redirect to Editor
-      router.push(`/edit?projectName=${encodeURIComponent(newProject.pr_name)}`);
+      router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(newProject.pr_name)}`));
 
     } catch (error: any) {
       console.error("Error creating template project:", error);
@@ -431,7 +432,7 @@ const TemplatesPage = () => {
                 {t('ctaText')}
               </p>
               <button
-                onClick={() => router.push('/edit-home')}
+                onClick={() => router.push(PAGES.editHome)}
                 className="bg-white text-[#99334C] px-8 py-4 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all hover:scale-105"
               >
                 {t('ctaButton')}

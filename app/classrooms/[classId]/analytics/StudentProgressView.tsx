@@ -7,6 +7,7 @@
  * Mêmes règles de calcul que le tableau de bord ; chaque indicateur est comparé à la classe.
  */
 
+import { apiUrl, withQuery } from '@/lib/routes';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -20,8 +21,6 @@ import { TrendCharts, TREND_WEEK_OPTIONS } from './TrendCharts';
 import type { StudentDetail, NotionStatus, AssignmentStatus } from './types';
 import { ExportMenu } from './ExportMenu';
 import { STUDENT_EXPORTS, exportStudentCsv } from './exports';
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
 // ─────────────────────────── Présentation ───────────────────────────
 
@@ -109,7 +108,7 @@ export function StudentProgressView({ endpoint, backHref, backLabel, mode }: Stu
             setIsLoading(true);
             setError(null);
             const token = authService.getAuthToken();
-            const res = await fetch(`${API_BASE_URL}${endpoint}?weeks=${weeks}`, {
+            const res = await fetch(apiUrl(withQuery(endpoint, `weeks=${weeks}`)), {
                 headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
             });
             const json = await res.json();

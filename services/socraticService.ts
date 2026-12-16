@@ -1,6 +1,6 @@
 import { authService } from './authService';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface SuggestedGranule {
     type: 'part' | 'chapter' | 'paragraph' | 'notion';
@@ -60,7 +60,7 @@ export const socraticService = {
         const token = authService.getAuthToken();
         if (!token) throw new Error('Non authentifié');
 
-        const res = await fetch(`${API_URL}/api/ai/audit`, {
+        const res = await fetch(apiUrl(API_ROUTES.ai.audit), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -93,7 +93,7 @@ export const socraticService = {
         const token = authService.getAuthToken();
         if (!token) throw new Error('Non authentifié');
 
-        const res = await fetch(`${API_URL}/api/ai/socratic`, {
+        const res = await fetch(apiUrl(API_ROUTES.ai.socratic), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

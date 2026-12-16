@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState } from 'react';
 import {
     Search,
@@ -34,12 +35,10 @@ const CommunityPage = () => {
     const [posts, setPosts] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-
     React.useEffect(() => {
         const fetchFeed = async () => {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/community/feed`);
+                const response = await fetch(apiUrl(API_ROUTES.communityFeed));
                 const data = await response.json();
                 if (data.success) {
                     setPosts(data.data);
@@ -207,7 +206,7 @@ const CommunityPage = () => {
                             <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                                 <div className="flex items-center justify-between mb-4">
                                     <h3 className="font-bold text-gray-900">{t('topCreators')}</h3>
-                                    <Link href="/creators" className="text-xs font-semibold text-[#99334C] hover:underline">{t('seeAll')}</Link>
+                                    <Link href={PAGES.creators} className="text-xs font-semibold text-[#99334C] hover:underline">{t('seeAll')}</Link>
                                 </div>
                                 <div className="space-y-4">
                                     {[1, 2, 3].map((i) => (

@@ -1,4 +1,5 @@
 "use client";
+import { PAGES } from '@/lib/routes';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     GraduationCap, Plus, Users, BookOpen, Copy, Check,
@@ -236,7 +237,7 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
-            onClick={() => router.push(`/classrooms/${classroom.id}`)}
+            onClick={() => router.push(PAGES.classroom(classroom.id))}
             className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-lg hover:shadow-xl transition-all cursor-pointer group overflow-hidden"
         >
             {/* Top accent bar */}
@@ -252,7 +253,7 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
                             <h3 className="font-bold text-gray-900 dark:text-white group-hover:text-[#99334C] transition-colors text-lg">
                                 <button
                                     type="button"
-                                    onClick={(e) => { e.stopPropagation(); router.push(`/classrooms/${classroom.id}`); }}
+                                    onClick={(e) => { e.stopPropagation(); router.push(PAGES.classroom(classroom.id)); }}
                                     className="text-left focus:outline-none focus-visible:underline"
                                 >
                                     {classroom.name}
@@ -312,7 +313,7 @@ const StudentClassCard = ({ classroom }: { classroom: EnrolledClassroom }) => {
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
-            onClick={() => router.push(`/classrooms/${classroom.id}`)}
+            onClick={() => router.push(PAGES.classroom(classroom.id))}
             className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-lg hover:shadow-xl transition-all cursor-pointer group overflow-hidden"
         >
             {/* Top accent bar (blue for student) */}
@@ -328,7 +329,7 @@ const StudentClassCard = ({ classroom }: { classroom: EnrolledClassroom }) => {
                             <h3 className="font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors text-lg">
                                 <button
                                     type="button"
-                                    onClick={(e) => { e.stopPropagation(); router.push(`/classrooms/${classroom.id}`); }}
+                                    onClick={(e) => { e.stopPropagation(); router.push(PAGES.classroom(classroom.id)); }}
                                     className="text-left focus:outline-none focus-visible:underline"
                                 >
                                     {classroom.name}

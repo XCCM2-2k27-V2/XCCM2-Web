@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState } from 'react';
 import { ArrowLeft, Mail, Loader2, CheckCircle2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -21,7 +22,7 @@ export default function ForgotPasswordPage() {
         setIsLoading(true);
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/forgot-password`, {
+            const response = await fetch(apiUrl(API_ROUTES.auth.forgotPassword), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email }),
@@ -47,7 +48,7 @@ export default function ForgotPasswordPage() {
         <div className="min-h-screen bg-[#FDFCFB] flex flex-col items-center justify-center p-6">
             <div className="w-full max-w-md bg-white rounded-[2.5rem] shadow-xl shadow-gray-200/50 p-10 border border-gray-100">
                 <Link
-                    href="/login"
+                    href={PAGES.login}
                     className="inline-flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-[#99334C] transition-colors mb-8"
                 >
                     <ArrowLeft size={16} aria-hidden="true" /> {t('backToLogin')}
@@ -107,7 +108,7 @@ export default function ForgotPasswordPage() {
                         </p>
 
                         <Link
-                            href="/login"
+                            href={PAGES.login}
                             className="text-[#99334C] font-black hover:underline"
                         >
                             {t('backToLoginLink')}

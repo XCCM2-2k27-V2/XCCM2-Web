@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl, withQuery, mediaUrl } from '@/lib/routes';
 import React, { useState, useEffect } from 'react';
 import {
   User,
@@ -37,8 +38,7 @@ const PublicProfilePage = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-        const response = await fetch(`${API_BASE_URL}/api/users/${userId}`);
+        const response = await fetch(apiUrl(API_ROUTES.users.detail(userId)));
         const data = await response.json();
 
         if (data.success) {
@@ -109,7 +109,7 @@ const PublicProfilePage = () => {
                     <div className="w-full h-full rounded-full overflow-hidden bg-gray-100 relative">
                       {user.profile_picture ? (
                         <img
-                          src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
+                          src={mediaUrl(user.profile_picture)}
                           alt={`${user.firstname} ${user.lastname}`}
                           className="w-full h-full object-cover"
                         />
@@ -201,7 +201,7 @@ const PublicProfilePage = () => {
                     </div>
 
                     <h3 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-[#99334C] transition-colors line-clamp-1">
-                      <Link href={`/book-reader?docId=${project.documents?.[0]?.doc_id || ''}`} className="focus:outline-none">
+                      <Link href={withQuery(PAGES.bookReader, `docId=${project.documents?.[0]?.doc_id || ''}`)} className="focus:outline-none">
                         <span className="absolute inset-0 z-0"></span>
                         {project.pr_name}
                       </Link>

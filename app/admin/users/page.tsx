@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import ConfirmationModal from '@/components/UI/ConfirmationModal';
 import {
@@ -37,7 +38,7 @@ export default function UserManagement() {
         if (!authLoading) {
             if (!isAdmin) {
                 toast.error(t('accessDenied'));
-                router.push('/edit-home');
+                router.push(PAGES.editHome);
                 return;
             }
             fetchUsers();

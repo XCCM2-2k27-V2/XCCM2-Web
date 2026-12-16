@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     ArrowLeft, Users, BookOpen, Target, Trophy, TrendingUp,
@@ -22,7 +23,6 @@ import { PassThresholdControl } from './PassThresholdControl';
 import { CLASS_EXPORTS, exportClassCsv } from './exports';
 import { STUDENT_FILTERS, matchesFilter, matchesSearch, type StudentFilter } from './studentFilters';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
 // ─────────────────────────────────────────
 // HELPER COMPONENTS
@@ -134,7 +134,7 @@ const AnalyticsDashboard = () => {
         try {
             setIsLoading(true);
             const token = authService.getAuthToken();
-            const res = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/analytics?weeks=${trendWeeks}`, {
+            const res = await fetch(apiUrl(withQuery(API_ROUTES.classrooms.analytics(classId), `weeks=${trendWeeks}`)), {
                 headers: {
                     'Content-Type': 'application/json',
                     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -225,7 +225,7 @@ const AnalyticsDashboard = () => {
                 <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Erreur</h2>
                 <p className="text-gray-500 mb-6">{error}</p>
-                <TactileButton variant="primary" onClick={() => router.push(`/classrooms/${classId}`)}>Retour</TactileButton>
+                <TactileButton variant="primary" onClick={() => router.push(PAGES.classroom(classId))}>Retour</TactileButton>
             </div>
         </div>
     );
@@ -242,7 +242,7 @@ const AnalyticsDashboard = () => {
                 </div>
 
                 <div className="relative max-w-7xl mx-auto px-6">
-                    <button onClick={() => router.push(`/classrooms/${classId}`)}
+                    <button onClick={() => router.push(PAGES.classroom(classId))}
                         className="flex items-center gap-2 text-white/60 hover:text-white mb-4 transition-colors text-sm">
                         <ArrowLeft className="w-4 h-4" /> Retour à la classe
                     </button>
@@ -578,7 +578,7 @@ const AnalyticsDashboard = () => {
                                                             </div>
                                                             <div className="mt-4 flex justify-end">
                                                                 <button type="button"
-                                                                    onClick={() => router.push(`/classrooms/${classId}/analytics/${s.student.user_id}`)}
+                                                                    onClick={() => router.push(PAGES.classroomStudent(classId, s.student.user_id))}
                                                                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#99334C] hover:underline">
                                                                     Voir la fiche complète <ChevronRight className="w-3.5 h-3.5" />
                                                                 </button>

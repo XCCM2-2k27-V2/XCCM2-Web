@@ -2,7 +2,7 @@
 
 import { authService } from '@/services/authService';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface Project {
   pr_id: string;
@@ -85,7 +85,7 @@ class ProjectService {
 
   async getPublishedProjects(): Promise<Project[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/documents`, { // Changement ici
+      const response = await fetch(apiUrl(API_ROUTES.documents.list), { // Changement ici
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -140,7 +140,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.list), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -170,7 +170,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.detail(projectName)), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -210,7 +210,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.list), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -248,7 +248,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(currentName)}`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.detail(currentName)), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -282,7 +282,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.detail(projectName)), {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -308,7 +308,7 @@ class ProjectService {
     const token = this.getAuthToken();
     if (!token) throw new Error('Non authentifié');
 
-    const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/export`, {
+    const response = await fetch(apiUrl(API_ROUTES.projects.export(projectName)), {
       headers: { 'Authorization': `Bearer ${token}` },
     });
 
@@ -328,7 +328,7 @@ class ProjectService {
     const formData = new FormData();
     formData.append('file', projectFile);
 
-    const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/publish`, {
+    const response = await fetch(apiUrl(API_ROUTES.projects.publish(projectName)), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` },
       body: formData,
@@ -347,7 +347,7 @@ class ProjectService {
       const token = this.getAuthToken();
       if (!token) throw new Error('Non authentifié');
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/like`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.like(projectName)), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

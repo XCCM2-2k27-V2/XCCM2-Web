@@ -1,4 +1,5 @@
 "use client";
+import { PAGES } from '@/lib/routes';
 import React from 'react';
 import {
     Menu, X, ArrowLeft, ZoomOut, ZoomIn, 
@@ -41,7 +42,7 @@ const ClassroomReaderHeader: React.FC<ClassroomReaderHeaderProps> = ({
                         </button>
 
                         <button
-                            onClick={() => router.push(`/classrooms/${classId}`)}
+                            onClick={() => router.push(PAGES.classroom(classId))}
                             className="p-2 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all text-gray-600 dark:text-gray-400 group"
                             title="Retour à la classe"
                         >

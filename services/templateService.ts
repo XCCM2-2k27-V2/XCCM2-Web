@@ -1,6 +1,6 @@
 import { authenticatedFetch } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export const templateService = {
     /**
@@ -14,7 +14,7 @@ export const templateService = {
     }) {
         try {
             const response = await authenticatedFetch(
-                `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/convert-to-template`,
+                apiUrl(API_ROUTES.projects.convertToTemplate(projectName)),
                 {
                     method: 'POST',
                     body: JSON.stringify(data)
@@ -38,7 +38,7 @@ export const templateService = {
      */
     async getTemplates() {
         try {
-            const response = await authenticatedFetch(`${API_BASE_URL}/api/templates`, {
+            const response = await authenticatedFetch(apiUrl(API_ROUTES.templates.list), {
                 method: 'GET'
             });
 
