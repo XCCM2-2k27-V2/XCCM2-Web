@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 import React, { useState, useEffect } from 'react';
 import {
   User,
@@ -16,31 +17,38 @@ import {
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+
+// Erreur de chargement : on garde le message du serveur s'il existe ; sinon le texte (traduit) selon le cas.
+type ProfileError = { kind: 'api' | 'network'; message: string };
 
 const PublicProfilePage = () => {
+  const t = useTranslations('publicProfile');
+  const tc = useTranslations('common');
+  // Langue de l'interface : sert à écrire les dates comme le lecteur les attend.
+  const locale = useLocale();
   const params = useParams();
   const userId = params.userId as string;
   const router = useRouter();
 
   const [profile, setProfile] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ProfileError | null>(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-        const response = await fetch(`${API_BASE_URL}/api/users/${userId}`);
+        const response = await fetch(apiUrl(API_ROUTES.users.detail(userId)));
         const data = await response.json();
 
         if (data.success) {
           setProfile(data.data);
         } else {
-          setError(data.message || 'Impossible de charger le profil');
+          setError({ kind: 'api', message: data.message || '' });
         }
       } catch (err) {
         console.error("Erreur loading profile:", err);
-        setError('Erreur lors du chargement du profil');
+        setError({ kind: 'network', message: '' });
       } finally {
         setIsLoading(false);
       }
@@ -53,8 +61,9 @@ const PublicProfilePage = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-12 h-12 text-[#99334C] animate-spin" />
+      <div className="min-h-screen flex items-center justify-center" role="status">
+        <Loader2 className="w-12 h-12 text-[#99334C] animate-spin" aria-hidden="true" />
+        <span className="sr-only">{t('loading')}</span>
       </div>
     );
   }
@@ -62,14 +71,19 @@ const PublicProfilePage = () => {
   if (error || !profile) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6">
-        <AlertCircle className="w-16 h-16 text-red-500 mb-4" />
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Profil introuvable</h1>
-        <p className="text-gray-600 mb-6">{error || "Cet utilisateur n'existe pas ou le profil est privé."}</p>
+        <AlertCircle className="w-16 h-16 text-red-500 mb-4" aria-hidden="true" />
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('notFoundTitle')}</h1>
+        <p className="text-gray-600 mb-6">
+          {error
+            ? (error.message || t(error.kind === 'api' ? 'loadFailed' : 'loadError'))
+            : t('notFoundText')}
+        </p>
         <button
+          type="button"
           onClick={() => router.back()}
           className="px-6 py-2 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-colors"
         >
-          Retour
+          {tc('back')}
         </button>
       </div>
     );
@@ -107,8 +121,8 @@ const PublicProfilePage = () => {
                     </div>
                   </div>
                   {user.org && (
-                    <div className="absolute bottom-2 right-2 p-2 bg-white rounded-full shadow-lg border border-gray-100" title={user.org}>
-                      <Building2 className="w-5 h-5 text-[#99334C]" />
+                    <div className="absolute bottom-2 right-2 p-2 bg-white rounded-full shadow-lg border border-gray-100" title={user.org} role="img" aria-label={t('organization', { org: user.org })}>
+                      <Building2 className="w-5 h-5 text-[#99334C]" aria-hidden="true" />
                     </div>
                   )}
                 </div>
@@ -121,13 +135,13 @@ const PublicProfilePage = () => {
                       <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 text-gray-600">
                         {user.occupation && (
                           <div className="flex items-center gap-2 px-3 py-1 bg-gray-100 rounded-full text-sm font-medium">
-                            <Briefcase className="w-4 h-4" />
+                            <Briefcase className="w-4 h-4" aria-hidden="true" />
                             {user.occupation}
                           </div>
                         )}
                         <div className="flex items-center gap-2 text-sm">
-                          <Calendar className="w-4 h-4 text-gray-400" />
-                          <span>Membre depuis {new Date(user.memberSince).toLocaleDateString()}</span>
+                          <Calendar className="w-4 h-4 text-gray-400" aria-hidden="true" />
+                          <span>{t('memberSince', { date: new Date(user.memberSince).toLocaleDateString(locale) })}</span>
                         </div>
                       </div>
                     </div>
@@ -138,19 +152,19 @@ const PublicProfilePage = () => {
                     <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl border border-blue-100 flex flex-col items-center justify-center transition-transform hover:scale-105">
                       <span className="text-2xl md:text-3xl font-bold text-blue-900">{stats.totalProjects}</span>
                       <span className="text-xs md:text-sm font-medium text-blue-700 mt-1 flex items-center gap-1">
-                        <BookOpen className="w-4 h-4" /> Projets
+                        <BookOpen className="w-4 h-4" aria-hidden="true" /> {t('statProjects')}
                       </span>
                     </div>
                     <div className="p-4 bg-gradient-to-br from-green-50 to-green-100/50 rounded-2xl border border-green-100 flex flex-col items-center justify-center transition-transform hover:scale-105">
                       <span className="text-2xl md:text-3xl font-bold text-green-900">{stats.totalViews}</span>
                       <span className="text-xs md:text-sm font-medium text-green-700 mt-1 flex items-center gap-1">
-                        <Eye className="w-4 h-4" /> Vues
+                        <Eye className="w-4 h-4" aria-hidden="true" /> {t('statViews')}
                       </span>
                     </div>
                     <div className="p-4 bg-gradient-to-br from-pink-50 to-pink-100/50 rounded-2xl border border-pink-100 flex flex-col items-center justify-center transition-transform hover:scale-105 col-span-2 sm:col-span-1">
                       <span className="text-2xl md:text-3xl font-bold text-pink-900">{stats.totalLikes}</span>
                       <span className="text-xs md:text-sm font-medium text-pink-700 mt-1 flex items-center gap-1">
-                        <Heart className="w-4 h-4" /> J'aime
+                        <Heart className="w-4 h-4" aria-hidden="true" /> {t('statLikes')}
                       </span>
                     </div>
                   </div>
@@ -163,13 +177,13 @@ const PublicProfilePage = () => {
         {/* Public Projects */}
         <div>
           <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-[#99334C]" />
-            Cours publiés
+            <BookOpen className="w-6 h-6 text-[#99334C]" aria-hidden="true" />
+            {t('publishedTitle')}
           </h2>
 
           {projects.length === 0 ? (
             <div className="bg-white rounded-xl p-8 text-center border border-gray-100 shadow-sm">
-              <p className="text-gray-500">Cet utilisateur n'a pas encore publié de cours.</p>
+              <p className="text-gray-500">{t('noCourses')}</p>
             </div>
           ) : (
             <div className="grid md:grid-cols-2 gap-6">
@@ -179,37 +193,39 @@ const PublicProfilePage = () => {
                   <div className="p-6">
                     <div className="flex justify-between items-start mb-4">
                       <span className="inline-block px-3 py-1 bg-[#99334C]/5 text-[#99334C] text-xs font-bold rounded-full tracking-wide uppercase">
-                        {project.category || 'Général'}
+                        {project.category || t('general')}
                       </span>
                       {project.is_published && (
-                        <div className="bg-green-100 text-green-700 p-1 rounded-full"><Eye className="w-3 h-3" /></div>
+                        <div className="bg-green-100 text-green-700 p-1 rounded-full" role="img" aria-label={t('published')}><Eye className="w-3 h-3" aria-hidden="true" /></div>
                       )}
                     </div>
 
                     <h3 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-[#99334C] transition-colors line-clamp-1">
-                      <Link href={`/book-reader?docId=${project.documents?.[0]?.doc_id || ''}`} className="focus:outline-none">
+                      <Link href={withQuery(PAGES.bookReader, `docId=${project.documents?.[0]?.doc_id || ''}`)} className="focus:outline-none">
                         <span className="absolute inset-0 z-0"></span>
                         {project.pr_name}
                       </Link>
                     </h3>
 
                     <p className="text-gray-600 text-sm mb-6 line-clamp-2 h-10">
-                      {project.description || 'Aucune description disponible pour ce projet.'}
+                      {project.description || t('noDescription')}
                     </p>
 
                     <div className="flex items-center justify-between pt-4 border-t border-gray-50 text-sm">
                       <div className="flex items-center gap-4 text-gray-500">
                         <span className="flex items-center gap-1.5 bg-gray-50 px-2 py-1 rounded-lg">
-                          <Eye className="w-4 h-4" />
-                          <span className="font-semibold">{project.views}</span>
+                          <Eye className="w-4 h-4" aria-hidden="true" />
+                          <span className="font-semibold" aria-hidden="true">{project.views}</span>
+                          <span className="sr-only">{t('views', { count: Number(project.views) || 0 })}</span>
                         </span>
                         <span className="flex items-center gap-1.5 bg-gray-50 px-2 py-1 rounded-lg">
-                          <Heart className="w-4 h-4 text-pink-500" />
-                          <span className="font-semibold">{project.likes}</span>
+                          <Heart className="w-4 h-4 text-pink-500" aria-hidden="true" />
+                          <span className="font-semibold" aria-hidden="true">{project.likes}</span>
+                          <span className="sr-only">{t('likes', { count: Number(project.likes) || 0 })}</span>
                         </span>
                       </div>
                       <span className="text-gray-400 text-xs font-medium">
-                        Mis à jour le {new Date(project.updated_at).toLocaleDateString()}
+                        {t('updatedOn', { date: new Date(project.updated_at).toLocaleDateString(locale) })}
                       </span>
                     </div>
                   </div>

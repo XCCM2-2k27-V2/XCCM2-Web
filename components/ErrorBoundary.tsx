@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Component, ErrorInfo, ReactNode } from "react";
+import { useTranslations } from "next-intl";
 
 interface Props {
     children: ReactNode;
@@ -10,6 +11,24 @@ interface Props {
 interface State {
     hasError: boolean;
     error: Error | null;
+}
+
+/**
+ * Écran d'erreur par défaut.
+ * Une classe React ne peut pas utiliser de hook : le texte traduit est donc rendu
+ * par ce petit composant fonction, monté uniquement quand une erreur est interceptée.
+ */
+function DefaultFallback({ onRetry }: { onRetry: () => void }) {
+    const t = useTranslations("shared.errorBoundary");
+    return (
+        <div role="alert" style={{ padding: "2rem", textAlign: "center" }}>
+            <h2>{t("title")}</h2>
+            <p style={{ color: "#666" }}>{t("hint")}</p>
+            <button type="button" onClick={onRetry}>
+                {t("retry")}
+            </button>
+        </div>
+    );
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -29,15 +48,7 @@ export class ErrorBoundary extends Component<Props, State> {
     render() {
         if (this.state.hasError) {
             if (this.props.fallback) return this.props.fallback;
-            return (
-                <div role="alert" style={{ padding: "2rem", textAlign: "center" }}>
-                    <h2>Une erreur est survenue</h2>
-                    <p style={{ color: "#666" }}>Rechargez la page ou contactez le support.</p>
-                    <button onClick={() => this.setState({ hasError: false, error: null })}>
-                        Réessayer
-                    </button>
-                </div>
-            );
+            return <DefaultFallback onRetry={() => this.setState({ hasError: false, error: null })} />;
         }
         return this.props.children;
     }

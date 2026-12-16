@@ -2,7 +2,7 @@
 
 import { authService } from '@/services/authService';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface Project {
   pr_id: string;
@@ -23,6 +23,7 @@ export interface Project {
   invitation_status?: 'Pending' | 'Accepted' | 'Declined' | null;
   invitation_token?: string | null;
   cover_image?: string | null;
+  collaborators?: { user_id: string; firstname: string; lastname: string; role: 'EDITOR' | 'VIEWER' }[];
 }
 
 // ... (autres interfaces)
@@ -46,6 +47,14 @@ export interface ApiResponse<T> {
   data: T;
 }
 
+
+/** Message à afficher : le détail du champ refusé s'il existe, sinon le message général de l'API. */
+function apiErrorMessage(payload: any, fallback: string): string {
+  const fieldMessages = Object.values(payload?.errors ?? {}).flat();
+  const detail = fieldMessages.find((m): m is string => typeof m === 'string' && m !== '');
+  if (detail) return detail;
+  return typeof payload?.message === 'string' && payload.message ? payload.message : fallback;
+}
 
 class ProjectService {
   /** Cookie + localStorage (l'embed Moodle pose le JWT dans les deux). */
@@ -76,7 +85,7 @@ class ProjectService {
 
   async getPublishedProjects(): Promise<Project[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/documents`, { // Changement ici
+      const response = await fetch(apiUrl(API_ROUTES.documents.list), { // Changement ici
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -131,7 +140,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.list), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -161,7 +170,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.detail(projectName)), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -201,7 +210,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.list), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -213,10 +222,9 @@ class ProjectService {
       const payload = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        const message =
-          (typeof payload.message === 'string' && payload.message) ||
-          'Erreur lors de la création du projet';
-        const err = new Error(message) as Error & { status?: number };
+        const err = new Error(
+          apiErrorMessage(payload, 'Erreur lors de la création du projet')
+        ) as Error & { status?: number };
         err.status = response.status;
         throw err;
       }
@@ -240,7 +248,7 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(currentName)}`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.detail(currentName)), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -251,7 +259,7 @@ class ProjectService {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || 'Erreur lors de la mise à jour du projet');
+        throw new Error(apiErrorMessage(errorData, 'Erreur lors de la mise à jour du projet'));
       }
 
       const result: ApiResponse<{ project: Project }> = await response.json();
@@ -262,7 +270,11 @@ class ProjectService {
     }
   }
 
-  async deleteProject(projectName: string): Promise<void> {
+  /**
+   * Supprime un projet (définitif côté serveur).
+   * @param options.keepalive la requête survit à la fermeture de la page (envoi au départ)
+   */
+  async deleteProject(projectName: string, options: { keepalive?: boolean } = {}): Promise<void> {
     try {
       const token = this.getAuthToken();
 
@@ -270,12 +282,13 @@ class ProjectService {
         throw new Error('Non authentifié');
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.detail(projectName)), {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
+        ...(options.keepalive && { keepalive: true }),
       });
 
       if (!response.ok) {
@@ -295,7 +308,7 @@ class ProjectService {
     const token = this.getAuthToken();
     if (!token) throw new Error('Non authentifié');
 
-    const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/export`, {
+    const response = await fetch(apiUrl(API_ROUTES.projects.export(projectName)), {
       headers: { 'Authorization': `Bearer ${token}` },
     });
 
@@ -315,7 +328,7 @@ class ProjectService {
     const formData = new FormData();
     formData.append('file', projectFile);
 
-    const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/publish`, {
+    const response = await fetch(apiUrl(API_ROUTES.projects.publish(projectName)), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` },
       body: formData,
@@ -334,7 +347,7 @@ class ProjectService {
       const token = this.getAuthToken();
       if (!token) throw new Error('Non authentifié');
 
-      const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/like`, {
+      const response = await fetch(apiUrl(API_ROUTES.projects.like(projectName)), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

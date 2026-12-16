@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -18,8 +19,8 @@ import { useAuth } from '@/context/AuthContext';
 import { authService } from '@/services/authService';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
+import { useTranslations, useLocale } from 'next-intl';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 interface ProjectStats {
     id: string;
@@ -53,6 +54,7 @@ function heatColor(ratio: number): string {
 }
 
 function EngagementHeatmap({ projects }: { projects: ProjectStats[] }) {
+    const t = useTranslations('analytics');
     const [tooltip, setTooltip] = useState<{ proj: ProjectStats; x: number; y: number } | null>(null);
 
     const scored = projects.map(p => ({
@@ -65,9 +67,9 @@ function EngagementHeatmap({ projects }: { projects: ProjectStats[] }) {
     return (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-8">
             <div className="flex items-center gap-2 mb-5">
-                <Flame size={20} className="text-[#99334C]" />
-                <h2 className="text-xl font-bold text-gray-900">Carte Thermique d'Engagement</h2>
-                <span className="text-xs text-gray-400 ml-2">Score = vues + téléchargements ×2 + likes ×3</span>
+                <Flame size={20} className="text-[#99334C]" aria-hidden="true" />
+                <h2 className="text-xl font-bold text-gray-900">{t('heatmap.title')}</h2>
+                <span className="text-xs text-gray-400 ml-2">{t('heatmap.formula')}</span>
             </div>
 
             {/* Heatmap grid */}
@@ -75,11 +77,21 @@ function EngagementHeatmap({ projects }: { projects: ProjectStats[] }) {
                 {scored.map(({ proj, score }) => {
                     const ratio = score / maxScore;
                     return (
+                        // Chaque case est atteignable au clavier (Tab) et lue par les lecteurs d'écran avec son nom et son score ;
+                        // le détail s'affiche aussi au focus, pas seulement au survol de la souris.
                         <div
                             key={proj.id}
-                            className="w-10 h-10 rounded-lg cursor-pointer transition-transform hover:scale-125 hover:z-10 shadow-sm"
+                            role="img"
+                            tabIndex={0}
+                            aria-label={t('heatmap.cellLabel', { name: proj.name, score })}
+                            className="w-10 h-10 rounded-lg cursor-pointer transition-transform hover:scale-125 hover:z-10 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#99334C] focus-visible:ring-offset-2"
                             style={{ backgroundColor: heatColor(ratio) }}
                             onMouseEnter={(e) => setTooltip({ proj, x: e.clientX, y: e.clientY })}
+                            onFocus={(e) => {
+                                const box = e.currentTarget.getBoundingClientRect();
+                                setTooltip({ proj, x: box.left, y: box.top });
+                            }}
+                            onBlur={() => setTooltip(null)}
                             onMouseLeave={() => setTooltip(null)}
                             onMouseMove={(e) => setTooltip(t => t ? { ...t, x: e.clientX, y: e.clientY } : null)}
                         />
@@ -89,16 +101,16 @@ function EngagementHeatmap({ projects }: { projects: ProjectStats[] }) {
 
             {/* Legend */}
             <div className="flex items-center gap-1 mb-6">
-                <span className="text-[10px] text-gray-400 mr-1">Moins</span>
+                <span className="text-[10px] text-gray-400 mr-1">{t('heatmap.less')}</span>
                 {[0, 0.2, 0.4, 0.6, 0.8, 1].map(r => (
-                    <div key={r} className="w-5 h-3 rounded-sm" style={{ backgroundColor: heatColor(r) }} />
+                    <div key={r} aria-hidden="true" className="w-5 h-3 rounded-sm" style={{ backgroundColor: heatColor(r) }} />
                 ))}
-                <span className="text-[10px] text-gray-400 ml-1">Plus</span>
+                <span className="text-[10px] text-gray-400 ml-1">{t('heatmap.more')}</span>
             </div>
 
             {/* Top 5 bar chart */}
             <div>
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Top 5 Projets par Engagement</p>
+                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">{t('heatmap.top5')}</p>
                 <div className="space-y-2">
                     {top5.map(({ proj, score }) => (
                         <div key={proj.id} className="flex items-center gap-3">
@@ -125,9 +137,9 @@ function EngagementHeatmap({ projects }: { projects: ProjectStats[] }) {
                     style={{ top: tooltip.y - 90, left: tooltip.x + 14 }}
                 >
                     <p className="font-bold mb-1 max-w-[160px] truncate">{tooltip.proj.name}</p>
-                    <p>👁 {tooltip.proj.stats.views} vues</p>
-                    <p>⬇ {tooltip.proj.stats.downloads} téléchargements</p>
-                    <p>❤ {tooltip.proj.stats.likes} likes</p>
+                    <p>👁 {t('counts.views', { count: tooltip.proj.stats.views })}</p>
+                    <p>⬇ {t('counts.downloads', { count: tooltip.proj.stats.downloads })}</p>
+                    <p>❤ {t('counts.likes', { count: tooltip.proj.stats.likes })}</p>
                 </div>
             )}
         </div>
@@ -137,6 +149,8 @@ function EngagementHeatmap({ projects }: { projects: ProjectStats[] }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function UserAnalyticsPage() {
+    const t = useTranslations('analytics');
+    const locale = useLocale();
     const { user } = useAuth();
     const router = useRouter();
     const [projects, setProjects] = useState<ProjectStats[]>([]);
@@ -144,7 +158,7 @@ export default function UserAnalyticsPage() {
 
     useEffect(() => {
         if (!user) {
-            router.push('/login');
+            router.push(PAGES.login);
             return;
         }
         fetchProjects();
@@ -154,15 +168,15 @@ export default function UserAnalyticsPage() {
         try {
             setLoading(true);
             const token = authService.getAuthToken();
-            const response = await fetch(`${API_BASE_URL}/api/user/projects`, {
+            const response = await fetch(apiUrl(API_ROUTES.user.projects), {
                 headers: { 'Authorization': `Bearer ${token}` },
             });
-            if (!response.ok) throw new Error('Erreur lors de la récupération des projets');
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             setProjects(data.data?.projects || []);
         } catch (error) {
             console.error('Erreur fetch projects:', error);
-            toast.error("Erreur lors du chargement des analytics");
+            toast.error(t('loadError'));
         } finally {
             setLoading(false);
         }
@@ -192,24 +206,24 @@ export default function UserAnalyticsPage() {
                 {/* Header */}
                 <div className="mb-8">
                     <h1 className="text-3xl font-bold text-gray-900 mb-2 flex items-center gap-3">
-                        <BarChart3 className="text-[#99334C]" size={32} />
-                        Mes Analytics
+                        <BarChart3 className="text-[#99334C]" size={32} aria-hidden="true" />
+                        {t('title')}
                     </h1>
-                    <p className="text-gray-600">Vue d'ensemble des performances de vos projets</p>
+                    <p className="text-gray-600">{t('subtitle')}</p>
                 </div>
 
                 {/* Global Stats Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                     {[
-                        { label: 'Projets Totaux',     value: globalStats.totalProjects,                    icon: <BookOpen size={24} />,    bg: 'bg-blue-50',   text: 'text-blue-600' },
-                        { label: 'Documents Publiés',  value: globalStats.totalDocuments,                   icon: <FileText size={24} />,    bg: 'bg-purple-50', text: 'text-purple-600' },
-                        { label: 'Vues Totales',       value: globalStats.totalViews.toLocaleString(),       icon: <Eye size={24} />,         bg: 'bg-green-50',  text: 'text-green-600' },
-                        { label: 'Téléchargements',    value: globalStats.totalDownloads.toLocaleString(),   icon: <Download size={24} />,    bg: 'bg-amber-50',  text: 'text-amber-600' },
-                        { label: 'Likes',              value: globalStats.totalLikes.toLocaleString(),       icon: <Heart size={24} />,       bg: 'bg-pink-50',   text: 'text-pink-600' },
-                        { label: 'Engagement',         value: globalStats.totalComments,                    icon: <TrendingUp size={24} />,  bg: 'bg-indigo-50', text: 'text-indigo-600' },
+                        { id: 'totalProjects',      label: t('stats.totalProjects'),      value: globalStats.totalProjects,                              icon: <BookOpen size={24} />,    bg: 'bg-blue-50',   text: 'text-blue-600' },
+                        { id: 'publishedDocuments', label: t('stats.publishedDocuments'), value: globalStats.totalDocuments,                             icon: <FileText size={24} />,    bg: 'bg-purple-50', text: 'text-purple-600' },
+                        { id: 'totalViews',         label: t('stats.totalViews'),         value: globalStats.totalViews.toLocaleString(locale),          icon: <Eye size={24} />,         bg: 'bg-green-50',  text: 'text-green-600' },
+                        { id: 'downloads',          label: t('stats.downloads'),          value: globalStats.totalDownloads.toLocaleString(locale),      icon: <Download size={24} />,    bg: 'bg-amber-50',  text: 'text-amber-600' },
+                        { id: 'likes',              label: t('stats.likes'),              value: globalStats.totalLikes.toLocaleString(locale),          icon: <Heart size={24} />,       bg: 'bg-pink-50',   text: 'text-pink-600' },
+                        { id: 'engagement',         label: t('stats.engagement'),         value: globalStats.totalComments,                              icon: <TrendingUp size={24} />,  bg: 'bg-indigo-50', text: 'text-indigo-600' },
                     ].map(stat => (
-                        <div key={stat.label} className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
-                            <div className={`inline-flex p-3 rounded-lg ${stat.bg} ${stat.text} mb-3`}>{stat.icon}</div>
+                        <div key={stat.id} className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
+                            <div aria-hidden="true" className={`inline-flex p-3 rounded-lg ${stat.bg} ${stat.text} mb-3`}>{stat.icon}</div>
                             <p className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-1">{stat.label}</p>
                             <p className="text-3xl font-black text-gray-900">{stat.value}</p>
                         </div>
@@ -222,18 +236,18 @@ export default function UserAnalyticsPage() {
                 {/* Projects Table */}
                 <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-gray-100">
-                        <h2 className="text-xl font-bold text-gray-900">Performance par Projet</h2>
+                        <h2 className="text-xl font-bold text-gray-900">{t('table.title')}</h2>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100">
                                 <tr>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Projet</th>
-                                    <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Vues</th>
-                                    <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Téléchargements</th>
-                                    <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Likes</th>
-                                    <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Documents</th>
-                                    <th className="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Actions</th>
+                                    <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t('table.project')}</th>
+                                    <th scope="col" className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t('table.views')}</th>
+                                    <th scope="col" className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t('table.downloads')}</th>
+                                    <th scope="col" className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t('table.likes')}</th>
+                                    <th scope="col" className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t('table.documents')}</th>
+                                    <th scope="col" className="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">{t('table.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
@@ -241,18 +255,19 @@ export default function UserAnalyticsPage() {
                                     <tr key={project.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-6 py-4">
                                             <p className="font-bold text-gray-900">{project.name}</p>
-                                            <p className="text-sm text-gray-500">{project.category || 'Sans catégorie'}</p>
+                                            <p className="text-sm text-gray-500">{project.category || t('table.noCategory')}</p>
                                         </td>
-                                        <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.views.toLocaleString()}</td>
-                                        <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.downloads.toLocaleString()}</td>
-                                        <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.likes.toLocaleString()}</td>
+                                        <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.views.toLocaleString(locale)}</td>
+                                        <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.downloads.toLocaleString(locale)}</td>
+                                        <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.likes.toLocaleString(locale)}</td>
                                         <td className="px-6 py-4 text-center font-bold text-gray-900">{project.stats.documents}</td>
                                         <td className="px-6 py-4 text-right">
                                             <Link
-                                                href={`/analytics/project/${project.id}`}
+                                                href={PAGES.projectAnalytics(project.id)}
                                                 className="inline-flex items-center gap-2 text-[#99334C] hover:text-[#7a283d] font-bold transition-colors"
                                             >
-                                                Détails <ArrowRight size={16} />
+                                                {t('table.details')} <ArrowRight size={16} aria-hidden="true" />
+                                                <span className="sr-only">{t('table.detailsFor', { name: project.name })}</span>
                                             </Link>
                                         </td>
                                     </tr>
@@ -260,7 +275,7 @@ export default function UserAnalyticsPage() {
                                 {projects.length === 0 && (
                                     <tr>
                                         <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
-                                            Aucun projet trouvé. Créez votre premier projet pour voir vos analytics apparaître ici.
+                                            {t('table.empty')}
                                         </td>
                                     </tr>
                                 )}

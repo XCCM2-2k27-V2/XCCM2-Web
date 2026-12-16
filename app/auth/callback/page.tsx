@@ -1,11 +1,13 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Loader2 } from 'lucide-react';
 import { setCookie } from '@/lib/cookies';
 import toast from 'react-hot-toast';
+import { useTranslations } from 'next-intl';
 
 const USER_STORAGE_KEY = 'xccm2_user';
 const TOKEN_STORAGE_KEY = 'xccm2_auth_token';
@@ -14,6 +16,8 @@ const AuthCallbackContent = () => {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { refreshUser } = useAuth();
+    const t = useTranslations('authCallback');
+    const ta = useTranslations('auth');
     const [error, setError] = useState<string | null>(null);
     const isRegister = searchParams.get('mode') === 'register';
 
@@ -38,20 +42,19 @@ const AuthCallbackContent = () => {
                     // on the destination page using the token we just saved.
                     refreshUser().catch(() => {});
 
-                    toast.success(isRegister ? 'Inscription réussie ! Bienvenue !' : 'Connexion réussie !');
-                    router.push('/edit-home');
+                    toast.success(isRegister ? t('registerSuccess') : ta('loginSuccess'));
+                    router.push(PAGES.editHome);
                     return;
                 }
 
                 // 2. Fallback: session-token endpoint (legacy flow)
-                const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
-                const response = await fetch(`${apiBase}/api/auth/session-token`, {
+                const response = await fetch(apiUrl(API_ROUTES.auth.sessionToken), {
                     method: 'GET',
                     credentials: 'include',
                 });
 
                 if (!response.ok) {
-                    throw new Error("Impossible de récupérer la session SSO");
+                    throw new Error(t('sessionFetchFailed'));
                 }
 
                 const result = await response.json();
@@ -66,51 +69,51 @@ const AuthCallbackContent = () => {
                     // Same pattern: non-blocking refresh, redirect immediately
                     refreshUser().catch(() => {});
 
-                    toast.success(isRegister ? 'Inscription réussie ! Bienvenue !' : 'Connexion réussie !');
-                    router.push('/edit-home');
+                    toast.success(isRegister ? t('registerSuccess') : ta('loginSuccess'));
+                    router.push(PAGES.editHome);
                 } else {
-                    throw new Error(result.message || "Token manquant dans la réponse du serveur");
+                    throw new Error(result.message || t('tokenMissing'));
                 }
             } catch (err: any) {
                 // Only real errors reach here now (missing token, network failure
                 // before token is saved, or session-token endpoint failure).
                 console.error("[Callback] SSO error:", err);
-                setError(err.message || "Une erreur est survenue lors de la connexion SSO. Vérifiez que votre compte est bien créé.");
-                toast.error("Échec de la connexion SSO");
-                setTimeout(() => { router.push('/login'); }, 3000);
+                setError(err.message || t('genericError'));
+                toast.error(t('failedToast'));
+                setTimeout(() => { router.push(PAGES.login); }, 3000);
             }
         };
 
         fetchToken();
-    }, [router, searchParams, refreshUser, isRegister]);
+    }, [router, searchParams, refreshUser, isRegister, t, ta]);
 
     return (
         <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50">
             <div className="max-w-md w-full p-8 text-center">
                 {!error ? (
-                    <>
-                        <Loader2 className="w-12 h-12 text-[#99334C] animate-spin mx-auto mb-4" />
+                    <div role="status">
+                        <Loader2 className="w-12 h-12 text-[#99334C] animate-spin mx-auto mb-4" aria-hidden="true" />
                         <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                            {isRegister ? "Création de votre compte" : "Connexion en cours"}
+                            {isRegister ? t('creatingTitle') : t('signingInTitle')}
                         </h1>
                         <p className="text-gray-600">
-                            {isRegister ? "Veuillez patienter pendant que nous créons votre profil..." : "Veuillez patienter pendant que nous préparons votre espace..."}
+                            {isRegister ? t('creatingBody') : t('signingInBody')}
                         </p>
-                    </>
+                    </div>
                 ) : (
-                    <>
+                    <div role="alert">
                         <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <span className="text-red-600 text-2xl">!</span>
+                            <span className="text-red-600 text-2xl" aria-hidden="true">!</span>
                         </div>
-                        <h1 className="text-2xl font-bold text-gray-900 mb-2">Erreur de connexion</h1>
+                        <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('errorTitle')}</h1>
                         <p className="text-red-500 mb-6">{error}</p>
                         <button
-                            onClick={() => router.push('/login')}
+                            onClick={() => router.push(PAGES.login)}
                             className="px-6 py-2 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all"
                         >
-                            Retour à la page de connexion
+                            {t('backToLogin')}
                         </button>
-                    </>
+                    </div>
                 )}
             </div>
         </div>

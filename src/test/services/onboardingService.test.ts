@@ -106,14 +106,14 @@ describe('onboardingService.syncToServer', () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it('envoie POST /api/user/settings avec le token', async () => {
+  it('envoie PATCH /api/user/settings avec le token', async () => {
     onboardingService.registerAuthTokenGetter(() => 'my-token');
     mockFetch.mockReturnValue(makeRes({}));
     onboardingService.markFlowSeen('test-flow');
     await onboardingService.syncToServer();
     const [url, opts] = mockFetch.mock.calls[0];
     expect(url).toContain('/api/user/settings');
-    expect(opts.method).toBe('POST');
+    expect(opts.method).toBe('PATCH');
     expect(opts.headers['Authorization']).toBe('Bearer my-token');
     const body = JSON.parse(opts.body);
     expect(body.onboarding_state.flows).toMatchObject({ 'test-flow': true });

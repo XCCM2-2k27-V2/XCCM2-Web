@@ -1,5 +1,6 @@
 'use client';
 
+import { PAGES, API_ROUTES } from '@/lib/routes';
 import { useParams } from 'next/navigation';
 import { StudentProgressView } from '../StudentProgressView';
 
@@ -9,8 +10,8 @@ export default function StudentAnalyticsPage() {
     return (
         <StudentProgressView
             mode="teacher"
-            endpoint={`/api/classrooms/${classId}/analytics/students/${studentId}`}
-            backHref={`/classrooms/${classId}/analytics`}
+            endpoint={API_ROUTES.classrooms.analyticsStudent(classId, studentId)}
+            backHref={PAGES.classroomAnalytics(classId)}
             backLabel="Retour au tableau de bord"
         />
     );

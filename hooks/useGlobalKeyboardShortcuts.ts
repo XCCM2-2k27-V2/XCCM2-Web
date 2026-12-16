@@ -1,30 +1,25 @@
 "use client";
 
-import { useEffect } from 'react';
 import { useCommandPalette } from '@/hooks/useCommandPalette';
+import { shortcutsFromCatalog, useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 
+/**
+ * Raccourcis valables sur toutes les pages (branché dans app/providers.tsx).
+ * Les raccourcis propres à l'éditeur sont dans app/edit/XCCM2Editor.tsx ;
+ * la liste complète est dans SHORTCUT_CATALOG.
+ */
 export function useGlobalKeyboardShortcuts() {
-    const { toggle, commands } = useCommandPalette();
+    const toggle = useCommandPalette((s) => s.toggle);
 
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            // Cmd+K or Ctrl+K to open command palette
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-                e.preventDefault();
-                toggle();
-            }
-
-            // Alt+Z to toggle Zen Mode
-            if (e.altKey && e.key.toLowerCase() === 'z') {
-                e.preventDefault();
-                const zenCommand = commands.find(c => c.id === 'editor.zen');
-                if (zenCommand) {
-                    zenCommand.action();
-                }
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [toggle, commands]);
+    useKeyboardShortcuts(shortcutsFromCatalog({
+        // Palette de commandes, même pendant la saisie
+        palette: { handler: () => toggle(), allowInInputs: true },
+        // Mode zen : passe par la commande enregistrée par l'éditeur (absente ailleurs)
+        zen: {
+            allowInInputs: true,
+            handler: () => {
+                useCommandPalette.getState().commands.find((c) => c.id === 'editor.zen')?.action();
+            },
+        },
+    }), { ignoreHandled: false });
 }

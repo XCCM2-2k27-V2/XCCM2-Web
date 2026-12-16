@@ -4,6 +4,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { authService } from '@/services/authService';
+import { PAGES, PAGE_PREFIXES } from '@/lib/routes';
 
 import { User } from '@/types/auth';
 
@@ -65,16 +66,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(loggedInUser);
 
     if (loggedInUser.role === 'admin') {
-      router.push('/admin');
+      router.push(PAGES.admin);
     } else {
-      router.push('/edit-home');
+      router.push(PAGES.editHome);
     }
   }, [router]);
 
   const logout = useCallback(async () => {
     await authService.logout();
     setUser(null);
-    router.push('/');
+    router.push(PAGES.home);
   }, [router]);
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = useCallback(async (userData: any) => {
     const newUser = await authService.register(userData);
     setUser(newUser);
-    router.push('/edit-home');
+    router.push(PAGES.editHome);
   }, [router]);
 
   const refreshUser = useCallback(async () => {
@@ -102,7 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const publicRoutes = ['/', '/login', '/register', '/library', '/help', '/about', '/book-reader', '/auth', '/embed', '/sandbox'];
+    const publicRoutes = [PAGES.home, PAGES.login, PAGES.register, PAGES.library, PAGES.help, PAGES.about, PAGES.bookReader, PAGE_PREFIXES.auth, PAGE_PREFIXES.embed, PAGE_PREFIXES.sandbox];
     const isPublicRoute = publicRoutes.some(route => pathname === route || pathname.startsWith(route + '/'));
 
     if (isLoading) return;
@@ -112,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (token) {
         return;
       }
-      router.push('/login');
+      router.push(PAGES.login);
     }
   }, [isLoading, isAuthenticated, pathname, router]);
 
@@ -144,4 +145,14 @@ export function useAuth() {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
+}
+
+/**
+ * Accès facultatif à la session : renvoie undefined hors d'un AuthProvider,
+ * au lieu de lever une erreur comme useAuth().
+ * Utilisé par LanguageContext, qui doit fonctionner avec ou sans session
+ * (pages publiques, tests de composants).
+ */
+export function useOptionalAuth() {
+  return useContext(AuthContext);
 }

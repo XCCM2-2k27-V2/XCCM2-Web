@@ -1,12 +1,19 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState, useEffect, Suspense } from 'react';
 import { Lock, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { useTranslations } from 'next-intl';
+
+// Longueur minimale acceptée par ce formulaire (règle inchangée par la traduction).
+const MIN_PASSWORD_LENGTH = 6;
 
 function ResetPasswordForm() {
+    const t = useTranslations('resetPassword');
+    const ta = useTranslations('auth');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -19,13 +26,13 @@ function ResetPasswordForm() {
 
     if (!token) {
         return (
-            <div className="text-center">
+            <div className="text-center" role="alert">
                 <div className="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                    <AlertCircle size={32} />
+                    <AlertCircle size={32} aria-hidden="true" />
                 </div>
-                <h1 className="text-2xl font-black text-gray-900 mb-2">Lien invalide</h1>
-                <p className="text-gray-500 font-medium mb-8">Ce lien de réinitialisation est manquant ou incorrect.</p>
-                <Link href="/forgot-password" className="text-[#99334C] font-black hover:underline text-sm">Demander un nouveau lien</Link>
+                <h1 className="text-2xl font-black text-gray-900 mb-2">{t('invalidTitle')}</h1>
+                <p className="text-gray-500 font-medium mb-8">{t('invalidBody')}</p>
+                <Link href={PAGES.forgotPassword} className="text-[#99334C] font-black hover:underline text-sm">{t('requestNewLink')}</Link>
             </div>
         );
     }
@@ -34,19 +41,19 @@ function ResetPasswordForm() {
         e.preventDefault();
 
         if (password !== confirmPassword) {
-            toast.error("Les mots de passe ne correspondent pas");
+            toast.error(t('mismatch'));
             return;
         }
 
-        if (password.length < 6) {
-            toast.error("Le mot de passe doit faire au moins 6 caractères");
+        if (password.length < MIN_PASSWORD_LENGTH) {
+            toast.error(t('tooShort', { min: MIN_PASSWORD_LENGTH }));
             return;
         }
 
         setIsLoading(true);
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/reset-password`, {
+            const response = await fetch(apiUrl(API_ROUTES.auth.resetPassword), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token, password }),
@@ -56,14 +63,14 @@ function ResetPasswordForm() {
 
             if (response.ok) {
                 setIsSuccess(true);
-                toast.success("Mot de passe mis à jour !");
-                setTimeout(() => router.push('/login'), 3000);
+                toast.success(t('updated'));
+                setTimeout(() => router.push(PAGES.login), 3000);
             } else {
-                toast.error(result.message || "Le lien a peut-être expiré");
+                toast.error(result.message || t('linkExpired'));
             }
         } catch (error) {
             console.error("Reset password error:", error);
-            toast.error("Impossible de contacter le serveur");
+            toast.error(t('serverUnreachable'));
         } finally {
             setIsLoading(false);
         }
@@ -71,13 +78,13 @@ function ResetPasswordForm() {
 
     if (isSuccess) {
         return (
-            <div className="text-center">
+            <div className="text-center" role="status">
                 <div className="w-16 h-16 bg-green-50 text-green-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                    <CheckCircle2 size={32} />
+                    <CheckCircle2 size={32} aria-hidden="true" />
                 </div>
-                <h1 className="text-3xl font-black text-gray-900 mb-2">Succès !</h1>
-                <p className="text-gray-500 font-medium mb-8">Votre mot de passe a été réinitialisé avec succès.</p>
-                <p className="text-sm text-gray-400">Redirection vers la page de connexion...</p>
+                <h1 className="text-3xl font-black text-gray-900 mb-2">{t('successTitle')}</h1>
+                <p className="text-gray-500 font-medium mb-8">{t('successBody')}</p>
+                <p className="text-sm text-gray-400">{t('redirecting')}</p>
             </div>
         );
     }
@@ -88,17 +95,19 @@ function ResetPasswordForm() {
                 <div className="w-16 h-16 bg-[#99334C]/5 text-[#99334C] rounded-2xl flex items-center justify-center mx-auto mb-6">
                     <Lock size={32} />
                 </div>
-                <h1 className="text-3xl font-black text-gray-900 mb-2">Nouveau mot de passe</h1>
-                <p className="text-gray-500 font-medium">Choisissez un mot de passe robuste.</p>
+                <h1 className="text-3xl font-black text-gray-900 mb-2">{t('title')}</h1>
+                <p className="text-gray-500 font-medium">{t('subtitle')}</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 <div>
-                    <label className="block text-sm font-black text-gray-700 mb-2 px-1 uppercase tracking-wider">Mot de passe</label>
+                    <label htmlFor="reset-password" className="block text-sm font-black text-gray-700 mb-2 px-1 uppercase tracking-wider">{ta('password')}</label>
                     <div className="relative">
                         <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                         <input
+                            id="reset-password"
                             type={showPassword ? "text" : "password"}
+                            autoComplete="new-password"
                             required
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -108,19 +117,22 @@ function ResetPasswordForm() {
                         <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                             className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
                         >
-                            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                            {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
                         </button>
                     </div>
                 </div>
 
                 <div>
-                    <label className="block text-sm font-black text-gray-700 mb-2 px-1 uppercase tracking-wider">Confirmer</label>
+                    <label htmlFor="reset-password-confirm" className="block text-sm font-black text-gray-700 mb-2 px-1 uppercase tracking-wider">{t('confirmLabel')}</label>
                     <div className="relative">
                         <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                         <input
+                            id="reset-password-confirm"
                             type={showPassword ? "text" : "password"}
+                            autoComplete="new-password"
                             required
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
@@ -133,9 +145,15 @@ function ResetPasswordForm() {
                 <button
                     type="submit"
                     disabled={isLoading}
+                    aria-busy={isLoading}
                     className="w-full py-4 bg-[#99334C] text-white rounded-2xl font-black text-lg shadow-lg shadow-[#99334C]/25 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-3"
                 >
-                    {isLoading ? <Loader2 className="animate-spin" /> : 'Réinitialiser le mot de passe'}
+                    {isLoading ? (
+                        <>
+                            <Loader2 className="animate-spin" aria-hidden="true" />
+                            <span className="sr-only">{t('submit')}</span>
+                        </>
+                    ) : t('submit')}
                 </button>
             </form>
         </>

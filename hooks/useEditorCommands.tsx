@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { PAGES } from '@/lib/routes';
 import {
     Save,
     Eye,
@@ -14,9 +15,12 @@ import {
     Moon,
     Sun,
     Maximize,
-    Languages
+    Languages,
+    GitFork,
+    Keyboard
 } from 'lucide-react';
 import { useCommandPalette } from './useCommandPalette';
+import { shortcutLabel } from './useKeyboardShortcuts';
 import { useTheme } from '@/context/ThemeContext';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -26,6 +30,8 @@ interface UseEditorCommandsProps {
     onShare?: () => void;
     onExport?: () => void;
     onToggleZen?: () => void;
+    onToggleMindMap?: () => void;
+    onShowShortcuts?: () => void;
 }
 
 export function useEditorCommands({
@@ -34,6 +40,8 @@ export function useEditorCommands({
     onShare,
     onExport,
     onToggleZen,
+    onToggleMindMap,
+    onShowShortcuts,
 }: UseEditorCommandsProps = {}) {
     const registerCommand = useCommandPalette((state) => state.registerCommand);
     const unregisterCommand = useCommandPalette((state) => state.unregisterCommand);
@@ -48,6 +56,8 @@ export function useEditorCommands({
         onShare,
         onExport,
         onToggleZen,
+        onToggleMindMap,
+        onShowShortcuts,
     });
 
     // Update the ref's current value whenever the props change
@@ -58,8 +68,10 @@ export function useEditorCommands({
             onShare,
             onExport,
             onToggleZen,
+            onToggleMindMap,
+            onShowShortcuts,
         };
-    }, [onSave, onPreview, onShare, onExport, onToggleZen]);
+    }, [onSave, onPreview, onShare, onExport, onToggleZen, onToggleMindMap, onShowShortcuts]);
 
     useEffect(() => {
         const commands = [
@@ -71,7 +83,7 @@ export function useEditorCommands({
                 icon: <Save size={16} />,
                 keywords: ['save', 'sauvegarder', 'enregistrer'],
                 action: () => callbacks.current.onSave?.(),
-                shortcut: 'Ctrl+S',
+                shortcut: shortcutLabel('save'),
             },
             {
                 id: 'editor.preview',
@@ -104,7 +116,25 @@ export function useEditorCommands({
                 icon: <Maximize size={16} />,
                 keywords: ['zen', 'focus', 'plein écran'],
                 action: () => callbacks.current.onToggleZen?.(),
-                shortcut: 'Alt+Z',
+                shortcut: shortcutLabel('zen'),
+            },
+            {
+                id: 'editor.mindmap',
+                label: 'Carte mentale',
+                category: 'editor' as const,
+                icon: <GitFork size={16} />,
+                keywords: ['mind map', 'carte', 'mentale', 'schéma', 'vue'],
+                action: () => callbacks.current.onToggleMindMap?.(),
+                shortcut: shortcutLabel('mindMap'),
+            },
+            {
+                id: 'help.shortcuts',
+                label: 'Raccourcis clavier',
+                category: 'help' as const,
+                icon: <Keyboard size={16} />,
+                keywords: ['raccourcis', 'clavier', 'shortcuts', 'keyboard', 'aide'],
+                action: () => callbacks.current.onShowShortcuts?.(),
+                shortcut: shortcutLabel('shortcuts'),
             },
 
             // Navigation
@@ -114,7 +144,7 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <Home size={16} />,
                 keywords: ['home', 'accueil', 'dashboard'],
-                action: () => router.push('/'),
+                action: () => router.push(PAGES.home),
             },
             {
                 id: 'nav.library',
@@ -122,7 +152,7 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <BookOpen size={16} />,
                 keywords: ['library', 'bibliothèque', 'projets'],
-                action: () => router.push('/library'),
+                action: () => router.push(PAGES.library),
             },
             {
                 id: 'nav.help',
@@ -130,7 +160,7 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <HelpCircle size={16} />,
                 keywords: ['help', 'aide', 'documentation'],
-                action: () => router.push('/help'),
+                action: () => router.push(PAGES.help),
             },
             {
                 id: 'nav.profile',
@@ -138,7 +168,8 @@ export function useEditorCommands({
                 category: 'navigation' as const,
                 icon: <User size={16} />,
                 keywords: ['profile', 'profil', 'compte'],
-                action: () => router.push('/profile'),
+                // Il n'existe pas de page /profile sans identifiant (ancienne adresse = 404) : la commande ouvre « Mon compte ».
+                action: () => router.push(PAGES.account),
             },
 
             // Settings

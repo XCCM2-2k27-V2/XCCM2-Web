@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, MessageCircle, Trash2, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { classroomStreamService, Announcement, AnnouncementComment } from '@/services/classroomStreamService';
+import { useLocale, useTranslations } from 'next-intl';
 import toast from 'react-hot-toast';
 
 interface StreamTabProps {
@@ -20,6 +21,9 @@ const StreamTab: React.FC<StreamTabProps> = ({
   classId, announcements, isTeacher, currentUserId,
   onAnnouncementPosted, onCommentAdded, onCommentDeleted,
 }) => {
+  const t = useTranslations('classroom.stream');
+  // Langue de l'interface : sert à écrire les dates comme le lecteur les attend.
+  const locale = useLocale();
   const [newPost, setNewPost] = useState('');
   const [isPosting, setIsPosting] = useState(false);
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
@@ -33,9 +37,9 @@ const StreamTab: React.FC<StreamTabProps> = ({
       const announcement = await classroomStreamService.postAnnouncement(classId, newPost);
       onAnnouncementPosted(announcement);
       setNewPost('');
-      toast.success('Annonce publiée !');
+      toast.success(t('posted'));
     } catch (err: any) {
-      toast.error(err.message || 'Erreur publication');
+      toast.error(err.message || t('postFailed'));
     } finally {
       setIsPosting(false);
     }
@@ -50,7 +54,7 @@ const StreamTab: React.FC<StreamTabProps> = ({
       onCommentAdded(announcementId, comment);
       setCommentInputs(prev => ({ ...prev, [announcementId]: '' }));
     } catch (err: any) {
-      toast.error(err.message || 'Erreur commentaire');
+      toast.error(err.message || t('commentFailed'));
     } finally {
       setSendingComment(null);
     }
@@ -60,14 +64,14 @@ const StreamTab: React.FC<StreamTabProps> = ({
     try {
       await classroomStreamService.deleteComment(classId, announcementId, commentId);
       onCommentDeleted(announcementId, commentId);
-      toast.success('Commentaire supprimé');
+      toast.success(t('commentDeleted'));
     } catch (err: any) {
-      toast.error(err.message || 'Erreur suppression');
+      toast.error(err.message || t('deleteFailed'));
     }
   };
 
   const formatDate = (d: string) =>
-    new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
+    new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
 
   const getInitials = (a: { firstname: string; lastname: string }) =>
     `${a.firstname[0]}${a.lastname[0]}`.toUpperCase();
@@ -77,11 +81,12 @@ const StreamTab: React.FC<StreamTabProps> = ({
       {/* Compose Box — teacher only */}
       {isTeacher && (
         <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-5">
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Publier une annonce</p>
+          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">{t('postTitle')}</p>
           <textarea
             value={newPost}
             onChange={(e) => setNewPost(e.target.value)}
-            placeholder="Partagez quelque chose avec votre classe..."
+            placeholder={t('postPlaceholder')}
+            aria-label={t('postTitle')}
             rows={3}
             className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-700 dark:text-gray-300 placeholder-gray-400 resize-none outline-none focus:ring-2 focus:ring-[#99334C]/30 transition"
           />
@@ -91,8 +96,8 @@ const StreamTab: React.FC<StreamTabProps> = ({
               disabled={!newPost.trim() || isPosting}
               className="flex items-center gap-2 px-5 py-2.5 bg-[#99334C] text-white rounded-xl text-sm font-bold hover:bg-[#7a283d] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isPosting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              Publier
+              {isPosting ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
+              {t('post')}
             </button>
           </div>
         </div>
@@ -101,9 +106,9 @@ const StreamTab: React.FC<StreamTabProps> = ({
       {/* Feed */}
       {announcements.length === 0 ? (
         <div className="text-center py-16 bg-white dark:bg-gray-900 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700">
-          <MessageCircle className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-          <p className="font-semibold text-gray-500">Aucune annonce pour le moment</p>
-          {isTeacher && <p className="text-sm text-gray-400 mt-1">Publiez votre première annonce ci-dessus.</p>}
+          <MessageCircle className="w-12 h-12 text-gray-300 mx-auto mb-3" aria-hidden="true" />
+          <p className="font-semibold text-gray-500">{t('empty')}</p>
+          {isTeacher && <p className="text-sm text-gray-400 mt-1">{t('emptyHint')}</p>}
         </div>
       ) : (
         <div className="space-y-4">
@@ -124,7 +129,7 @@ const StreamTab: React.FC<StreamTabProps> = ({
                     <p className="text-sm font-bold text-gray-900 dark:text-white">
                       {ann.author.firstname} {ann.author.lastname}
                       {isTeacher && ann.author.user_id === currentUserId && (
-                        <span className="ml-2 text-[10px] px-2 py-0.5 bg-[#99334C]/10 text-[#99334C] rounded-full font-semibold uppercase tracking-wide">Vous</span>
+                        <span className="ml-2 text-[10px] px-2 py-0.5 bg-[#99334C]/10 text-[#99334C] rounded-full font-semibold uppercase tracking-wide">{t('you')}</span>
                       )}
                     </p>
                     <p className="text-xs text-gray-400">{formatDate(ann.created_at)}</p>
@@ -137,10 +142,11 @@ const StreamTab: React.FC<StreamTabProps> = ({
               {ann.comments.length > 0 && (
                 <button
                   onClick={() => setExpanded(prev => ({ ...prev, [ann.id]: !prev[ann.id] }))}
+                  aria-expanded={!!expanded[ann.id]}
                   className="w-full flex items-center justify-between px-5 py-2.5 bg-gray-50 dark:bg-gray-800/50 text-xs text-gray-500 hover:text-[#99334C] transition-colors border-t border-gray-100 dark:border-gray-800"
                 >
-                  <span>{ann.comments.length} commentaire{ann.comments.length > 1 ? 's' : ''}</span>
-                  {expanded[ann.id] ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  <span>{t('commentsCount', { count: ann.comments.length })}</span>
+                  {expanded[ann.id] ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
                 </button>
               )}
 
@@ -167,9 +173,10 @@ const StreamTab: React.FC<StreamTabProps> = ({
                               {(isTeacher || comment.author.user_id === currentUserId) && (
                                 <button
                                   onClick={() => handleDeleteComment(ann.id, comment.id)}
-                                  className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 text-red-400 hover:text-red-600"
+                                  aria-label={t('deleteComment', { name: `${comment.author.firstname} ${comment.author.lastname}` })}
+                                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-0.5 text-red-400 hover:text-red-600"
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-3 h-3" aria-hidden="true" />
                                 </button>
                               )}
                             </div>
@@ -189,15 +196,17 @@ const StreamTab: React.FC<StreamTabProps> = ({
                   value={commentInputs[ann.id] || ''}
                   onChange={(e) => setCommentInputs(prev => ({ ...prev, [ann.id]: e.target.value }))}
                   onKeyDown={(e) => { if (e.key === 'Enter') handleSendComment(ann.id); }}
-                  placeholder="Ajouter un commentaire..."
+                  placeholder={t('addComment')}
+                  aria-label={t('addComment')}
                   className="flex-1 px-3 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-[#99334C]/30 text-gray-700 dark:text-gray-300 placeholder-gray-400"
                 />
                 <button
                   onClick={() => handleSendComment(ann.id)}
+                  aria-label={t('sendComment')}
                   disabled={!commentInputs[ann.id]?.trim() || sendingComment === ann.id}
                   className="p-2 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all disabled:opacity-40"
                 >
-                  {sendingComment === ann.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  {sendingComment === ann.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Send className="w-3.5 h-3.5" aria-hidden="true" />}
                 </button>
               </div>
             </motion.div>

@@ -395,3 +395,393 @@ export const GENERIC_TEMPLATE: TemplateStructure = {
         }
     ]
 };
+
+const TEMPLATE_DATA_EN: Record<number, TemplateStructure> = {
+    1: {
+        // Standard university course
+        parts: [
+            {
+                title: "General Introduction",
+                intro: "Overview of the course, its objectives and its methodology.",
+                chapters: [
+                    {
+                        title: "Context and Stakes",
+                        paragraphs: [{ name: "Background" }, { name: "Current issues" }]
+                    },
+                    {
+                        title: "Learning Objectives",
+                        paragraphs: [{ name: "Target skills" }, { name: "Course outline" }]
+                    }
+                ]
+            },
+            // ... (simplified structure for the others)
+            {
+                title: "Conclusion",
+                intro: "Summary and outlook.",
+                chapters: [
+                    {
+                        title: "Review",
+                        paragraphs: [{ name: "Summary of what was learned" }]
+                    }
+                ]
+            }
+        ]
+    },
+    2: {
+        // Practical tutorial
+        parts: [
+            {
+                title: "Prerequisites",
+                intro: "What you need before you start.",
+                chapters: [
+                    {
+                        title: "Installation",
+                        paragraphs: [{ name: "Required tools" }]
+                    }
+                ]
+            }
+        ]
+    },
+    5: {
+        // XCCM2 user guide - full version
+        parts: [
+            {
+                title: "1. Discovery and Access",
+                intro: "Everything you need to get started on the XCCM2 platform, from signing up to managing your projects.",
+                chapters: [
+                    {
+                        title: "Accessing the Platform",
+                        paragraphs: [
+                            {
+                                name: "First Visit",
+                                notions: [
+                                    {
+                                        name: "Home Page",
+                                        content: `
+                                            <h3>Welcome to XCCM2</h3>
+                                            <p>When you visit the site for the first time, you land on the <strong>Home Page (Landing Page)</strong>. It presents the key features of the course authoring tool.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Landing page / public home page]</strong>
+                                            </div>
+                                            <p>Click <strong>"Get started"</strong> or <strong>"Login"</strong> to access the application.</p>
+                                        `
+                                    },
+                                    {
+                                        name: "Sign-up and Login",
+                                        content: `
+                                            <h3>Creating an Account</h3>
+                                            <p>If you are new, create an account by entering your email, name and password. Otherwise, use your usual credentials.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Login / Sign-up page]</strong>
+                                            </div>
+                                            <div style="background:#e3f2fd; padding:15px; border-left: 4px solid #2196f3; margin-top:10px;">
+                                                <strong>Note:</strong> If you forget your password, use the "Forgot password?" link at the bottom of the form.
+                                            </div>
+                                        `
+                                    }
+                                ]
+                            },
+                        ]
+                    },
+                    {
+                        title: "The Dashboard",
+                        paragraphs: [
+                            {
+                                name: "Main Interface",
+                                notions: [
+                                    {
+                                        name: "Overview",
+                                        content: `
+                                            <h3>Your Workspace (Edit Home)</h3>
+                                            <p>Once signed in, you land on the <strong>Dashboard</strong>. It is the control center for all your projects.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Full dashboard]</strong>
+                                            </div>
+                                            <ul>
+                                                <li><strong>Top:</strong> Welcome banner and quick-create button.</li>
+                                                <li><strong>Center:</strong> Template gallery to get started quickly.</li>
+                                                <li><strong>Bottom:</strong> List of your recent projects with filters (My Projects, Shared, Pending).</li>
+                                            </ul>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                title: "2. The Advanced Editor",
+                intro: "Master content creation: structure, imports and powerful editing tools.",
+                chapters: [
+                    {
+                        title: "Structure and Navigation",
+                        paragraphs: [
+                            {
+                                name: "Organizing the Course",
+                                notions: [
+                                    {
+                                        name: "The Table of Contents",
+                                        content: `
+                                            <h3>Structure your thinking</h3>
+                                            <p>The left side panel lets you build the tree of your course: <strong>Parts > Chapters > Paragraphs > Notions</strong>.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Left column (structure tree)]</strong>
+                                            </div>
+                                            <p>Use the <strong>(+)</strong> buttons that appear on hover to add items at any level.</p>
+                                        `
+                                    },
+                                    {
+                                        name: "Reordering (Drag & Drop)",
+                                        content: `
+                                            <h3>Intuitive Drag and Drop</h3>
+                                            <p>Want to change the order of a chapter or a notion?</p>
+                                            <p>Hold the mouse button down on the item in the tree and <strong>drag it</strong> to its new position. The interface shows you where it will be dropped.</p>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        title: "Library and Imports",
+                        paragraphs: [
+                            {
+                                name: "The Import Panel",
+                                notions: [
+                                    {
+                                        name: "Accessing the Library",
+                                        content: `
+                                            <h3>External Resources</h3>
+                                            <p>The right panel (opened from the side tabs) contains the <strong>Library / Import</strong> tab.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Right side panel open on the Import tab]</strong>
+                                            </div>
+                                            <p>There you will find your reusable learning units.</p>
+                                        `
+                                    },
+                                    {
+                                        name: "Content Drag & Drop",
+                                        content: `
+                                            <h3>Easy Import</h3>
+                                            <p>To add existing content:</p>
+                                            <ol>
+                                                <li>Open the import panel.</li>
+                                                <li>Pick up the item (granule or media).</li>
+                                                <li><strong>Drag it straight into the editor</strong> or into the structure on the left.</li>
+                                            </ol>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Drag and drop in progress from the right panel]</strong>
+                                            </div>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        title: "The Editing Tool",
+                        paragraphs: [
+                            {
+                                name: "Writing and Layout",
+                                notions: [
+                                    {
+                                        name: "Rich Toolbar",
+                                        content: `
+                                            <h3>Professional Formatting</h3>
+                                            <p>At the top of the editor, the toolbar lets you:</p>
+                                            <ul>
+                                                <li>Change the font and size.</li>
+                                                <li>Apply bold, italic, underline.</li>
+                                                <li>Create bulleted or numbered lists.</li>
+                                                <li>Align text.</li>
+                                            </ul>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Close-up of the toolbar]</strong>
+                                            </div>
+                                        `
+                                    },
+                                    {
+                                        name: "Managing Images",
+                                        content: `
+                                            <h3>Images: Import and Editing</h3>
+                                            <p>Adding images is very quick:</p>
+                                            <ol>
+                                                <li>Copy an image (or a screenshot) to your clipboard.</li>
+                                                <li>Press <strong>Ctrl+V</strong> in the editor.</li>
+                                            </ol>
+                                            <p><strong>Click the image</strong> to show its contextual tools:</p>
+                                            <ul>
+                                                <li><strong>Resize:</strong> 25%, 50%, 75%, 100%.</li>
+                                                <li><strong>Alignment:</strong> Left, Center, Right.</li>
+                                                <li><strong>Delete:</strong> Trash icon.</li>
+                                            </ul>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Image with its floating toolbar active]</strong>
+                                            </div>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        title: "Smart Assistance",
+                        paragraphs: [
+                            {
+                                name: "The AI ChatBot",
+                                notions: [
+                                    {
+                                        name: "Writing Companion",
+                                        content: `
+                                            <h3>A Teaching Assistant</h3>
+                                            <p>Need help rephrasing a paragraph?</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: ChatBot interface open]</strong>
+                                            </div>
+                                            <p>The ChatBot (bottom right) knows the context of your notion. Ask it: <em>"Simplify this text for beginners"</em>. You can then <strong>Copy</strong> its answer in one click.</p>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                title: "3. Management and Collaboration",
+                intro: "Collaborate efficiently and configure every detail of your project.",
+                chapters: [
+                    {
+                        title: "Teamwork",
+                        paragraphs: [
+                            {
+                                name: "Comments and Discussions",
+                                notions: [
+                                    {
+                                        name: "Comment Thread",
+                                        content: `
+                                            <h3>Discuss the content</h3>
+                                            <p>The right panel has a <strong>Comments</strong> tab.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Comments panel with a discussion]</strong>
+                                            </div>
+                                            <p>Talk with your collaborators directly in the context of the project, without external emails.</p>
+                                        `
+                                    },
+                                    {
+                                        name: "Sharing and Invitations",
+                                        content: `
+                                            <h3>Inviting Collaborators</h3>
+                                            <p>Click the <strong>Share</strong> button (Share icon) at the top right.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Share / invitation dialog]</strong>
+                                            </div>
+                                            <p>You can add users by email. They will receive an invitation on their dashboard.</p>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        title: "Project Configuration",
+                        paragraphs: [
+                            {
+                                name: "Info and Settings",
+                                notions: [
+                                    {
+                                        name: "General Information",
+                                        content: `
+                                            <h3>Project Metadata</h3>
+                                            <p>The <strong>Info</strong> tab (right panel) summarizes your project statistics: author, creation date, number of parts/chapters.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: 'Info' tab of the right panel]</strong>
+                                            </div>
+                                        `
+                                    },
+                                    {
+                                        name: "Advanced Settings",
+                                        content: `
+                                            <h3>Configuration</h3>
+                                            <p>Open the settings to change the project title or manage access rights in more detail.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Settings dialog or panel]</strong>
+                                            </div>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                title: "4. Finishing and Export",
+                intro: "Is your project ready? Time to publish or print it.",
+                chapters: [
+                    {
+                        title: "Final Output",
+                        paragraphs: [
+                            {
+                                name: "Preview",
+                                notions: [
+                                    {
+                                        name: "Preview",
+                                        content: `
+                                            <h3>See the final result</h3>
+                                            <p>Click the <strong>Eye (Preview)</strong> icon in the top bar to see your course as learners will see it.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: Preview page of the full document]</strong>
+                                            </div>
+                                        `
+                                    }
+                                ]
+                            },
+                        ]
+                    },
+                    {
+                        title: "Export",
+                        paragraphs: [
+                            {
+                                name: "PDF Format",
+                                notions: [
+                                    {
+                                        name: "Generate the PDF",
+                                        content: `
+                                            <h3>Download</h3>
+                                            <p>From the preview page, use the <strong>Export PDF</strong> button.</p>
+                                            <div style="background:#f0f0f0; padding:20px; text-align:center; margin:10px 0; border: 2px dashed #99334C;">
+                                                <strong style="color:#99334C;">[INSERT SCREENSHOT: PDF export button or menu]</strong>
+                                            </div>
+                                            <p>The system generates a clean, paginated document that includes all your images and formatting, ready for printing or archiving.</p>
+                                        `
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+};
+
+const GENERIC_TEMPLATE_EN: TemplateStructure = {
+    parts: [
+        {
+            title: "Empty Structure",
+            intro: "",
+            chapters: []
+        }
+    ]
+};
+
+/**
+ * Structure d'un modèle dans la langue de l'utilisateur : le projet créé à partir
+ * d'un modèle reçoit des titres et un contenu dans sa langue. Repli : français.
+ */
+export function getTemplateStructure(templateId: number, locale: string): TemplateStructure {
+    if (locale.startsWith('en')) return TEMPLATE_DATA_EN[templateId] || GENERIC_TEMPLATE_EN;
+    return TEMPLATE_DATA[templateId] || GENERIC_TEMPLATE;
+}

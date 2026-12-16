@@ -30,12 +30,26 @@ import { useAuth } from '@/context/AuthContext';
 import { projectService } from '@/services/projectService';
 import { structureService, Part } from '@/services/structureService';
 import { publishService } from '@/services/publishService';
-import { exportService } from '@/services/exportService';
+import { exportService, DEFAULT_EXPORT_LAYOUT, ExportLayoutOptions } from '@/services/exportService';
+import { showApiError } from '@/components/UI/ErrorToast';
 import { templateService } from '@/services/templateService';
 import toast from 'react-hot-toast';
 import { renderBlockContent } from '@/utils/block-renderer';
 import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { useNotionMentionReading } from '@/lib/notionMentions';
+
+const MENTION_TARGET_HIGHLIGHT_MS = 1600;
+
+/** Fait défiler jusqu'à une notion de l'aperçu, lui donne le focus et la met brièvement en évidence. */
+function scrollToNotion(notionId: string) {
+    const target = document.getElementById(notionId);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.focus({ preventScroll: true });
+    target.classList.add('notion-mention-target');
+    window.setTimeout(() => target.classList.remove('notion-mention-target'), MENTION_TARGET_HIGHLIGHT_MS);
+}
 
 const PreviewPage = () => {
     const { user } = useAuth();
@@ -44,9 +58,14 @@ const PreviewPage = () => {
     const projectName = searchParams.get('projectName');
 
     const [structure, setStructure] = useState<Part[]>([]);
+    // Mentions : tout le cours est sur la page, naviguer = faire défiler jusqu'à la notion
+    const { annotate: annotateMentions, handleContentClick: handleMentionClick } = useNotionMentionReading({
+        structure, onNavigate: scrollToNotion,
+    });
     const [projectData, setProjectData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isExporting, setIsExporting] = useState(false);
+    const [exportLayout, setExportLayout] = useState<ExportLayoutOptions>(DEFAULT_EXPORT_LAYOUT);
     const [showPublishMenu, setShowPublishMenu] = useState(false);
     const [showFormatDialog, setShowFormatDialog] = useState(false);
     const [publishFormat, setPublishFormat] = useState<'pdf' | 'docx'>('pdf');
@@ -211,35 +230,26 @@ const PreviewPage = () => {
         }
     };
 
-    const handleExportProjectPDF = async () => {
-        if (!projectName) return;
+    const runExport = async (format: 'pdf' | 'docx') => {
+        if (!projectName || isExporting) return;
+        const label = format === 'pdf' ? 'PDF' : 'Word';
 
-        const toastId = toast.loading("Préparation de votre PDF...");
+        setIsExporting(true);
+        const toastId = toast.loading(format === 'pdf' ? "Préparation de votre PDF..." : "Préparation de votre document Word...");
         try {
-            await exportService.exportAndDownload(projectName, 'pdf');
-            toast.success("Téléchargement du PDF lancé !", { id: toastId });
+            await exportService.exportAndDownload(projectName, format, exportLayout);
+            toast.success(format === 'pdf' ? "Téléchargement du PDF lancé !" : "Téléchargement Word lancé !", { id: toastId });
         } catch (error) {
-            console.error('Erreur lors de l\'export PDF:', error);
-            toast.error("Échec de l'export PDF", { id: toastId });
+            console.error(`Erreur lors de l'export ${label}:`, error);
+            toast.dismiss(toastId);
+            showApiError(error, { title: `Export ${label} impossible`, retry: () => runExport(format) });
         } finally {
             setIsExporting(false);
         }
     };
 
-    const handleExportProjectDOCX = async () => {
-        if (!projectName) return;
-
-        const toastId = toast.loading("Préparation de votre document Word...");
-        try {
-            await exportService.exportAndDownload(projectName, 'docx');
-            toast.success("Téléchargement Word lancé !", { id: toastId });
-        } catch (error) {
-            console.error('Erreur lors de l\'export DOCX:', error);
-            toast.error("Échec de l'export Word", { id: toastId });
-        } finally {
-            setIsExporting(false);
-        }
-    };
+    const handleExportProjectPDF = () => runExport('pdf');
+    const handleExportProjectDOCX = () => runExport('docx');
 
     const handleCreateTemplate = async () => {
         if (!projectName) return;
@@ -604,12 +614,74 @@ const PreviewPage = () => {
                     margin: 1.5rem 0;
                     border-radius: 0 8px 8px 0;
                 }
-                .note-block-header {
+                .note-header, .note-block-header {
                     font-weight: bold;
                     color: #99334C;
                     font-size: 0.8rem;
                     text-transform: uppercase;
                     margin-bottom: 0.5rem;
+                }
+                .note-block--definition {
+                    background: #eff6ff;
+                    border-left-color: #2563eb;
+                }
+                .note-block--definition .note-header, .note-block--definition .note-block-header {
+                    color: #1d4ed8;
+                }
+                .note-block--exemple {
+                    background: #ecfdf5;
+                    border-left-color: #059669;
+                }
+                .note-block--exemple .note-header, .note-block--exemple .note-block-header {
+                    color: #047857;
+                }
+                .note-block--attention {
+                    background: #fffbeb;
+                    border-left-color: #d97706;
+                }
+                .note-block--attention .note-header, .note-block--attention .note-block-header {
+                    color: #b45309;
+                }
+                .note-block--a-retenir {
+                    background: #f5f3ff;
+                    border-left-color: #7c3aed;
+                }
+                .note-block--a-retenir .note-header, .note-block--a-retenir .note-block-header {
+                    color: #6d28d9;
+                }
+                .prose-content table {
+                    border-collapse: collapse;
+                    table-layout: fixed;
+                    width: 100%;
+                    margin: 1.5rem 0;
+                }
+                .prose-content table td,
+                .prose-content table th {
+                    border: 1px solid #d1d5db;
+                    padding: 0.5rem 0.75rem;
+                    vertical-align: top;
+                }
+                .prose-content table th {
+                    background: #f9fafb;
+                    font-weight: 700;
+                    text-align: left;
+                }
+                .prose-content figure[data-type="image"] {
+                    margin: 1.5rem 0;
+                    text-align: center;
+                }
+                .prose-content figure[data-type="image"] img {
+                    max-width: 100%;
+                    height: auto;
+                    margin-left: auto;
+                    margin-right: auto;
+                }
+                .prose-content figcaption {
+                    margin-top: 0.5rem;
+                    font-size: 0.85rem;
+                    color: #6b7280;
+                    text-align: center;
+                    font-style: italic;
                 }
                 .math-block {
                     display: flex;
@@ -875,6 +947,46 @@ const PreviewPage = () => {
                                         {!isOwner && <div className="text-[10px] text-red-500 font-medium">Réservé au propriétaire</div>}
                                     </div>
                                 </button>
+
+                                <div className="px-3 pt-2 pb-3 mb-1 border-b border-gray-100">
+                                    <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Mise en page de l'export</div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <label className="text-xs text-gray-600">
+                                            Page
+                                            <select
+                                                value={exportLayout.pageSize}
+                                                onChange={e => setExportLayout(l => ({ ...l, pageSize: e.target.value as ExportLayoutOptions['pageSize'] }))}
+                                                className="mt-1 w-full rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#99334C]/40"
+                                            >
+                                                <option value="A4">A4</option>
+                                                <option value="Letter">Letter</option>
+                                            </select>
+                                        </label>
+                                        <label className="text-xs text-gray-600">
+                                            Sens
+                                            <select
+                                                value={exportLayout.orientation}
+                                                onChange={e => setExportLayout(l => ({ ...l, orientation: e.target.value as ExportLayoutOptions['orientation'] }))}
+                                                className="mt-1 w-full rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#99334C]/40"
+                                            >
+                                                <option value="portrait">Portrait</option>
+                                                <option value="landscape">Paysage</option>
+                                            </select>
+                                        </label>
+                                        <label className="text-xs text-gray-600">
+                                            Marges
+                                            <select
+                                                value={exportLayout.margins}
+                                                onChange={e => setExportLayout(l => ({ ...l, margins: e.target.value as ExportLayoutOptions['margins'] }))}
+                                                className="mt-1 w-full rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#99334C]/40"
+                                            >
+                                                <option value="narrow">Étroites</option>
+                                                <option value="normal">Normales</option>
+                                                <option value="wide">Larges</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                </div>
 
                                 <button
                                     onClick={handleExportProjectPDF}
@@ -1327,7 +1439,7 @@ const PreviewPage = () => {
                                                     </button>
                                                     <div className="space-y-6">
                                                         {para.notions?.map((notion: any) => (
-                                                            <div key={notion.notion_id} className="mb-8">
+                                                            <div key={notion.notion_id} id={notion.notion_id} tabIndex={-1} className="mb-8 scroll-mt-24 rounded-lg outline-none">
                                                                 {notion.notion_name && (
                                                                     <h5 className="text-sm uppercase tracking-wide text-gray-500 font-bold mb-3 border-b border-gray-100 pb-1 inline-block">
                                                                         {notion.notion_name}
@@ -1343,7 +1455,8 @@ const PreviewPage = () => {
                                                                 <div
                                                                     className="text-gray-700 leading-relaxed prose prose-lg max-w-none [&_p]:mb-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_li]:mb-1 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-200 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_a]:text-[#99334C] [&_a]:underline hover:[&_a]:text-[#7a283d]"
                                                                     style={{ fontSize: '1.125rem', lineHeight: '1.8' }}
-                                                                    dangerouslySetInnerHTML={{ __html: renderBlockContent(notion.notion_content) }}
+                                                                    onClick={handleMentionClick}
+                                                                    dangerouslySetInnerHTML={{ __html: annotateMentions(renderBlockContent(notion.notion_content)) }}
                                                                 />
                                                             </div>
                                                         ))}

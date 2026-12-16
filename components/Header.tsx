@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, PAGE_PREFIXES } from '@/lib/routes';
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,6 +14,7 @@ import LanguageToggle from '@/components/LanguageToggle';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useTranslations } from 'next-intl';
 import NotificationBell from '@/components/Classroom/NotificationBell';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 const COLORS = {
   primary: "#99334C",
@@ -25,15 +27,17 @@ export default function Header() {
   const { user, isAuthenticated, logout, isLoading, isAdmin } = useAuth();
   const tHeader = useTranslations('header');
   const tAuth = useTranslations('auth');
+  // Libellés d'accessibilité (aria-label) de l'en-tête, traduits dans l'espace de noms « shared.header »
+  const tShared = useTranslations('shared.header');
 
   const LINKS = [
-    { label: tHeader('links.home'), href: '/', icon: <FaHome /> },
-    { label: tHeader('links.about'), href: '/about', icon: <FaInfoCircle /> },
-    { label: tHeader('links.edit'), href: '/edit-home', authOnly: true, icon: <FaEdit /> },
-    { label: tHeader('links.library'), href: '/library', icon: <FaBook /> },
-    { label: tHeader('links.marketplace'), href: '/marketplace', authOnly: true, icon: <FaStore /> },
-    { label: 'Mes Classes', href: '/classrooms', authOnly: true, icon: <GraduationCap className="w-4 h-4" /> },
-    { label: tHeader('links.help'), href: '/help', icon: <FaQuestionCircle /> },
+    { label: tHeader('links.home'), href: PAGES.home, icon: <FaHome /> },
+    { label: tHeader('links.about'), href: PAGES.about, icon: <FaInfoCircle /> },
+    { label: tHeader('links.edit'), href: PAGES.editHome, authOnly: true, icon: <FaEdit /> },
+    { label: tHeader('links.library'), href: PAGES.library, icon: <FaBook /> },
+    { label: tHeader('links.marketplace'), href: PAGES.marketplace, authOnly: true, icon: <FaStore /> },
+    { label: tShared('myClasses'), href: PAGES.classrooms, authOnly: true, icon: <GraduationCap className="w-4 h-4" /> },
+    { label: tHeader('links.help'), href: PAGES.help, icon: <FaQuestionCircle /> },
   ];
 
   // État pour le menu dropdown desktop
@@ -41,6 +45,26 @@ export default function Header() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   // État pour le menu mobile (burger)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Menu mobile : le focus reste dans le panneau tant qu'il est ouvert, puis revient au bouton.
+  const mobileMenuRef = useFocusTrap<HTMLDivElement>(isMobileMenuOpen);
+  const userMenuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Touche Échap : ferme le menu mobile ou le menu utilisateur ouvert.
+  useEffect(() => {
+    if (!isMobileMenuOpen && !showUserMenu) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isMobileMenuOpen) {
+        setIsMobileMenuOpen(false);
+      } else {
+        setShowUserMenu(false);
+        userMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isMobileMenuOpen, showUserMenu]);
 
   // Fermer le menu mobile automatiquement quand on change de page
   useEffect(() => {
@@ -52,7 +76,7 @@ export default function Header() {
     await logout();
     setShowUserMenu(false);
     setIsMobileMenuOpen(false);
-    router.push('/');
+    router.push(PAGES.home);
   };
 
   // Fermer le menu en cliquant en dehors (évite la course onBlur/click)
@@ -69,21 +93,21 @@ export default function Header() {
 
   // Hide header on specific routes that manage their own layout/header
   if (
-    pathname?.startsWith('/embed') ||
-    pathname?.includes('/book-reader') ||
-    pathname?.includes('/admin') ||
-    (pathname?.startsWith('/edit') && !pathname?.startsWith('/edit-home'))
+    pathname?.startsWith(PAGE_PREFIXES.embed) ||
+    pathname?.includes(PAGES.bookReader) ||
+    pathname?.includes(PAGES.admin) ||
+    (pathname?.startsWith(PAGES.edit) && !pathname?.startsWith(PAGES.editHome))
   ) {
     return null;
   }
 
   return (
     <header className="w-full bg-white dark:bg-gray-900 shadow-md border-b border-gray-100 dark:border-gray-800 fixed top-0 left-0 right-0" style={{ zIndex: 2 }}>
-      <nav aria-label="Navigation principale" className="mx-auto flex max-w-[1400px] items-center justify-between px-4 py-2 min-h-[60px] lg:min-h-[70px]">
+      <nav aria-label={tShared('mainNav')} className="mx-auto flex max-w-[1400px] items-center justify-between px-4 py-2 min-h-[60px] lg:min-h-[70px]">
 
         {/* --- LOGO --- */}
         <div className="flex-shrink-0">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href={PAGES.home} className="flex items-center gap-2">
             <Image
               src="/logo-pro.png"
               alt="XCCM2 Logo"
@@ -136,8 +160,9 @@ export default function Header() {
           ) : isAuthenticated && user ? (
             <div className="relative" ref={userMenuRef}>
               <button
+                ref={userMenuButtonRef}
                 onClick={() => setShowUserMenu(!showUserMenu)}
-                aria-label="Menu utilisateur"
+                aria-label={tShared('userMenu')}
                 aria-expanded={showUserMenu}
                 aria-haspopup="menu"
                 className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
@@ -146,7 +171,7 @@ export default function Header() {
                   {user.profile_picture ? (
                     <img
                       src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
-                      alt="Profile"
+                      alt={tShared('profilePicture')}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -175,7 +200,7 @@ export default function Header() {
                   <div className="py-2">
                     {isAdmin && (
                       <Link
-                        href="/admin"
+                        href={PAGES.admin}
                         className="flex items-center gap-3 px-4 py-2 text-[#99334C] hover:bg-[#99334C]/5 transition-all font-bold"
                         onClick={() => setShowUserMenu(false)}
                       >
@@ -184,7 +209,7 @@ export default function Header() {
                       </Link>
                     )}
                     <Link
-                      href="/account"
+                      href={PAGES.account}
                       className="flex items-center gap-3 px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all font-medium"
                       onClick={() => setShowUserMenu(false)}
                     >
@@ -192,7 +217,7 @@ export default function Header() {
                       <span className="text-sm">{tAuth('account')}</span>
                     </Link>
                     <Link
-                      href="/settings"
+                      href={PAGES.settings}
                       className="flex items-center gap-3 px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all"
                       onClick={() => setShowUserMenu(false)}
                     >
@@ -200,7 +225,7 @@ export default function Header() {
                       <span className="text-sm">{tAuth('settings')}</span>
                     </Link>
                     <Link
-                      href="/analytics"
+                      href={PAGES.analytics}
                       className="flex items-center gap-3 px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all"
                       onClick={() => setShowUserMenu(false)}
                     >
@@ -223,14 +248,14 @@ export default function Header() {
           ) : (
             <>
               <Link
-                href="/register"
+                href={PAGES.register}
                 className="rounded-[8px] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 shadow-sm"
                 style={{ backgroundColor: COLORS.primary }}
               >
                 {tAuth('register')}
               </Link>
               <Link
-                href="/login"
+                href={PAGES.login}
                 className="rounded-[8px] border px-4 py-2 text-sm font-medium transition-all hover:bg-[#99334C1A] dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-800"
                 style={{
                   color: COLORS.primary,
@@ -251,7 +276,7 @@ export default function Header() {
         <button
           className="lg:hidden p-2 text-gray-600 hover:text-gray-900 focus:outline-none"
           onClick={() => setIsMobileMenuOpen(true)}
-          aria-label="Ouvrir le menu"
+          aria-label={tShared('openMenu')}
           aria-expanded={isMobileMenuOpen}
           aria-controls="mobile-menu"
         >
@@ -277,9 +302,10 @@ export default function Header() {
             {/* Panneau Latéral */}
             <motion.div
               id="mobile-menu"
+              ref={mobileMenuRef}
               role="dialog"
               aria-modal="true"
-              aria-label="Menu de navigation"
+              aria-label={tShared('navMenu')}
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
@@ -288,8 +314,8 @@ export default function Header() {
               style={{ zIndex: 1000001 }}
             >
               <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                <span className="font-bold text-lg" style={{ color: COLORS.primary }}>Menu</span>
-                <button onClick={() => setIsMobileMenuOpen(false)} aria-label="Fermer le menu" className="p-2 text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400">
+                <span className="font-bold text-lg" style={{ color: COLORS.primary }}>{tHeader('menu')}</span>
+                <button onClick={() => setIsMobileMenuOpen(false)} aria-label={tShared('closeMenu')} className="p-2 text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400">
                   <X size={24} aria-hidden="true" />
                 </button>
               </div>
@@ -329,7 +355,7 @@ export default function Header() {
                         {user.profile_picture ? (
                           <img
                             src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
-                            alt="Profile"
+                            alt={tShared('profilePicture')}
                             className="w-full h-full object-cover"
                           />
                         ) : (
@@ -344,17 +370,17 @@ export default function Header() {
 
                     <div className="space-y-1">
                       {isAdmin && (
-                        <Link href="/admin" className="flex items-center gap-3 px-4 py-2 text-[#99334C] dark:text-[#ff9daf] bg-[#99334C]/5 dark:bg-[#ff9daf]/10 hover:bg-[#99334C]/10 dark:hover:bg-[#ff9daf]/20 rounded-lg text-sm font-bold">
+                        <Link href={PAGES.admin} className="flex items-center gap-3 px-4 py-2 text-[#99334C] dark:text-[#ff9daf] bg-[#99334C]/5 dark:bg-[#ff9daf]/10 hover:bg-[#99334C]/10 dark:hover:bg-[#ff9daf]/20 rounded-lg text-sm font-bold">
                           <ShieldCheck size={16} aria-hidden="true" /> {tAuth('admin')}
                         </Link>
                       )}
-                      <Link href="/account" className="flex items-center gap-3 px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg text-sm transition-colors">
+                      <Link href={PAGES.account} className="flex items-center gap-3 px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg text-sm transition-colors">
                         <UserIcon size={16} aria-hidden="true" /> {tAuth('account')}
                       </Link>
-                      <Link href="/settings" className="flex items-center gap-3 px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg text-sm transition-colors">
+                      <Link href={PAGES.settings} className="flex items-center gap-3 px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg text-sm transition-colors">
                         <Settings size={16} aria-hidden="true" /> {tAuth('settings')}
                       </Link>
-                      <Link href="/analytics" className="flex items-center gap-3 px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg text-sm transition-colors">
+                      <Link href={PAGES.analytics} className="flex items-center gap-3 px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg text-sm transition-colors">
                         <BarChart2 size={16} aria-hidden="true" /> {tAuth('analytics')}
                       </Link>
                       <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg text-sm transition-colors">
@@ -365,14 +391,14 @@ export default function Header() {
                 ) : (
                   <div className="flex flex-col gap-3">
                     <Link
-                      href="/login"
+                      href={PAGES.login}
                       className="w-full flex justify-center py-2.5 rounded-lg border text-sm font-medium transition-all hover:bg-gray-50 dark:hover:bg-gray-800"
                       style={{ color: COLORS.primary, borderColor: COLORS.primary }}
                     >
                       {tAuth('login')}
                     </Link>
                     <Link
-                      href="/register"
+                      href={PAGES.register}
                       className="w-full flex justify-center py-2.5 rounded-lg text-white text-sm font-medium transition-opacity hover:opacity-90 shadow-md"
                       style={{ backgroundColor: COLORS.primary }}
                     >

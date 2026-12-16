@@ -1,13 +1,19 @@
 "use client";
 
-import { AlignLeft, AlignCenter, AlignRight, Trash2, X, Command } from 'lucide-react';
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { AlignLeft, AlignCenter, AlignRight, Trash2, X, Command, Table2, Plus, Minus, Rows3, Columns3, Merge, SplitSquareHorizontal, Heading } from 'lucide-react';
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { SlashMenu } from './SlashMenu';
-import { FloatingToolbar } from './FloatingToolbar';
+import { FloatingToolbar, AI_DISABLED_NON_TEXT, type AIStyle } from './FloatingToolbar';
+import { isPlainTextSelection } from '@/lib/editorContentUtils';
+import { TextSelection } from '@tiptap/pm/state';
+import { AIPreview } from './AIPreview';
+import { chatbotService } from '@/services/chatbotService';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
-import TiptapEditor from './TiptapEditor';
+import TiptapEditor, { type ContentChangeMeta } from './TiptapEditor';
+import { uploadMediaFile, type MediaKind } from '@/services/mediaService';
 import { SocraticHighlight } from '@/extensions/SocraticExtension';
+import { isSelectedRowHeader } from '@/extensions/TableSemantics';
 import { AlertCircle, RefreshCcw } from 'lucide-react';
 
 interface EditorAreaProps {
@@ -17,7 +23,7 @@ interface EditorAreaProps {
     fontSize: string;
     color?: string;
   };
-  onChange: (content: string) => void;
+  onChange: (content: string, meta?: ContentChangeMeta) => void;
   onEditorReady?: (editor: any) => void;
   onDrop: (content: any, targetType?: string, targetId?: string, targetParentId?: string | null) => void;
   editorRef: React.RefObject<HTMLDivElement | null>;
@@ -77,6 +83,14 @@ const EditorArea: React.FC<EditorAreaProps> = ({
   // États pour la gestion des images
   const [selectedImage, setSelectedImage] = useState<HTMLImageElement | null>(null);
   const [toolbarPosition, setToolbarPosition] = useState({ top: 0, left: 0 });
+  const [imageAlt, setImageAlt] = useState('');
+  const [imageCaption, setImageCaption] = useState('');
+  const selectedImagePos = useRef<number>(-1);
+
+  // États pour la barre contextuelle des tableaux
+  const [isInTable, setIsInTable] = useState(false);
+  const [isTableToolbarHidden, setIsTableToolbarHidden] = useState(false);
+  const [tableToolbarPosition, setTableToolbarPosition] = useState({ top: 0, left: 0 });
 
   // --- États Slash Menu (/) ---
   const [showSlashMenu, setShowSlashMenu] = useState(false);
@@ -96,10 +110,85 @@ const EditorArea: React.FC<EditorAreaProps> = ({
 
   // Instance de l'éditeur Tiptap pour les commandes externes
   const [tiptapInstance, setTiptapInstance] = useState<any>(null);
+  // --- Reformulation IA sur la sélection ---
+  const [aiPreview, setAiPreview] = useState<null | {
+    from: number; to: number; original: string; proposed: string; style: AIStyle;
+  }>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const canUseAI = !readOnly && currentContext?.type === 'notion';
+  // Incrémenté après chaque commande de tableau : force le recalcul de l'état
+  // des boutons (en-tête actif, fusion/scission possibles) sans attendre un
+  // déplacement du curseur.
+  const [tableToolbarVersion, setTableToolbarVersion] = useState(0);
 
   useEffect(() => {
     setInternalPlaceholder(placeholder);
   }, [placeholder]);
+
+  const requestAI = async (style: AIStyle, from: number, to: number, original: string) => {
+    setAiBusy(true);
+    try {
+      const { rephrased_content } = await chatbotService.rephraseNotion(
+        currentContext.projectName,
+        currentContext.partTitle,
+        currentContext.chapterTitle,
+        currentContext.paraName,
+        currentContext.notionName,
+        style,
+        original
+      );
+      setAiPreview({ from, to, original, proposed: (rephrased_content || '').trim(), style });
+    } catch (e: any) {
+      toast.error(e?.message || "La reformulation a échoué");
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleAIAction = async (style: AIStyle) => {
+    if (!tiptapInstance || !canUseAI || aiBusy) return;
+    // Le remplacement se fait en texte brut : formules, images, quiz seraient effacés
+    if (!isPlainTextSelection(tiptapInstance.state)) {
+      toast.error(AI_DISABLED_NON_TEXT);
+      return;
+    }
+    const { from, to } = tiptapInstance.state.selection;
+    const original = tiptapInstance.state.doc.textBetween(from, to, ' ');
+    if (!original.trim()) return;
+    await requestAI(style, from, to, original);
+  };
+
+  // « Une autre proposition » : même sélection, même action
+  const retryAI = () => {
+    if (!aiPreview || aiBusy) return;
+    const { style, from, to, original } = aiPreview;
+    void requestAI(style, from, to, original);
+  };
+
+  const acceptAI = () => {
+    if (!aiPreview || !tiptapInstance) return;
+    const { from, to, original, proposed } = aiPreview;
+    // en collaboratif, le texte peut avoir bougé pendant l'appel : on revérifie,
+    // y compris qu'aucune formule, image ou quiz n'a été inséré dans la plage entre-temps
+    const sel = TextSelection.create(tiptapInstance.state.doc, from, to);
+    if (
+      tiptapInstance.state.doc.textBetween(from, to, ' ') !== original ||
+      !isPlainTextSelection({ doc: tiptapInstance.state.doc, selection: sel })
+    ) {
+      toast.error("Le texte a changé pendant la reformulation : remplacement annulé.");
+      setAiPreview(null);
+      return;
+    }
+    // nœud texte : la réponse du modèle n'est jamais interprétée comme du HTML
+    tiptapInstance.chain().focus().insertContentAt({ from, to }, { type: 'text', text: proposed }).run();
+    handleTiptapUpdate(tiptapInstance.getHTML());
+    setAiPreview(null);
+  };
+  // La barre tableau se réinitialise quand on quitte le tableau : elle
+  // réapparaît à la prochaine entrée, même si l'utilisateur l'avait fermée.
+  useEffect(() => {
+    if (!isInTable) setIsTableToolbarHidden(false);
+  }, [isInTable]);
 
   // Tiptap gère sa propre synchronisation via onUpdate, 
   // on n'a plus besoin du useEffect qui injecte innerHTML
@@ -169,6 +258,25 @@ const EditorArea: React.FC<EditorAreaProps> = ({
     }
   };
 
+  // Met à jour un attribut de l'image sélectionnée (alt, légende)
+  const updateImageAttribute = (key: 'alt' | 'caption', value: string) => {
+    if (!tiptapInstance) return;
+    const pos = selectedImagePos.current;
+    const node = pos >= 0 ? tiptapInstance.state.doc.nodeAt(pos) : null;
+    if (!node || node.type.name !== 'image') return;
+
+    const nextValue = value.trim() ? value : null;
+    if ((node.attrs[key] || null) === nextValue) return;
+
+    tiptapInstance.view.dispatch(
+      tiptapInstance.state.tr.setNodeMarkup(pos, undefined, {
+        ...node.attrs,
+        [key]: nextValue,
+      })
+    );
+    handleTiptapUpdate(tiptapInstance.getHTML());
+  };
+
   // Suppression de l'image
   const deleteSelectedImage = () => {
     if (selectedImage) {
@@ -185,6 +293,29 @@ const EditorArea: React.FC<EditorAreaProps> = ({
 
   // Tiptap gère désormais les changements via handleTiptapUpdate
 
+  // Exécute une commande de tableau puis synchronise le contenu
+  const applyTableCommand = (command: string) => {
+    if (!tiptapInstance) return;
+    const chain = (tiptapInstance as any).chain().focus();
+    if (typeof chain[command] !== 'function') return;
+    chain[command]().run();
+    setTableToolbarVersion((version) => version + 1);
+    handleTiptapUpdate(tiptapInstance.getHTML());
+  };
+
+  const selectedRowIsHeader = useMemo(
+    () => (tiptapInstance ? isSelectedRowHeader(tiptapInstance.state) : false),
+    [tiptapInstance, tableToolbarVersion]
+  );
+  const canMergeCells = useMemo(
+    () => (tiptapInstance ? tiptapInstance.can().mergeCells() : false),
+    [tiptapInstance, tableToolbarVersion]
+  );
+  const canSplitCell = useMemo(
+    () => (tiptapInstance ? tiptapInstance.can().splitCell() : false),
+    [tiptapInstance, tableToolbarVersion]
+  );
+
   const handleSlashSelect = (command: any) => {
     if (!tiptapInstance) return;
 
@@ -200,6 +331,10 @@ const EditorArea: React.FC<EditorAreaProps> = ({
       // Exécuter l'action
       if (command.id === 'image') {
         onInsertImage();
+      } else if (command.id === 'video') {
+        onInsertMedia('video');
+      } else if (command.id === 'audio') {
+        onInsertMedia('audio');
       } else if (command.id === 'part' && onAddPart) {
         onAddPart();
       } else if (command.id === 'chapter' && onAddChapter) {
@@ -214,8 +349,14 @@ const EditorArea: React.FC<EditorAreaProps> = ({
         onOpenChat?.();
       } else if (command.id === 'save' && onSave) {
         onSave();
+      } else if (command.id === 'embed') {
+        (tiptapInstance as any).chain().focus().setEmbedBlock({}).run();
+      } else if (command.id === 'table') {
+        (tiptapInstance as any).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
       } else if (command.id === 'note') {
-        (tiptapInstance as any).chain().focus().setNoteBlock().run();
+        (tiptapInstance as any).chain().focus().setNoteBlock('note').run();
+      } else if (command.id.startsWith('note-')) {
+        (tiptapInstance as any).chain().focus().setNoteBlock(command.id.replace('note-', '')).run();
       } else if (command.id === 'capture') {
         (tiptapInstance as any).chain().focus().setCaptureZoneBlock().run();
       } else if (command.id === 'math') {
@@ -258,13 +399,51 @@ const EditorArea: React.FC<EditorAreaProps> = ({
       if (file) {
         const reader = new FileReader();
         reader.onload = (event) => {
-          if (event.target?.result) {
-            const img = `<img src="${event.target.result}" style="max-width: 100%; height: auto; display: block; margin: 20px auto; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);" />`;
-            tiptapInstance?.chain().focus().insertContent(img).run();
-            handleTiptapUpdate(tiptapInstance?.getHTML() || '');
+          if (event.target?.result && tiptapInstance) {
+            const insertPos = tiptapInstance.state.selection.from;
+            tiptapInstance
+              .chain()
+              .focus()
+              .setImage({ src: event.target.result as string, alt: '' })
+              .run();
+
+            // Sélectionne l'image insérée pour ouvrir la barre (alt + légende)
+            try {
+              tiptapInstance.commands.setNodeSelection(insertPos);
+            } catch {
+              /* position indisponible : l'utilisateur pourra recliquer sur l'image */
+            }
+
+            handleTiptapUpdate(tiptapInstance.getHTML());
           }
         };
         reader.readAsDataURL(file);
+      }
+    };
+    input.click();
+  };
+
+  // Insertion d'une vidéo ou d'un audio : upload puis bloc média
+  const onInsertMedia = (kind: MediaKind) => {
+    if (!tiptapInstance) return;
+
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = kind === 'video' ? 'video/mp4,video/webm,video/ogg,video/quicktime' : 'audio/*';
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+
+      const loadingId = toast.loading(kind === 'video' ? 'Envoi de la vidéo…' : "Envoi de l'audio…");
+      try {
+        const url = await uploadMediaFile(file, kind);
+        (tiptapInstance as any).chain().focus().setMediaBlock({ src: url, mediaType: kind }).run();
+        handleTiptapUpdate(tiptapInstance.getHTML());
+        toast.success(kind === 'video' ? 'Vidéo ajoutée' : 'Audio ajouté');
+      } catch (error: any) {
+        toast.error(error?.message || "Impossible d'ajouter le média");
+      } finally {
+        toast.dismiss(loadingId);
       }
     };
     input.click();
@@ -335,8 +514,10 @@ const EditorArea: React.FC<EditorAreaProps> = ({
   };
 
   // Nouvelle gestion Tiptap
-  const handleTiptapUpdate = (html: string) => {
-    onChange(html);
+  const handleTiptapUpdate = (html: string, meta?: ContentChangeMeta) => {
+    onChange(html, meta);
+    // Changement venu d'un autre auteur : pas de menu « / » à ouvrir ici
+    if (meta?.isRemote) return;
 
     if (tiptapInstance) {
       const { selection } = tiptapInstance.state;
@@ -367,6 +548,25 @@ const EditorArea: React.FC<EditorAreaProps> = ({
     onEditorReady?.(editor);
 
     const { selection } = editor.state;
+
+    // Barre contextuelle des tableaux : visible tant que le curseur est dans un tableau
+    const inTable = editor.isActive('table');
+    setIsInTable(inTable);
+    if (inTable) {
+      const tableCoords = editor.view.coordsAtPos(selection.from);
+      const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
+      const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+      const toolbarWidth = 400;
+      const toolbarHeight = 44;
+      const above = tableCoords.top - toolbarHeight - 8;
+      const below = tableCoords.bottom + 8;
+      const top = above >= 8
+        ? above
+        : Math.min(Math.max(8, below), Math.max(8, viewportHeight - toolbarHeight - 8));
+      const left = Math.max(8, Math.min(tableCoords.left, viewportWidth - toolbarWidth - 8));
+      setTableToolbarPosition({ top, left });
+    }
+
     // Détection de sélection d'image (NodeSelection)
     if (selection.node && selection.node.type.name === 'image') {
       const { view } = editor;
@@ -376,13 +576,17 @@ const EditorArea: React.FC<EditorAreaProps> = ({
       const domNode = view.nodeDOM(selection.from);
       const rect = domNode instanceof HTMLElement ? domNode.getBoundingClientRect() : null;
 
+      selectedImagePos.current = selection.from;
+      setImageAlt(selection.node.attrs.alt || '');
+      setImageCaption(selection.node.attrs.caption || '');
       setSelectedImage(domNode instanceof HTMLElement ? (domNode.querySelector('img') || domNode as any) : null);
 
       setToolbarPosition({
-        top: coords.top - 60,
-        left: rect ? rect.left + (rect.width / 2) - 150 : coords.left - 150
+        top: Math.max(8, coords.top - 96),
+        left: rect ? rect.left + (rect.width / 2) - 170 : coords.left - 170
       });
     } else {
+      selectedImagePos.current = -1;
       setSelectedImage(null);
     }
 
@@ -509,7 +713,152 @@ const EditorArea: React.FC<EditorAreaProps> = ({
             handleTiptapUpdate(tiptapInstance.getHTML());
           }}
           activeFormats={activeFormats}
+          onAIAction={canUseAI ? handleAIAction : undefined}
+          aiBusy={aiBusy}
+          aiDisabledReason={
+            canUseAI && tiptapInstance && !isPlainTextSelection(tiptapInstance.state)
+              ? AI_DISABLED_NON_TEXT
+              : undefined
+          }
         />
+
+        {aiPreview && (
+          <AIPreview
+            original={aiPreview.original}
+            proposed={aiPreview.proposed}
+            onAccept={acceptAI}
+            onReject={() => setAiPreview(null)}
+            onRetry={retryAI}
+            retrying={aiBusy}
+          />
+        )}
+
+        {/* Barre contextuelle Tableau : compacte, fermable, avec état actif */}
+        {isInTable && !readOnly && !isTableToolbarHidden && (
+          <div
+            role="toolbar"
+            aria-label="Outils du tableau"
+            className="fixed bg-white dark:bg-gray-900 shadow-xl border border-gray-200 dark:border-gray-700 rounded-lg p-1 flex items-center gap-0.5 z-50 animate-in fade-in zoom-in-95 duration-200 w-[400px]"
+            style={{
+              top: tableToolbarPosition.top,
+              left: tableToolbarPosition.left,
+            }}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <span className="px-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 inline-flex items-center gap-1">
+              <Table2 size={14} aria-hidden="true" />
+              Tableau
+            </span>
+            <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => applyTableCommand('addRowAfter')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200"
+              title="Ajouter une ligne en dessous"
+              aria-label="Ajouter une ligne en dessous"
+            >
+              <Rows3 size={16} aria-hidden="true" />
+              <Plus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('addColumnAfter')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200"
+              title="Ajouter une colonne à droite"
+              aria-label="Ajouter une colonne à droite"
+            >
+              <Columns3 size={16} aria-hidden="true" />
+              <Plus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('deleteRow')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Supprimer la ligne"
+              aria-label="Supprimer la ligne"
+            >
+              <Rows3 size={16} aria-hidden="true" />
+              <Minus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('deleteColumn')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Supprimer la colonne"
+              aria-label="Supprimer la colonne"
+            >
+              <Columns3 size={16} aria-hidden="true" />
+              <Minus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => applyTableCommand('mergeCells')}
+              disabled={!canMergeCells}
+              className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Fusionner les cellules sélectionnées"
+              aria-label="Fusionner les cellules sélectionnées"
+            >
+              <Merge size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('splitCell')}
+              disabled={!canSplitCell}
+              className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Scinder la cellule"
+              aria-label="Scinder la cellule"
+            >
+              <SplitSquareHorizontal size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('toggleHeaderRow')}
+              aria-pressed={selectedRowIsHeader}
+              className={`p-1.5 rounded ${selectedRowIsHeader
+                ? 'bg-[#99334C]/10 text-[#99334C] dark:text-[#ff4d7d]'
+                : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+              title="Activer ou désactiver l'en-tête de la ligne sélectionnée"
+              aria-label="Activer ou désactiver l'en-tête de la ligne sélectionnée"
+            >
+              <Heading size={16} aria-hidden="true" />
+            </button>
+            <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => applyTableCommand('deleteTable')}
+              className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 rounded"
+              title="Supprimer le tableau"
+              aria-label="Supprimer le tableau"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsTableToolbarHidden(true)}
+              className="ml-auto p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-500 dark:text-gray-400"
+              title="Masquer les outils du tableau"
+              aria-label="Masquer les outils du tableau"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {/* Réouverture discrète de la barre tableau après fermeture */}
+        {isInTable && !readOnly && isTableToolbarHidden && (
+          <button
+            type="button"
+            onClick={() => setIsTableToolbarHidden(false)}
+            className="fixed z-50 inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700 rounded-full text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-[#99334C] hover:text-[#99334C]"
+            style={{ top: tableToolbarPosition.top, left: tableToolbarPosition.left }}
+            title="Afficher les outils du tableau"
+            aria-label="Afficher les outils du tableau"
+          >
+            <Table2 size={14} aria-hidden="true" />
+            Outils du tableau
+          </button>
+        )}
 
         {/* Slash Menu (/) */}
         <AnimatePresence>
@@ -526,32 +875,76 @@ const EditorArea: React.FC<EditorAreaProps> = ({
         {/* Toolbar Image */}
         {selectedImage && (
           <div
-            className="fixed bg-white shadow-xl border border-gray-200 rounded-lg p-2 flex gap-2 items-center z-50 animate-in fade-in zoom-in-95 duration-200"
+            className="fixed bg-white dark:bg-gray-900 shadow-xl border border-gray-200 dark:border-gray-700 rounded-lg p-2 flex flex-col gap-2 z-50 animate-in fade-in zoom-in-95 duration-200 w-[340px]"
             style={{
               top: toolbarPosition.top,
               left: toolbarPosition.left,
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-1 border-r border-gray-200 pr-2">
-              <button onClick={() => updateImageSize('25%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Petit">25%</button>
-              <button onClick={() => updateImageSize('50%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Moyen">50%</button>
-              <button onClick={() => updateImageSize('75%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Grand">75%</button>
-              <button onClick={() => updateImageSize('100%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Plein">100%</button>
+            <div className="flex gap-2 items-center">
+              <div className="flex items-center gap-1 border-r border-gray-200 pr-2">
+                <button onClick={() => updateImageSize('25%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Petit">25%</button>
+                <button onClick={() => updateImageSize('50%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Moyen">50%</button>
+                <button onClick={() => updateImageSize('75%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Grand">75%</button>
+                <button onClick={() => updateImageSize('100%')} className="p-1.5 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Plein">100%</button>
+              </div>
+
+              <div className="flex items-center gap-1 border-r border-gray-200 pr-2">
+                <button onClick={() => updateImageAlign('left')} className="p-1.5 text-gray-700 hover:bg-gray-100 rounded" title="Aligner à gauche"><AlignLeft size={16} /></button>
+                <button onClick={() => updateImageAlign('center')} className="p-1.5 text-gray-700 hover:bg-gray-100 rounded" title="Centrer"><AlignCenter size={16} /></button>
+                <button onClick={() => updateImageAlign('right')} className="p-1.5 text-gray-700 hover:bg-gray-100 rounded" title="Aligner à droite"><AlignRight size={16} /></button>
+              </div>
+
+              <button onClick={deleteSelectedImage} className="p-1.5 hover:bg-red-50 text-red-600 rounded" title="Supprimer">
+                <Trash2 size={16} />
+              </button>
+              <button onClick={() => setSelectedImage(null)} className="p-1.5 hover:bg-gray-100 text-gray-400 rounded" title="Fermer">
+                <X size={16} />
+              </button>
             </div>
 
-            <div className="flex items-center gap-1 border-r border-gray-200 pr-2">
-              <button onClick={() => updateImageAlign('left')} className="p-1.5 text-gray-700 hover:bg-gray-100 rounded" title="Aligner à gauche"><AlignLeft size={16} /></button>
-              <button onClick={() => updateImageAlign('center')} className="p-1.5 text-gray-700 hover:bg-gray-100 rounded" title="Centrer"><AlignCenter size={16} /></button>
-              <button onClick={() => updateImageAlign('right')} className="p-1.5 text-gray-700 hover:bg-gray-100 rounded" title="Aligner à droite"><AlignRight size={16} /></button>
+            <div className="flex flex-col gap-1">
+              <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="image-alt">
+                Texte alternatif (accessibilité)
+              </label>
+              <input
+                id="image-alt"
+                type="text"
+                value={imageAlt}
+                placeholder="Décrivez l'image pour les lecteurs d'écran"
+                className="w-full text-xs bg-white text-gray-900 placeholder:text-gray-500 border border-gray-300 rounded px-2 py-1 caret-[#99334C] focus:outline-none focus:border-[#99334C] focus:ring-2 focus:ring-[#99334C]/15 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-400 dark:border-gray-600"
+                onChange={(e) => setImageAlt(e.target.value)}
+                onBlur={(e) => updateImageAttribute('alt', e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
+              />
+              {!imageAlt.trim() && (
+                <span className="text-[10px] text-amber-600">Une description est recommandée pour l'accessibilité.</span>
+              )}
+              <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mt-1" htmlFor="image-caption">
+                Légende (optionnelle)
+              </label>
+              <input
+                id="image-caption"
+                type="text"
+                value={imageCaption}
+                placeholder="Ex. : Schéma du cycle de l'eau"
+                className="w-full text-xs bg-white text-gray-900 placeholder:text-gray-500 border border-gray-300 rounded px-2 py-1 caret-[#99334C] focus:outline-none focus:border-[#99334C] focus:ring-2 focus:ring-[#99334C]/15 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-400 dark:border-gray-600"
+                onChange={(e) => setImageCaption(e.target.value)}
+                onBlur={(e) => updateImageAttribute('caption', e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
+              />
             </div>
-
-            <button onClick={deleteSelectedImage} className="p-1.5 hover:bg-red-50 text-red-600 rounded" title="Supprimer">
-              <Trash2 size={16} />
-            </button>
-            <button onClick={() => setSelectedImage(null)} className="p-1.5 hover:bg-gray-100 text-gray-400 rounded">
-              <X size={16} />
-            </button>
           </div>
         )}
       </div>

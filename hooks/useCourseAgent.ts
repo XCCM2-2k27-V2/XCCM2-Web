@@ -9,6 +9,7 @@ import {
   executeAllActions,
   normalizeStructurePayload,
 } from '@/services/courseAgentExecutor';
+import { API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 import {
   buildExercisePreviewSteps,
   buildStructurePreviewSteps,
@@ -16,8 +17,6 @@ import {
   extractStructureParts,
   formatAgentLiveMessage,
 } from '@/lib/agentUxHelpers';
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 export type PanelMode = 'chat' | 'agent';
 
@@ -65,7 +64,7 @@ function responseError(status: number, message?: string): Error {
 async function postAgentOperation(payload: Record<string, unknown>) {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/ai/agent`, {
+    response = await fetch(apiUrl(API_ROUTES.ai.agent), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -127,7 +126,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
 
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/ai/agent?executionId=${encodeURIComponent(executionId)}`,
+        apiUrl(withQuery(API_ROUTES.ai.agent, `executionId=${encodeURIComponent(executionId)}`)),
         { headers: { Authorization: `Bearer ${authService.getAuthToken() || ''}` } },
       );
       if (response.status === 403 || response.status === 404) {
@@ -185,8 +184,8 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
     mode: PanelMode
   ): Promise<{ text: string; plan?: string; actions: AIAction[] }> => {
     const endpoint = mode === 'agent'
-      ? `${API_BASE_URL}/api/ai/agent`
-      : `${API_BASE_URL}/api/ai/editor`;
+      ? apiUrl(API_ROUTES.ai.agent)
+      : apiUrl(API_ROUTES.ai.editor);
 
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -206,11 +205,12 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
       const errorData = await response.json().catch(() => ({ error: 'Erreur serveur' }));
       if (response.status === 504) {
         throw new Error(
-          errorData.error
+          errorData.message || errorData.error
             || 'Délai dépassé (504). La génération Mistral est trop longue — essayez une structure plus petite.'
         );
       }
-      throw new Error(errorData.error || `Erreur ${response.status}`);
+      // Texte lisible dans `message` (429, 503…) ; `error` est l'ancien format.
+      throw new Error(errorData.message || errorData.error || `Erreur ${response.status}`);
     }
 
     const data = await response.json();
@@ -483,7 +483,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
     const checkpoint = async (payload: Record<string, unknown>) => {
       if (!executionId) return;
       try {
-        await fetch(`${API_BASE_URL}/api/ai/agent`, {
+        await fetch(apiUrl(API_ROUTES.ai.agent), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -501,7 +501,7 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
 
     try {
       try {
-        const createResponse = await fetch(`${API_BASE_URL}/api/ai/agent`, {
+        const createResponse = await fetch(apiUrl(API_ROUTES.ai.agent), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

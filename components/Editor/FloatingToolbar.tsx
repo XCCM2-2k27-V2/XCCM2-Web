@@ -15,6 +15,15 @@ import {
     AlignRight
 } from 'lucide-react';
 
+import GlassPanel from '../UI/GlassPanel';
+import { AIActionsMenu, type AIStyle } from './AIActionsMenu';
+
+export { AI_ACTIONS, type AIStyle } from './AIActionsMenu';
+
+/** Raison affichée quand les actions IA ne peuvent pas s'appliquer à la sélection. */
+export const AI_DISABLED_NON_TEXT =
+    "Sélection non textuelle (formule, image, quiz, plusieurs paragraphes) : l'IA la remplacerait par du texte brut";
+
 interface FloatingToolbarProps {
     isVisible: boolean;
     position: { top: number; left: number };
@@ -25,15 +34,20 @@ interface FloatingToolbarProps {
         underline: boolean;
         strikethrough: boolean;
     };
+    onAIAction?: (style: AIStyle) => void;
+    aiBusy?: boolean;
+    /** Si défini, les actions IA sont désactivées et ce texte explique pourquoi. */
+    aiDisabledReason?: string;
 }
-
-import GlassPanel from '../UI/GlassPanel';
 
 export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
     isVisible,
     position,
     onFormat,
-    activeFormats
+    activeFormats,
+    onAIAction,
+    aiBusy = false,
+    aiDisabledReason
 }) => {
     return (
         <AnimatePresence>
@@ -119,6 +133,13 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                     >
                         <AlignRight size={16} />
                     </button>
+
+                    {onAIAction && (
+                        <>
+                            <div className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1"></div>
+                            <AIActionsMenu onAction={onAIAction} busy={aiBusy} disabledReason={aiDisabledReason} />
+                        </>
+                    )}
                 </GlassPanel>
             )}
         </AnimatePresence>

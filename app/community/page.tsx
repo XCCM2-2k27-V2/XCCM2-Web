@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState } from 'react';
 import {
     Search,
@@ -13,19 +14,31 @@ import {
     Filter
 } from 'lucide-react';
 import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+
+// Onglets du fil (identifiants internes, indépendants de la langue) → clé du libellé.
+const TABS = [
+    { id: 'trending', labelKey: 'tabTrending' },
+    { id: 'recent', labelKey: 'tabRecent' },
+    { id: 'following', labelKey: 'tabFollowing' },
+] as const;
+
+// Sujets du moment (clé du libellé : le texte dépend de la langue).
+const TOPIC_KEYS = ['topicAi', 'topicLaw', 'topicMedicine', 'topicDesign', 'topicCode', 'topicMarketing'] as const;
 
 const CommunityPage = () => {
-    const [activeTab, setActiveTab] = useState('tendance');
+    const t = useTranslations('community');
+    // Langue de l'interface : sert à écrire les dates comme le lecteur les attend.
+    const locale = useLocale();
+    const [activeTab, setActiveTab] = useState<(typeof TABS)[number]['id']>('trending');
 
     const [posts, setPosts] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-
     React.useEffect(() => {
         const fetchFeed = async () => {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/community/feed`);
+                const response = await fetch(apiUrl(API_ROUTES.communityFeed));
                 const data = await response.json();
                 if (data.success) {
                     setPosts(data.data);
@@ -45,11 +58,11 @@ const CommunityPage = () => {
         const now = new Date();
         const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
-        if (diffInSeconds < 60) return "À l'instant";
-        if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} min`;
-        if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)} h`;
-        if (diffInSeconds < 604800) return `${Math.floor(diffInSeconds / 86400)} j`;
-        return date.toLocaleDateString();
+        if (diffInSeconds < 60) return t('justNow');
+        if (diffInSeconds < 3600) return t('minutes', { count: Math.floor(diffInSeconds / 60) });
+        if (diffInSeconds < 86400) return t('hours', { count: Math.floor(diffInSeconds / 3600) });
+        if (diffInSeconds < 604800) return t('days', { count: Math.floor(diffInSeconds / 86400) });
+        return date.toLocaleDateString(locale);
     };
 
     return (
@@ -59,21 +72,23 @@ const CommunityPage = () => {
                 <div className="max-w-7xl mx-auto px-6 py-4">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900">Communauté XCCM</h1>
-                            <p className="text-gray-500 text-sm">Découvrez les meilleures créations de la semaine</p>
+                            <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+                            <p className="text-gray-500 text-sm">{t('subtitle')}</p>
                         </div>
 
-                        <div className="flex gap-2 bg-gray-100 p-1 rounded-xl w-full md:w-auto">
-                            {['tendance', 'nouveautés', 'suivis'].map((tab) => (
+                        <div role="group" aria-label={t('tabsLabel')} className="flex gap-2 bg-gray-100 p-1 rounded-xl w-full md:w-auto">
+                            {TABS.map((tab) => (
                                 <button
-                                    key={tab}
-                                    onClick={() => setActiveTab(tab)}
-                                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === tab
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.id)}
+                                    aria-pressed={activeTab === tab.id}
+                                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === tab.id
                                         ? 'bg-white text-[#99334C] shadow-sm'
                                         : 'text-gray-600 hover:text-gray-900'
                                         }`}
                                 >
-                                    {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                                    {t(tab.labelKey)}
                                 </button>
                             ))}
                         </div>
@@ -122,21 +137,22 @@ const CommunityPage = () => {
 
                                             <div className="flex items-center justify-between border-t border-gray-50 pt-4">
                                                 <div className="flex items-center gap-6">
-                                                    <button className="flex items-center gap-2 text-gray-500 hover:text-red-500 transition-colors">
-                                                        <Heart className="w-5 h-5" />
+                                                    <button type="button" aria-label={t('likes', { count: post.likes })} className="flex items-center gap-2 text-gray-500 hover:text-red-500 transition-colors">
+                                                        <Heart className="w-5 h-5" aria-hidden="true" />
                                                         <span className="text-xs font-medium">{post.likes}</span>
                                                     </button>
-                                                    <button className="flex items-center gap-2 text-gray-500 hover:text-blue-500 transition-colors">
-                                                        <MessageCircle className="w-5 h-5" />
+                                                    <button type="button" aria-label={t('comments', { count: post.comments })} className="flex items-center gap-2 text-gray-500 hover:text-blue-500 transition-colors">
+                                                        <MessageCircle className="w-5 h-5" aria-hidden="true" />
                                                         <span className="text-xs font-medium">{post.comments}</span>
                                                     </button>
                                                     <div className="flex items-center gap-2 text-gray-400">
-                                                        <Eye className="w-5 h-5" />
-                                                        <span className="text-xs font-medium">{post.views}</span>
+                                                        <Eye className="w-5 h-5" aria-hidden="true" />
+                                                        <span className="text-xs font-medium" aria-hidden="true">{post.views}</span>
+                                                        <span className="sr-only">{t('views', { count: Number(post.views) || 0 })}</span>
                                                     </div>
                                                 </div>
-                                                <button className="text-gray-400 hover:text-gray-900">
-                                                    <Share2 className="w-5 h-5" />
+                                                <button type="button" aria-label={t('share', { title: post.title })} className="text-gray-400 hover:text-gray-900">
+                                                    <Share2 className="w-5 h-5" aria-hidden="true" />
                                                 </button>
                                             </div>
                                         </div>
@@ -147,8 +163,8 @@ const CommunityPage = () => {
 
                         {/* Load More */}
                         <div className="mt-8 text-center">
-                            <button className="px-8 py-3 bg-white border border-gray-200 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors">
-                                Charger plus de projets
+                            <button type="button" className="px-8 py-3 bg-white border border-gray-200 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors">
+                                {t('loadMore')}
                             </button>
                         </div>
                     </div>
@@ -159,12 +175,13 @@ const CommunityPage = () => {
 
                             {/* Search Box */}
                             <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                                <h3 className="font-bold text-gray-900 mb-4">Rechercher</h3>
+                                <h3 className="font-bold text-gray-900 mb-4">{t('searchTitle')}</h3>
                                 <div className="relative">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
                                     <input
                                         type="text"
-                                        placeholder="Mots-clés, auteurs..."
+                                        aria-label={t('searchTitle')}
+                                        placeholder={t('searchPlaceholder')}
                                         className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C]"
                                     />
                                 </div>
@@ -173,13 +190,13 @@ const CommunityPage = () => {
                             {/* Trending Topics */}
                             <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                                 <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
-                                    <TrendingUp className="w-5 h-5 text-[#99334C]" />
-                                    Sujets du moment
+                                    <TrendingUp className="w-5 h-5 text-[#99334C]" aria-hidden="true" />
+                                    {t('topicsTitle')}
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
-                                    {['#IntelligenceArtificielle', '#Droit', '#Médecine', '#Design', '#Code', '#Marketing'].map(tag => (
-                                        <span key={tag} className="px-3 py-1 bg-gray-50 text-gray-600 rounded-full text-xs font-medium hover:bg-[#99334C] hover:text-white cursor-pointer transition-colors">
-                                            {tag}
+                                    {TOPIC_KEYS.map(topic => (
+                                        <span key={topic} className="px-3 py-1 bg-gray-50 text-gray-600 rounded-full text-xs font-medium hover:bg-[#99334C] hover:text-white cursor-pointer transition-colors">
+                                            {t(topic)}
                                         </span>
                                     ))}
                                 </div>
@@ -188,8 +205,8 @@ const CommunityPage = () => {
                             {/* Top Contributors Mini */}
                             <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                                 <div className="flex items-center justify-between mb-4">
-                                    <h3 className="font-bold text-gray-900">Top Créateurs</h3>
-                                    <Link href="/creators" className="text-xs font-semibold text-[#99334C] hover:underline">Voir tout</Link>
+                                    <h3 className="font-bold text-gray-900">{t('topCreators')}</h3>
+                                    <Link href={PAGES.creators} className="text-xs font-semibold text-[#99334C] hover:underline">{t('seeAll')}</Link>
                                 </div>
                                 <div className="space-y-4">
                                     {[1, 2, 3].map((i) => (
@@ -199,8 +216,8 @@ const CommunityPage = () => {
                                                 <div className="h-4 w-24 bg-gray-100 rounded mb-1"></div>
                                                 <div className="h-3 w-12 bg-gray-50 rounded"></div>
                                             </div>
-                                            <button className="px-3 py-1 bg-[#99334C]/10 text-[#99334C] text-xs font-bold rounded-lg hover:bg-[#99334C] hover:text-white transition-colors">
-                                                Suivre
+                                            <button type="button" className="px-3 py-1 bg-[#99334C]/10 text-[#99334C] text-xs font-bold rounded-lg hover:bg-[#99334C] hover:text-white transition-colors">
+                                                {t('follow')}
                                             </button>
                                         </div>
                                     ))}

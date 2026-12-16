@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, PAGE_PREFIXES } from '@/lib/routes';
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
@@ -24,15 +25,17 @@ const Footer = () => {
   const tc = useTranslations('common');
   const tAuth = useTranslations('auth');
   const tContact = useTranslations('contact');
+  // Libellés restants du pied de page (liens « À propos », publics visés, message newsletter)
+  const tShared = useTranslations('shared.footer');
 
   // Masquer le footer sur les pages d'édition (edit-home, edit, etc.) si l'utilisateur le souhaite, 
   // mais la demande spécifique était "page edit". On va inclure /edit et /edit-home par sécurité ou juste /edit.
   // "dans la page edit" => probablement l'éditeur de cours (/edit?...)
   // On va masquer pour tout ce qui commence par /edit
   if (
-    pathname?.startsWith('/edit') ||
-    pathname?.startsWith('/admin') ||
-    pathname?.startsWith('/embed')
+    pathname?.startsWith(PAGES.edit) ||
+    pathname?.startsWith(PAGES.admin) ||
+    pathname?.startsWith(PAGE_PREFIXES.embed)
   ) {
     return null;
   }
@@ -61,7 +64,7 @@ const Footer = () => {
                 if (!email) return;
 
                 if (!user) {
-                  toast.error("Vous devez être connecté pour vous abonner à la newsletter", {
+                  toast.error(tShared('newsletterLoginRequired'), {
                     icon: '🔒',
                     duration: 4000
                   });
@@ -112,10 +115,9 @@ const Footer = () => {
           <div>
             <h4 className="font-bold text-lg mb-6 text-white/90">{t('links.platform')}</h4>
             <ul className="space-y-4 text-gray-400">
-              <li><Link href="/" className="hover:text-[#99334C] transition-colors">{th('links.home')}</Link></li>
-              <li><Link href="/library" className="hover:text-[#99334C] transition-colors">{th('links.library')}</Link></li>
-              <li><Link href="/library" className="hover:text-[#99334C] transition-colors">{th('links.library')}</Link></li>
-              <li><Link href="/login" className="hover:text-[#99334C] transition-colors">{tAuth('login')}</Link></li>
+              <li><Link href={PAGES.home} className="hover:text-[#99334C] transition-colors">{th('links.home')}</Link></li>
+              <li><Link href={PAGES.library} className="hover:text-[#99334C] transition-colors">{th('links.library')}</Link></li>
+              <li><Link href={PAGES.login} className="hover:text-[#99334C] transition-colors">{tAuth('login')}</Link></li>
             </ul>
           </div>
 
@@ -123,10 +125,10 @@ const Footer = () => {
           <div>
             <h4 className="font-bold text-lg mb-6 text-white/90">{t('links.about')}</h4>
             <ul className="space-y-4 text-gray-400">
-              <li><Link href="/about#presentation" className="hover:text-[#99334C] transition-colors">Le projet IHM</Link></li>
-              <li><Link href="/about#vision" className="hover:text-[#99334C] transition-colors">Notre Vision</Link></li>
-              <li><Link href="/about#equipe" className="hover:text-[#99334C] transition-colors">L'équipe</Link></li>
-              <li><Link href="/about#contact" className="hover:text-[#99334C] transition-colors">{tContact('sectionLabel')}</Link></li>
+              <li><Link href={`${PAGES.about}#presentation`} className="hover:text-[#99334C] transition-colors">{tShared('aboutProject')}</Link></li>
+              <li><Link href={`${PAGES.about}#vision`} className="hover:text-[#99334C] transition-colors">{tShared('aboutVision')}</Link></li>
+              <li><Link href={`${PAGES.about}#equipe`} className="hover:text-[#99334C] transition-colors">{tShared('aboutTeam')}</Link></li>
+              <li><Link href={`${PAGES.about}#contact`} className="hover:text-[#99334C] transition-colors">{tContact('sectionLabel')}</Link></li>
             </ul>
           </div>
 
@@ -135,23 +137,23 @@ const Footer = () => {
             <h4 className="font-bold text-lg mb-6 text-white/90">{t('links.support')}</h4>
             <ul className="space-y-4 text-gray-400">
               <li>
-                <Link href="/help#documentation#intro" className="hover:text-[#99334C] transition-colors">
+                <Link href={`${PAGES.help}#documentation#intro`} className="hover:text-[#99334C] transition-colors">
                   Documentation
                 </Link>
               </li>
               <li>
-                <Link href="/help#faq" className="hover:text-[#99334C] transition-colors">
+                <Link href={`${PAGES.help}#faq`} className="hover:text-[#99334C] transition-colors">
                   FAQ
                 </Link>
               </li>
               <li>
-                <Link href="/help#guide" className="hover:text-[#99334C] transition-colors">
-                  Guide Auteurs
+                <Link href={`${PAGES.help}#guide`} className="hover:text-[#99334C] transition-colors">
+                  {tShared('guideAuthors')}
                 </Link>
               </li>
               <li>
-                <Link href="/help#support" className="hover:text-[#99334C] transition-colors">
-                  Support Technique
+                <Link href={`${PAGES.help}#support`} className="hover:text-[#99334C] transition-colors">
+                  {tShared('technicalSupport')}
                 </Link>
               </li>
             </ul>
@@ -161,10 +163,10 @@ const Footer = () => {
           <div>
             <h4 className="font-bold text-lg mb-6 text-white/90">{t('links.solutions')}</h4>
             <ul className="space-y-4 text-gray-400">
-              <li className="text-sm italic">Enseignants & Formateurs</li>
-              <li className="text-sm italic">Institutions éducatives</li>
-              <li className="text-sm italic">Étudiants</li>
-              <li className="text-sm italic">Créateurs de contenu</li>
+              <li className="text-sm italic">{tShared('audienceTeachers')}</li>
+              <li className="text-sm italic">{tShared('audienceInstitutions')}</li>
+              <li className="text-sm italic">{tShared('audienceStudents')}</li>
+              <li className="text-sm italic">{tShared('audienceCreators')}</li>
             </ul>
           </div>
         </div>
@@ -173,9 +175,9 @@ const Footer = () => {
         <div className="pt-8 border-t border-gray-500/30 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-gray-400">
           <p>{t('copyright', { year: new Date().getFullYear().toString() })}</p>
           <div className="flex gap-6">
-            <Link href="/confidentialite" className="hover:underline">{t('privacy')}</Link>
-            <Link href="/conditions" className="hover:underline">{t('terms')}</Link>
-            <Link href="/accessibilite" className="hover:underline">{t('accessibility')}</Link>
+            <Link href={PAGES.privacy} className="hover:underline">{t('privacy')}</Link>
+            <Link href={PAGES.terms} className="hover:underline">{t('terms')}</Link>
+            <Link href={PAGES.accessibility} className="hover:underline">{t('accessibility')}</Link>
           </div>
         </div>
       </div>

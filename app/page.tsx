@@ -1,8 +1,11 @@
 "use client";
-import React, { useState } from 'react';
+import { PAGES, withQuery } from '@/lib/routes';
+import React, { useState, useEffect } from 'react';
 import { BookOpen, Users, GraduationCap, Sparkles, FileText, Share2, Zap, Star, ArrowRight, Check, Router } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useAuth } from '@/context/AuthContext';
+import { projectService } from '@/services/projectService';
 // Couleurs définies : 
 // Principal: #99334C | Fond Footer: #36454F | Accent: #99334C/30%
 
@@ -11,6 +14,23 @@ const HomePage = () => {
   const router = useRouter();
   const t = useTranslations('home');
   const tc = useTranslations('common');
+  const { user } = useAuth();
+
+  // Dernier projet modifié (parmi mes projets et ceux auxquels j'ai accès), pour y revenir en un clic
+  const [lastProject, setLastProject] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) { setLastProject(null); return; }
+    let cancelled = false;
+    projectService.getAllProjects()
+      .then(list => {
+        if (cancelled) return;
+        const usable = list.filter(p => p.invitation_status !== 'Pending' && p.invitation_status !== 'Declined');
+        usable.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+        setLastProject(usable[0]?.pr_name ?? null);
+      })
+      .catch(() => { /* l'accueil reste utilisable sans cette information */ });
+    return () => { cancelled = true; };
+  }, [user]);
 
   const tabs = [
     { id: 'organizations', label: t('tabs.organizations'), icon: Users },
@@ -43,16 +63,17 @@ const HomePage = () => {
   ];
 
   const goToEditor = () => {
-    // Logique de navigation vers l'éditeur de cours
-    router.push('/login');
+    if (lastProject) router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(lastProject)}`));
+    else if (user) router.push(PAGES.editHome);
+    else router.push(PAGES.login);
   }
 
   const goToHelp = () => {
-    router.push('/help');
+    router.push(PAGES.help);
   }
 
   const goToAbout = () => {
-    router.push('/about');
+    router.push(PAGES.about);
   }
 
   return (
@@ -72,7 +93,9 @@ const HomePage = () => {
             <button
               onClick={goToEditor}
               className="bg-[#99334C] text-white px-8 py-3 rounded-full font-semibold hover:bg-[#7a283d] transition-all shadow-lg flex items-center gap-2">
-              {t('hero.ctaPrimary')} <ArrowRight className="w-4 h-4" />
+              {lastProject
+                ? <span className="max-w-[16rem] truncate">{t('resume.cta', { name: lastProject })}</span>
+                : t('hero.ctaPrimary')} <ArrowRight className="w-4 h-4" />
             </button>
             <button
               onClick={goToAbout}
@@ -162,7 +185,7 @@ const HomePage = () => {
 
                 <div className="flex flex-wrap gap-4">
                   <button
-                    onClick={() => router.push('/help#fonctionnalites')}
+                    onClick={() => router.push(`${PAGES.help}#fonctionnalites`)}
                     className="bg-[#99334C] text-white px-8 py-4 rounded-xl font-bold shadow-lg hover:shadow-[#99334C]/30 transition-all flex items-center gap-2">
                     {t('hero.discoverFeatures')} <Zap className="w-5 h-5" />
                   </button>
@@ -307,7 +330,7 @@ const HomePage = () => {
                   {t('ctaBlock.primary')} <ArrowRight className="w-5 h-5" />
                 </button>
                 <button
-                  onClick={() => router.push('/demo')}
+                  onClick={() => router.push(PAGES.demo)}
                   className="border-2 border-white text-white px-8 py-4 rounded-xl font-bold hover:bg-white/10 transition-all">
                   {t('ctaBlock.demo')}
                 </button>
