@@ -1,6 +1,6 @@
 "use client";
 
-import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
+import { PAGES, API_ROUTES, apiUrl, withQuery, mediaUrl } from '@/lib/routes';
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
@@ -386,7 +386,7 @@ const AccountPage = () => {
                           <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-3xl font-bold overflow-hidden border-2 border-white/50">
                             {(previewUrl || user.profile_picture) ? (
                               <img
-                                src={previewUrl || `${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
+                                src={previewUrl || mediaUrl(user.profile_picture)}
                                 alt={t('avatarAlt')}
                                 className="w-full h-full object-cover"
                               />

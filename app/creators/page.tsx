@@ -1,6 +1,6 @@
 "use client";
 
-import { API_ROUTES, API_BASE_URL, apiUrl } from '@/lib/routes';
+import { API_ROUTES, apiUrl, mediaUrl } from '@/lib/routes';
 import React from 'react';
 import { Award, UserPlus, Users, BookOpen, Star, Trophy, Eye } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -75,7 +75,7 @@ const CreatorsPage = () => {
                                     <div className="w-24 h-24 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 p-1 mb-4 shadow-inner overflow-hidden">
                                         {creator.profile_picture ? (
                                             <img
-                                                src={`${API_BASE_URL}${creator.profile_picture}`}
+                                                src={mediaUrl(creator.profile_picture)}
                                                 alt={creator.name}
                                                 className="w-full h-full object-cover rounded-full"
                                             />

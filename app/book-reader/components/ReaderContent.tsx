@@ -9,6 +9,7 @@ import ExerciseCarousel from '@/components/Editor/ExerciseCarousel';
 import { useNotionMentionReading } from '@/lib/notionMentions';
 import NotionBacklinks from '@/components/Reader/NotionBacklinks';
 import MentionGraph from '@/components/Reader/MentionGraph';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 
 const NO_LOCKED_IDS: Set<string> = new Set(); // jamais modifié
 
@@ -57,7 +58,7 @@ const ReaderContent: React.FC<ReaderContentProps> = ({
         structure, lockedIds, onNavigate: navigateToNotion,
     });
     const notionHtml = useMemo(
-        () => (currentItem?.type === 'notion' ? annotate(currentItem.data.notion_content) : ''),
+        () => (currentItem?.type === 'notion' ? sanitizeHtml(annotate(currentItem.data.notion_content)) : ''),
         [currentItem, annotate]
     );
 

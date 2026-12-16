@@ -1,6 +1,6 @@
 "use client";
 
-import { PAGES, PAGE_PREFIXES } from '@/lib/routes';
+import { PAGES, PAGE_PREFIXES, mediaUrl } from '@/lib/routes';
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -170,7 +170,7 @@ export default function Header() {
                 <div className="w-8 h-8 rounded-full bg-[#99334C] text-white flex items-center justify-center font-semibold overflow-hidden shadow-sm">
                   {user.profile_picture ? (
                     <img
-                      src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
+                      src={mediaUrl(user.profile_picture)}
                       alt={tShared('profilePicture')}
                       className="w-full h-full object-cover"
                     />
@@ -354,7 +354,7 @@ export default function Header() {
                       <div className="w-10 h-10 rounded-full bg-[#99334C] text-white flex items-center justify-center font-bold overflow-hidden shadow-sm">
                         {user.profile_picture ? (
                           <img
-                            src={`${process.env.NEXT_PUBLIC_API_URL}${user.profile_picture}`}
+                            src={mediaUrl(user.profile_picture)}
                             alt={tShared('profilePicture')}
                             className="w-full h-full object-cover"
                           />

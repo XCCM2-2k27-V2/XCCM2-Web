@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderBlockContent } from '@/utils/block-renderer';
 
 describe('renderBlockContent — sécurisation', () => {
@@ -79,5 +79,49 @@ describe('renderBlockContent — médias et encadrés', () => {
         );
         expect(html.match(/note-block-header/g)?.length).toBe(1);
         expect(html).not.toContain('class="note-header"');
+    });
+});
+
+describe('renderBlockContent — attributs data-* écrits par l\'auteur', () => {
+    const PAYLOAD = '<img src=x onerror="alert(document.cookie)">';
+    const attr = (v: string) => v.replace(/"/g, '&quot;');
+    /** Images réellement créées dans le rendu (le texte « <img » d'une valeur d'attribut est inoffensif). */
+    const images = (html: string) => new DOMParser().parseFromString(html, 'text/html').querySelectorAll('img').length;
+    const visibleText = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+
+    it("analyse le contenu dans un document inerte, pas dans la page", () => {
+        const spy = vi.spyOn(document, 'createElement');
+        renderBlockContent(`<p>${PAYLOAD}</p><div data-type="discovery-hint" data-title="t">x</div>`);
+        // Aucun élément créé dans le document de la page : une image piégée ne s'y charge donc jamais.
+        expect(spy).not.toHaveBeenCalled();
+        spy.mockRestore();
+    });
+
+    it("échappe le titre d'un indice de découverte", () => {
+        const html = renderBlockContent(`<div data-type="discovery-hint" data-title="${attr(PAYLOAD)}">x</div>`);
+        expect(images(html)).toBe(0);
+        expect(visibleText(html)).toContain(PAYLOAD);
+    });
+
+    it('échappe la question et les options d\'un quiz', () => {
+        const options = attr(JSON.stringify([PAYLOAD, 'B']));
+        const html = renderBlockContent(
+            `<div data-type="quiz-block" data-question="${attr(PAYLOAD)}" data-options="${options}" data-correct-index="1"></div>`
+        );
+        expect(images(html)).toBe(0);
+        expect(visibleText(html).split(PAYLOAD).length - 1).toBe(2);
+    });
+
+    it('ignore des options qui ne sont pas une liste', () => {
+        expect(() => renderBlockContent('<div data-type="quiz-block" data-options="{&quot;a&quot;:1}"></div>')).not.toThrow();
+    });
+
+    it('échappe le code, le langage et la sortie d\'un bloc de code', () => {
+        const html = renderBlockContent(
+            `<div data-type="code-runner-block" data-code="${attr(PAYLOAD)}" data-language="${attr(PAYLOAD)}" data-output="${attr(PAYLOAD)}"></div>`
+        );
+        expect(images(html)).toBe(0);
+        expect(visibleText(html)).toContain(PAYLOAD);
+        expect(visibleText(html)).toContain(PAYLOAD.toUpperCase());
     });
 });
