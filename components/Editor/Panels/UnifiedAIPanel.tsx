@@ -5,12 +5,12 @@
  * La logique du chat est dans ai/useAIPanelChat, l'affichage dans les composants de ai/.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ListChecks, Loader2, Square, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/context/AuthContext';
 import { authService } from '@/services/authService';
-import type { PanelMode } from '@/hooks/useCourseAgent';
+import type { AgentContext, PanelMode } from '@/hooks/useCourseAgent';
 import type { AIPanelContext, AIPanelTab, SocraticData } from './ai/types';
 import { useAIPanelChat } from './ai/useAIPanelChat';
 import { PanelTabs, ModeToggle } from './ai/PanelTabs';
@@ -59,6 +59,23 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
   const [activeTab, setActiveTab] = useState<AIPanelTab>('chat');
   const [panelMode, setPanelMode] = useState<PanelMode>('chat');
   const [input, setInput] = useState('');
+  const [agentAudience, setAgentAudience] = useState('');
+  const [agentLevel, setAgentLevel] = useState('');
+  const [agentDuration, setAgentDuration] = useState('');
+  const [agentObjectives, setAgentObjectives] = useState('');
+
+  const agentContext: AgentContext = {
+    projectName: resolvedProjectName || currentContext?.projectName,
+    partTitle: currentContext?.partTitle,
+    chapterTitle: currentContext?.chapterTitle,
+    paraName: currentContext?.paraName,
+    notionName: currentContext?.notionName,
+    notionContent: editorContent,
+    audience: agentAudience,
+    level: agentLevel,
+    duration: agentDuration,
+    objectives: agentObjectives,
+  };
 
   const chat = useAIPanelChat({
     currentContext,
@@ -67,11 +84,30 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
     isAuthorMode,
     panelMode,
     project,
+    agentFraming: {
+      audience: agentAudience,
+      level: agentLevel,
+      duration: agentDuration,
+      objectives: agentObjectives,
+    },
     onStructureChanged,
     onContentChanged,
     onAgentRunningChange,
   });
-  const busy = chat.isStreaming || chat.isAgentRunning;
+
+  const activeExecution = chat.activeExecution;
+  const hasActivePlan =
+    panelMode === 'agent' &&
+    !!activeExecution &&
+    ['planning', 'running', 'failed'].includes(activeExecution.status);
+  const busy = chat.isStreaming || chat.isAgentRunning || chat.isWorkflowBusy;
+
+  const { loadStoredExecution } = chat;
+  useEffect(() => {
+    if (panelMode === 'agent' && resolvedProjectName) {
+      void loadStoredExecution?.();
+    }
+  }, [panelMode, resolvedProjectName, loadStoredExecution]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -79,7 +115,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
   }, [chat.messages, chat.isStreaming]);
 
   const handleSubmit = async () => {
-    if (!input.trim() || busy) return;
+    if (!input.trim() || busy || hasActivePlan) return;
     const currentInput = input;
     setInput('');
     await chat.sendChatMessage(currentInput);
@@ -112,6 +148,35 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
         <ModeToggle mode={panelMode} onChange={setPanelMode} />
       )}
 
+      {isAuthorMode && activeTab === 'chat' && panelMode === 'agent' && (
+        <div className="mx-4 mt-2 grid grid-cols-2 gap-2">
+          <input
+            value={agentAudience}
+            onChange={(e) => setAgentAudience(e.target.value)}
+            placeholder="Public cible"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
+          <input
+            value={agentLevel}
+            onChange={(e) => setAgentLevel(e.target.value)}
+            placeholder="Niveau"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
+          <input
+            value={agentDuration}
+            onChange={(e) => setAgentDuration(e.target.value)}
+            placeholder="Durée"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
+          <input
+            value={agentObjectives}
+            onChange={(e) => setAgentObjectives(e.target.value)}
+            placeholder="Objectifs"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 outline-none"
+          />
+        </div>
+      )}
+
       <div className="flex-1 min-h-0 relative">
         <AnimatePresence mode="wait">
           {activeTab === 'chat' ? (
@@ -135,6 +200,130 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                     onExecuteAction={(index) => chat.executeAction(msg.id, index)}
                   />
                 ))}
+                {panelMode === 'agent' && activeExecution && (
+                  <section className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 space-y-3" aria-label="Plan d’exécution">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                          {chat.isRestoredExecution ? 'Exécution à reprendre' : 'Plan du cours'}
+                        </h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {activeExecution.status === 'planning' ? 'En attente de validation' :
+                            activeExecution.status === 'running' ? 'En cours' :
+                              activeExecution.status === 'failed' ? 'Une étape a échoué' :
+                                activeExecution.status === 'completed' ? 'Terminé' : 'Annulé'}
+                        </p>
+                      </div>
+                      {chat.isWorkflowBusy && activeExecution.status === 'running' && (
+                        <span className="flex items-center gap-1.5 text-xs text-[#99334C]">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          {chat.progress?.current && chat.progress.total
+                            ? `Étape ${chat.progress.current} sur ${chat.progress.total}`
+                            : chat.progress?.message || 'Préparation…'}
+                        </span>
+                      )}
+                    </div>
+
+                    <ol className="space-y-2">
+                      {activeExecution.steps.map((step, index) => (
+                        <li key={step.id} className="rounded-lg border border-gray-100 dark:border-gray-700 p-2.5">
+                          <div className="flex items-start gap-2">
+                            <span className={`mt-0.5 shrink-0 ${step.status === 'done' ? 'text-green-600' : step.status === 'failed' ? 'text-red-600' : 'text-gray-400'}`}>
+                              {step.status === 'done' ? <CheckCircle2 size={16} /> : step.status === 'failed' ? <AlertCircle size={16} /> : <ListChecks size={16} />}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-medium text-gray-800 dark:text-gray-200">
+                                {index + 1}. {step.title}
+                                <span className="ml-1.5 font-normal text-gray-500">
+                                  {step.type === 'structure' ? 'Cours' : 'Exercices'} · {step.status === 'done' ? 'Terminée' : step.status === 'failed' ? 'Échec' : 'À faire'}
+                                </span>
+                              </p>
+                              {step.error && <p className="mt-1 text-xs text-red-700 dark:text-red-300">{step.error}</p>}
+                              {step.status === 'failed' && activeExecution.status === 'failed' && !chat.isWorkflowBusy && (
+                                <button
+                                  type="button"
+                                  onClick={() => void chat.retryFailedStep?.(agentContext)}
+                                  className="mt-2 text-xs font-semibold text-[#99334C] hover:underline"
+                                >
+                                  Réessayer cette étape
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+
+                    {chat.workflowError && (
+                      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                        {chat.workflowError}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {activeExecution.status === 'planning' && !chat.isRestoredExecution && !chat.isStreaming && !chat.isAgentRunning && (
+                        <button
+                          type="button"
+                          onClick={() => void chat.approveAndRunPlan?.(agentContext)}
+                          disabled={busy}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#99334C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#802a3f] disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={14} /> Valider et lancer
+                        </button>
+                      )}
+                      {chat.isRestoredExecution && ['planning', 'running', 'failed'].includes(activeExecution.status) && !busy && (
+                        <button
+                          type="button"
+                          onClick={() => void chat.approveAndRunPlan?.(agentContext)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#99334C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#802a3f]"
+                        >
+                          <CheckCircle2 size={14} /> Reprendre
+                        </button>
+                      )}
+                      {!chat.isRestoredExecution && activeExecution.status === 'running' && !busy && (
+                        <button
+                          type="button"
+                          onClick={() => void chat.approveAndRunPlan?.(agentContext)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#99334C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#802a3f]"
+                        >
+                          <CheckCircle2 size={14} /> Reprendre
+                        </button>
+                      )}
+                      {activeExecution.status === 'running' && chat.isWorkflowBusy && (
+                        <button
+                          type="button"
+                          onClick={() => void chat.cancelPlan?.()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <Square size={13} /> Arrêter
+                        </button>
+                      )}
+                      {activeExecution.status === 'planning' && chat.isAgentRunning && (
+                        <button
+                          type="button"
+                          onClick={chat.handleStop}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <Square size={13} /> Arrêter
+                        </button>
+                      )}
+                      {['planning', 'running', 'failed'].includes(activeExecution.status) && !busy && (
+                        <button
+                          type="button"
+                          onClick={() => void chat.cancelPlan?.()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                        >
+                          <X size={14} /> {chat.isRestoredExecution ? 'Abandonner' : 'Annuler'}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                )}
+                {panelMode === 'agent' && chat.workflowError && !activeExecution && (
+                  <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                    {chat.workflowError}
+                  </div>
+                )}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -151,6 +340,7 @@ const UnifiedAIPanel: React.FC<UnifiedAIPanelProps> = ({
                 onSubmit={handleSubmit}
                 onStop={chat.handleStop}
                 busy={busy}
+                inputDisabled={hasActivePlan}
                 isAuthorMode={isAuthorMode}
                 panelMode={panelMode}
               />

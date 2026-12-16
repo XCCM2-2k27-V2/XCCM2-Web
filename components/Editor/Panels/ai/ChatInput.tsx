@@ -10,12 +10,13 @@ interface ChatInputProps {
   onSubmit: () => void;
   onStop: () => void;
   busy: boolean;
+  inputDisabled?: boolean;
   isAuthorMode: boolean;
   panelMode: PanelMode;
 }
 
 /** Zone de saisie du chat, avec bouton d'arrêt pendant la génération. */
-export function ChatInput({ value, onChange, onSubmit, onStop, busy, isAuthorMode, panelMode }: ChatInputProps) {
+export function ChatInput({ value, onChange, onSubmit, onStop, busy, inputDisabled = false, isAuthorMode, panelMode }: ChatInputProps) {
   const placeholder = isAuthorMode
     ? (panelMode === 'agent'
       ? "Décrivez le cours à construire (l'agent exécutera automatiquement)…"
@@ -33,7 +34,7 @@ export function ChatInput({ value, onChange, onSubmit, onStop, busy, isAuthorMod
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className="w-full pl-4 pr-20 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-[#99334C] outline-none text-sm transition-all shadow-sm"
-        disabled={busy}
+        disabled={busy || inputDisabled}
       />
       <div className="absolute right-2 top-2 flex items-center gap-1">
         {busy ? (

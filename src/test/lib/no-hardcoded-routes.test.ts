@@ -17,7 +17,6 @@ const EN_ATTENTE = new Set([
     'app/edit/XCCM2Editor.tsx',
     'components/Editor/Panels/ExercisePanel.tsx',
     'components/Editor/ShareOverlay.tsx',
-    'hooks/useCourseAgent.ts',
     'hooks/useRealtimeSync.ts',
     'services/commentService.ts',
     'services/documentService.ts',

@@ -22,6 +22,12 @@ interface UseAIPanelChatOptions {
   isAuthorMode: boolean;
   panelMode: PanelMode;
   project?: any;
+  agentFraming?: {
+    audience?: string;
+    level?: string;
+    duration?: string;
+    objectives?: string;
+  };
   onStructureChanged?: () => void;
   onContentChanged?: (content: string) => void;
   onAgentRunningChange?: (running: boolean) => void;
@@ -38,6 +44,7 @@ export function useAIPanelChat({
   isAuthorMode,
   panelMode,
   project,
+  agentFraming,
   onStructureChanged,
   onContentChanged,
   onAgentRunningChange,
@@ -52,10 +59,25 @@ export function useAIPanelChat({
 
   const {
     isRunning: isAgentRunning,
+    isWorkflowBusy = false,
+    progress = null,
+    activeExecution = null,
+    workflowError = null,
+    isRestoredExecution = false,
     stop: stopAgent,
     runFullAgent,
     startAbortController,
-  } = useCourseAgent({ project, onStructureChanged, onContentChanged, onAgentRunningChange });
+    loadStoredExecution,
+    approveAndRunPlan,
+    retryFailedStep,
+    cancelPlan,
+  } = useCourseAgent({
+    project,
+    projectName: resolvedProjectName,
+    onStructureChanged,
+    onContentChanged,
+    onAgentRunningChange,
+  });
 
   // Met à jour le message d'accueil si le mode auteur devient actif (ex. chargement projet)
   useEffect(() => {
@@ -70,6 +92,12 @@ export function useAIPanelChat({
 
   // ═══════ STOP GENERATION ═══════
   const handleStop = useCallback(() => {
+    if (activeExecution && ['planning', 'running', 'failed'].includes(activeExecution.status)) {
+      void cancelPlan?.();
+      setIsStreaming(false);
+      toast.success('Arrêt demandé');
+      return;
+    }
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -77,7 +105,7 @@ export function useAIPanelChat({
     stopAgent();
     setIsStreaming(false);
     toast.success('Génération arrêtée');
-  }, [stopAgent]);
+  }, [activeExecution, cancelPlan, stopAgent]);
 
   // ═══════ COPY MESSAGE ═══════
   const handleCopy = useCallback(async (messageId: string, content: string) => {
@@ -92,7 +120,7 @@ export function useAIPanelChat({
 
   // ═══════ CHAT / AGENT ═══════
   const sendChatMessage = useCallback(async (userText: string) => {
-    if (!userText.trim() || isStreaming || isAgentRunning) return;
+    if (!userText.trim() || isStreaming || isAgentRunning || isWorkflowBusy) return;
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -126,6 +154,7 @@ export function useAIPanelChat({
       paraName: currentContext?.paraName,
       notionName: currentContext?.notionName,
       projectName: resolvedProjectName || currentContext?.projectName,
+      ...(panelMode === 'agent' && agentFraming ? agentFraming : {}),
     };
 
     try {
@@ -144,7 +173,7 @@ export function useAIPanelChat({
 
         if (result.aborted) return;
 
-        const noActionsHint = result.actions.length === 0
+        const noActionsHint = !result.workflowExecution && result.actions.length === 0
           ? '⚠️ Aucune structure générée. Précisez le sujet : *« Construis un cours sur … »*'
           : '';
 
@@ -152,7 +181,9 @@ export function useAIPanelChat({
           if (m.id !== assistantMessage.id) return m;
 
           let finalContent: string;
-          if (result.execution?.succeeded && result.actions.length > 0) {
+          if (result.workflowExecution) {
+            finalContent = 'Plan prêt. Consultez les étapes ci-dessous, puis validez pour lancer la génération.';
+          } else if (result.execution?.succeeded && result.actions.length > 0) {
             finalContent = formatCourseCreatedSummary(result.actions, result.execution.stats);
           } else if (noActionsHint) {
             finalContent = noActionsHint;
@@ -263,7 +294,7 @@ export function useAIPanelChat({
       agentLiveMessageIdRef.current = null;
       abortControllerRef.current = null;
     }
-  }, [messages, isStreaming, isAgentRunning, isAuthorMode, resolvedProjectName, currentContext, editorContent, panelMode, runFullAgent, startAbortController]);
+  }, [messages, isStreaming, isAgentRunning, isWorkflowBusy, isAuthorMode, resolvedProjectName, currentContext, editorContent, panelMode, agentFraming, runFullAgent, startAbortController]);
 
   // ═══════ EXECUTE AI ACTIONS (mode Chat — manuel) ═══════
   const executeAction = useCallback(async (messageId: string, actionIndex: number) => {
@@ -307,6 +338,11 @@ export function useAIPanelChat({
     messages,
     isStreaming,
     isAgentRunning,
+    isWorkflowBusy,
+    progress,
+    activeExecution,
+    workflowError,
+    isRestoredExecution,
     copiedId,
     pendingMessageId: (isStreaming || isAgentRunning) ? streamingMessageIdRef.current : null,
     agentLiveMessageId: isAgentRunning ? agentLiveMessageIdRef.current : null,
@@ -314,6 +350,10 @@ export function useAIPanelChat({
     executeAction,
     handleStop,
     handleCopy,
+    loadStoredExecution,
+    approveAndRunPlan,
+    retryFailedStep,
+    cancelPlan,
     addAssistantMessage: (content: string) =>
       setMessages(prev => [...prev, { id: `audit-${Date.now()}`, role: 'assistant', content }]),
   };
