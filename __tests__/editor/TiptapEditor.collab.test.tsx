@@ -34,7 +34,7 @@ const captured = vi.hoisted(() => ({
         editable:   boolean;
         deps:       any[];
         onCreate?:  (arg: { editor: any }) => void;
-        onUpdate?:  (arg: { editor: any }) => void;
+        onUpdate?:  (arg: { editor: any; transaction?: any }) => void;
     },
 }));
 
