@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, renderHook, act } from "@testing-library/react";
+import { screen, fireEvent, waitFor, renderHook, act } from "@testing-library/react";
+import { renderWithIntl as render } from "../helpers/renderWithIntl";
 
 const { mockFetch, mockUpdateGranule, mockReview, mockQueue } = vi.hoisted(() => ({
     mockFetch: vi.fn(),
@@ -163,5 +164,80 @@ describe("objectifs dans le sommaire des lecteurs", () => {
     it("n'affiche rien sans objectif", () => {
         const { container } = render(<ObjectivesBadge objectives={[]} />);
         expect(container).toBeEmptyDOMElement();
+    });
+});
+
+
+describe("traductions du parcours (anglais)", () => {
+    const FRENCH = /[àâçéèêëîïôûùüÿœ]|\b(objectif|réviser|correction|copies|enseignant|note|seuil|reprenez)\b/i;
+
+    it("encadré du lecteur entièrement en anglais", () => {
+        const { container } = render(
+            <LearningPathPanel structure={structure} currentNotionId="n1" pendingReviewCount={1} resumedNotionName="Maps"
+                onDismissResume={vi.fn()} onRestart={vi.fn()} onGoToNotion={vi.fn()}
+                progress={{ exercises: [], exercisesToReview: [], notionsToReview: [{ notion_id: "n2", failedExerciseIds: ["e1"] }] }} />, "en");
+        fireEvent.click(screen.getByText(/Objectives for this section \(2\)/));
+        expect(screen.getByText(/1 exercise awaiting grading by the teacher/)).toBeInTheDocument();
+        expect(screen.getByText("To review")).toBeInTheDocument();
+        // seuls les libellés saisis par l'enseignant (ici en français) peuvent rester en français
+        const text = (container.textContent ?? "").replace(/Connaître la capitale|Lire une carte|Capitales|Cartes|Les bases|Géographie/g, "");
+        expect(text).not.toMatch(FRENCH);
+    });
+
+    it("fenêtre des objectifs en anglais", () => {
+        render(<ObjectivesDialog isOpen onClose={vi.fn()} projectName="Course" granule={{ type: "chapter", id: "c1", title: "Maps" }} initialObjectives={[]} />, "en");
+        expect(screen.getByText("Learning objectives")).toBeInTheDocument();
+        expect(screen.getByText("Chapter: Maps")).toBeInTheDocument();
+        expect(screen.getByLabelText("New objective")).toBeInTheDocument();
+        expect(document.body.textContent).not.toMatch(FRENCH);
+    });
+
+    it("écran de correction en anglais", async () => {
+        mockQueue.mockResolvedValue([{
+            id: "s1", exercise_id: "e1", student_id: "u1", answers: { text: "Yaounde" }, score: null, feedback: null,
+            submitted_at: "2026-12-15T09:00:00Z", status: "PENDING_REVIEW", maxPoints: 10, percent: null, passed: null,
+            classroom_id: "cls", ai_score: 7, ai_feedback: "Close", reviewed_at: null, grade_history: [],
+            exercise: { id: "e1", type: "QRO", title: "Capital?", parameters: { expectedAnswer: "Yaounde" } },
+            student: { user_id: "u1", firstname: "Esther", lastname: "Demo", email: "e@d.cm" },
+        }]);
+        const { container } = render(<SubmissionReview classId="cls" />, "en");
+        expect(await screen.findByText("AI proposal: 7/10")).toBeInTheDocument();
+        expect(screen.getByText("Grading submissions")).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: "To grade (1)" })).toBeInTheDocument();
+        expect(container.textContent).not.toMatch(FRENCH);
+    });
+
+    it("repère des objectifs en anglais", () => {
+        render(<ObjectivesBadge objectives={[{ id: "o1", label: "Maps" }]} />, "en");
+        expect(screen.getByLabelText("1 objective: Maps")).toBeInTheDocument();
+    });
+});
+
+describe("commentaire de l'IA (correction)", () => {
+    const copy = {
+        id: "s1", exercise_id: "e1", student_id: "u1", answers: { text: "Yaounde" }, score: null, feedback: null,
+        submitted_at: "2026-12-15T09:00:00Z", status: "PENDING_REVIEW", maxPoints: 10, percent: null, passed: null,
+        classroom_id: "cls", ai_score: 7, ai_feedback: "Presque juste", reviewed_at: null, grade_history: [],
+        exercise: { id: "e1", type: "QRO", title: "Capitale ?", parameters: { expectedAnswer: "Yaoundé" } },
+        student: { user_id: "u1", firstname: "Esther", lastname: "Demo", email: "e@d.cm" },
+    };
+
+    it("n'est pas pré-rempli : une note saisie sans commentaire n'envoie pas le texte de l'IA", async () => {
+        mockQueue.mockResolvedValue([copy]);
+        mockReview.mockResolvedValue({ revision: false, submission: { ...copy, score: 5, status: "GRADED" } });
+        render(<SubmissionReview classId="cls" />);
+        fireEvent.click(await screen.findByText("Mettre une autre note"));
+        expect(screen.getByLabelText("Votre commentaire pour l'étudiant (facultatif)")).toHaveValue("");
+        fireEvent.change(screen.getByLabelText("Note :"), { target: { value: "5" } });
+        fireEvent.click(screen.getByText("Enregistrer la note"));
+        await waitFor(() => expect(mockReview).toHaveBeenCalledWith({ submission_id: "s1", classroom_id: "cls", score: 5 }));
+    });
+
+    it("copie déjà corrigée ailleurs (409) : message et liste rechargée", async () => {
+        mockQueue.mockResolvedValue([copy]);
+        mockReview.mockRejectedValue(Object.assign(new Error("Conflit"), { status: 409 }));
+        render(<SubmissionReview classId="cls" />);
+        fireEvent.click(await screen.findByText("Valider la proposition"));
+        await waitFor(() => expect(mockQueue).toHaveBeenCalledTimes(2));
     });
 });

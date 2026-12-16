@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslations } from 'next-intl';
 import { Target, Plus, Trash2, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { structureService, LearningObjective } from '@/services/structureService';
@@ -29,6 +30,7 @@ interface ObjectivesDialogProps {
 const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
     isOpen, onClose, projectName, granule, initialObjectives, onSaved,
 }) => {
+    const t = useTranslations('learningPath.objectives');
     const [objectives, setObjectives] = useState<LearningObjective[]>([]);
     const [draft, setDraft] = useState('');
     const [isSaving, setIsSaving] = useState(false);
@@ -53,7 +55,7 @@ const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
         const label = draft.trim();
         if (!label) return;
         if (objectives.length >= MAX_OBJECTIVES) {
-            toast.error(`${MAX_OBJECTIVES} objectifs au maximum`);
+            toast.error(t('max', { max: MAX_OBJECTIVES }));
             return;
         }
         setObjectives(prev => [...prev, { id: newObjectiveId(), label: label.slice(0, MAX_LABEL) }]);
@@ -72,17 +74,17 @@ const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
             .map(o => ({ id: o.id, label: o.label.trim() }))
             .filter(o => o.label.length > 0);
         if (cleaned.length > MAX_OBJECTIVES) {
-            toast.error(`${MAX_OBJECTIVES} objectifs au maximum`);
+            toast.error(t('max', { max: MAX_OBJECTIVES }));
             return;
         }
         setIsSaving(true);
         try {
             await structureService.updateGranuleById(projectName, granule.id, { objectives: cleaned });
             onSaved?.(granule.type, granule.id, cleaned);
-            toast.success(cleaned.length ? 'Objectifs enregistrés' : 'Objectifs supprimés');
+            toast.success(cleaned.length ? t('saved') : t('cleared'));
             onClose();
         } catch (err: any) {
-            toast.error(err?.message || "Impossible d'enregistrer les objectifs");
+            toast.error(err?.message || t('saveError'));
         } finally {
             setIsSaving(false);
         }
@@ -102,14 +104,14 @@ const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
                         <div className="p-2 rounded-xl bg-[#99334C]/10 text-[#99334C]"><Target className="w-5 h-5" /></div>
                         <div>
                             <h2 id="objectives-dialog-title" className="text-base font-bold text-gray-900 dark:text-white">
-                                Objectifs d&apos;apprentissage
+                                {t('title')}
                             </h2>
                             <p className="text-xs text-gray-500 mt-0.5">
-                                {granule.type === 'part' ? 'Partie' : 'Chapitre'} : {granule.title}
+                                {granule.type === 'part' ? t('subtitlePart', { title: granule.title }) : t('subtitleChapter', { title: granule.title })}
                             </p>
                         </div>
                     </div>
-                    <button onClick={onClose} disabled={isSaving} aria-label="Fermer"
+                    <button onClick={onClose} disabled={isSaving} aria-label={t('close')}
                         className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
                         <X className="w-4 h-4" />
                     </button>
@@ -117,12 +119,11 @@ const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
 
                 <div className="px-6 py-4 space-y-3 max-h-[55vh] overflow-y-auto">
                     <p className="text-xs text-gray-500">
-                        Ce que l&apos;étudiant doit savoir faire à la fin. Vous pourrez ensuite rattacher chaque exercice
-                        aux objectifs qu&apos;il évalue.
+                        {t('intro')}
                     </p>
 
                     {objectives.length === 0 && (
-                        <p className="text-sm text-gray-400 italic py-2">Aucun objectif pour l&apos;instant.</p>
+                        <p className="text-sm text-gray-400 italic py-2">{t('empty')}</p>
                     )}
 
                     <ul className="space-y-2">
@@ -132,10 +133,10 @@ const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
                                 <input
                                     value={o.label}
                                     onChange={e => updateLabel(o.id, e.target.value)}
-                                    aria-label={`Objectif ${i + 1}`}
+                                    aria-label={t('itemLabel', { number: i + 1 })}
                                     className="flex-1 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg dark:bg-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#99334C]/30"
                                 />
-                                <button onClick={() => removeObjective(o.id)} aria-label={`Supprimer l'objectif ${i + 1}`}
+                                <button onClick={() => removeObjective(o.id)} aria-label={t('removeLabel', { number: i + 1 })}
                                     className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
                                     <Trash2 className="w-4 h-4" />
                                 </button>
@@ -148,14 +149,14 @@ const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
                             value={draft}
                             onChange={e => setDraft(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addObjective(); } }}
-                            placeholder="Ex. : Savoir déclarer une variable"
-                            aria-label="Nouvel objectif"
+                            placeholder={t('newPlaceholder')}
+                            aria-label={t('newLabel')}
                             maxLength={MAX_LABEL}
                             className="flex-1 px-3 py-2 text-sm border border-dashed border-gray-300 dark:border-gray-700 rounded-lg dark:bg-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#99334C]/30"
                         />
                         <button onClick={addObjective} disabled={!draft.trim()}
                             className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-lg bg-[#99334C]/10 text-[#99334C] hover:bg-[#99334C]/20 disabled:opacity-40">
-                            <Plus className="w-4 h-4" /> Ajouter
+                            <Plus className="w-4 h-4" aria-hidden="true" /> {t('add')}
                         </button>
                     </div>
                 </div>
@@ -163,11 +164,11 @@ const ObjectivesDialog: React.FC<ObjectivesDialogProps> = ({
                 <div className="flex justify-end gap-2 px-6 py-4 border-t border-gray-100 dark:border-gray-800">
                     <button onClick={onClose} disabled={isSaving}
                         className="px-4 py-2 text-sm font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">
-                        Annuler
+                        {t('cancel')}
                     </button>
                     <button onClick={handleSave} disabled={isSaving}
                         className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl bg-[#99334C] text-white hover:bg-[#7a283d] disabled:opacity-60">
-                        {isSaving && <Loader2 className="w-4 h-4 animate-spin" />} Enregistrer
+                        {isSaving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} {t('save')}
                     </button>
                 </div>
             </div>

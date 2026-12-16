@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Target, RotateCcw, History, Hourglass, X, ChevronDown, ChevronUp } from 'lucide-react';
 import type { Part } from '@/services/documentService';
 import type { LearningPathProgress } from '@/services/exerciseService';
@@ -26,6 +27,7 @@ const LearningPathPanel: React.FC<LearningPathPanelProps> = ({
     structure, currentNotionId, progress, pendingReviewCount,
     resumedNotionName, onDismissResume, onRestart, onGoToNotion,
 }) => {
+    const t = useTranslations('learningPath.panel');
     const [objectivesOpen, setObjectivesOpen] = useState(false);
 
     // notion → nom, partie et chapitre
@@ -55,16 +57,16 @@ const LearningPathPanel: React.FC<LearningPathPanelProps> = ({
         <div className="space-y-2 mb-6">
             {resumedNotionName && (
                 <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#99334C]/5 border border-[#99334C]/20 text-sm">
-                    <History className="w-4 h-4 text-[#99334C] shrink-0" />
+                    <History className="w-4 h-4 text-[#99334C] shrink-0" aria-hidden="true" />
                     <p className="flex-1 text-gray-700 dark:text-gray-300">
-                        Vous reprenez là où vous vous étiez arrêté : <strong>{resumedNotionName}</strong>
+                        {t.rich('resumed', { notion: resumedNotionName, strong: (c) => <strong>{c}</strong> })}
                     </p>
                     <button onClick={() => { onRestart(); onDismissResume(); }}
                         className="text-xs font-semibold text-[#99334C] hover:underline whitespace-nowrap">
-                        Revenir au début
+                        {t('restart')}
                     </button>
-                    <button onClick={onDismissResume} aria-label="Fermer" className="p-1 text-gray-400 hover:text-gray-600">
-                        <X className="w-3.5 h-3.5" />
+                    <button onClick={onDismissResume} aria-label={t('close')} className="p-1 text-gray-400 hover:text-gray-600">
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                 </div>
             )}
@@ -72,16 +74,16 @@ const LearningPathPanel: React.FC<LearningPathPanelProps> = ({
             {toReview.length > 0 && (
                 <div className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm">
                     <p className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
-                        <RotateCcw className="w-4 h-4" /> À réviser
+                        <RotateCcw className="w-4 h-4" aria-hidden="true" /> {t('toReviewTitle')}
                     </p>
                     <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5 mb-2">
-                        Plusieurs essais sous le seuil de réussite sur ces notions : relisez-les avant de réessayer.
+                        {t('toReviewText')}
                     </p>
                     <div className="flex flex-wrap gap-2">
                         {toReview.map(n => (
                             <button key={n.id} onClick={() => onGoToNotion(n.id)}
                                 className="px-3 py-1 rounded-lg bg-white dark:bg-gray-900 border border-amber-300 dark:border-amber-700 text-xs font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-100">
-                                Revoir « {n.name} »
+                                {t('reviewNotion', { notion: n.name })}
                             </button>
                         ))}
                     </div>
@@ -90,8 +92,8 @@ const LearningPathPanel: React.FC<LearningPathPanelProps> = ({
 
             {pendingReviewCount > 0 && (
                 <p className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-700 dark:text-indigo-300">
-                    <Hourglass className="w-3.5 h-3.5" />
-                    {pendingReviewCount} exercice{pendingReviewCount > 1 ? 's' : ''} en attente de correction par l&apos;enseignant
+                    <Hourglass className="w-3.5 h-3.5" aria-hidden="true" />
+                    {t('pending', { count: pendingReviewCount })}
                 </p>
             )}
 
@@ -99,8 +101,8 @@ const LearningPathPanel: React.FC<LearningPathPanelProps> = ({
                 <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
                     <button onClick={() => setObjectivesOpen(o => !o)} aria-expanded={objectivesOpen}
                         className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                        <Target className="w-4 h-4 text-[#99334C]" />
-                        <span className="flex-1 text-left">Objectifs de cette section ({objectives.length})</span>
+                        <Target className="w-4 h-4 text-[#99334C]" aria-hidden="true" />
+                        <span className="flex-1 text-left">{t('objectivesTitle', { count: objectives.length })}</span>
                         {objectivesOpen ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
                     </button>
                     {objectivesOpen && (

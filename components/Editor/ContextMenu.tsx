@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { Edit3, Trash2, Plus, ShoppingBag, Target } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GlassPanel from '../UI/GlassPanel';
@@ -31,6 +32,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
   onClose,
   itemType = 'item'
 }) => {
+  const t = useTranslations('toc');
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -107,7 +109,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
               className="w-full px-4 py-2.5 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-[#99334C]/10 hover:text-[#99334C] flex items-center gap-3 transition-colors group"
             >
               <Target size={16} className="text-gray-400 group-hover:text-[#99334C]" />
-              <span>Objectifs d&apos;apprentissage</span>
+              <span>{t('objectives')}</span>
             </button>
           )}
 

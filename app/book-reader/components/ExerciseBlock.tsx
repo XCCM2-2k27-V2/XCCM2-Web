@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     CircleDot, CheckSquare, Type, Brain, Code2, PuzzleIcon,
     ChevronDown, ChevronUp, Check, X, Loader2, Send,
@@ -34,6 +35,7 @@ interface ExerciseBlockProps {
 const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
     exercise, submission, isSubmitting, submissionCount = 0, onSubmit
 }) => {
+    const tLp = useTranslations('learningPath.exercise');
     const [isExpanded, setIsExpanded] = useState(!submission);
     const [lastResult, setLastResult] = useState<SubmissionResult | null>(null);
 
@@ -99,7 +101,7 @@ const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
                     )}
                     {isPendingReview && (
                         <span className="flex items-center gap-1 text-xs font-bold text-indigo-600 bg-indigo-100 px-2 py-1 rounded-full">
-                            <Hourglass className="w-3 h-3" /> En attente de correction
+                            <Hourglass className="w-3 h-3" aria-hidden="true" /> {tLp('pendingBadge')}
                         </span>
                     )}
                     {hasSubmitted && !isPassed && !isPendingReview && (
@@ -140,21 +142,21 @@ const ExerciseBlock: React.FC<ExerciseBlockProps> = ({
                             </p>
                             {isPendingReview && (
                                 <p className="text-xs mt-1 opacity-80">
-                                    Votre enseignant doit valider la note. Vous la verrez ici une fois corrigée.
+                                    {tLp('pendingHint')}
                                 </p>
                             )}
                             {(lastResult?.result?.score !== null && lastResult?.result?.score !== undefined) ? (
                                 <p className="text-xs mt-1 opacity-70">
                                     Score : {lastResult.result.score}/{lastResult.result.maxPoints}
                                     {percent !== null && percent !== undefined && ` (${percent} %)`}
-                                    {passThreshold !== undefined && ` · seuil de réussite ${passThreshold} %`}
+                                    {passThreshold !== undefined && ` · ${tLp('threshold', { threshold: passThreshold })}`}
                                 </p>
                             ) : (!lastResult && submission?.score !== null && submission?.score !== undefined) && (
                                 <p className="text-xs mt-1 opacity-70">
                                     Score : {submission.score}/{submission.maxPoints ?? settings.points ?? 10}
                                     {percent !== null && percent !== undefined && ` (${percent} %)`}
-                                    {passThreshold !== undefined && ` · seuil de réussite ${passThreshold} %`}
-                                    {isRevised && ' · note révisée par l\'enseignant'}
+                                    {passThreshold !== undefined && ` · ${tLp('threshold', { threshold: passThreshold })}`}
+                                    {isRevised && ` · ${tLp('revised')}`}
                                 </p>
                             )}
                         </div>

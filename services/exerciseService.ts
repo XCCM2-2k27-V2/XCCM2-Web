@@ -322,6 +322,7 @@ class ExerciseService {
         classroom_id?: string;
         accept_ai?: boolean;
         score?: number;
+        /** Absent : l'API garde le commentaire de l'enseignant et retire un commentaire automatique. */
         feedback?: string | null;
         reason?: string;
     }): Promise<{ submission: ReviewSubmission; revision: boolean }> {
@@ -330,7 +331,10 @@ class ExerciseService {
             body: JSON.stringify(input),
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message || 'Erreur lors de la validation de la note');
+        if (!response.ok) {
+            // Le code HTTP accompagne l'erreur : 409 = copie corrigée entre-temps (autre onglet, double clic)
+            throw Object.assign(new Error(data.message || 'Erreur lors de la validation de la note'), { status: response.status });
+        }
         return data.data;
     }
 
