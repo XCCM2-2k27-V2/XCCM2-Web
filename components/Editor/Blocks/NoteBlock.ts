@@ -65,12 +65,9 @@ export const NoteBlock = Node.create({
                         return commands.insertContent({
                             type: 'noteblock',
                             attrs: { variant },
-                            content: [
-                                {
-                                    type: 'paragraph',
-                                    content: [{ type: 'text', text: 'Tapez votre note ici...' }],
-                                },
-                            ],
+                            // Le texte d'aide est un placeholder visuel (CSS), pas
+                            // du contenu : l'utilisateur peut écrire immédiatement.
+                            content: [{ type: 'paragraph' }],
                         });
                     },
             toggleNoteBlock:

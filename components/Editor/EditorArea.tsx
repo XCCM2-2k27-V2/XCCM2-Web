@@ -1,7 +1,7 @@
 "use client";
 
-import { AlignLeft, AlignCenter, AlignRight, Trash2, X, Command } from 'lucide-react';
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { AlignLeft, AlignCenter, AlignRight, Trash2, X, Command, Table2, Plus, Minus, Rows3, Columns3, Merge, SplitSquareHorizontal, Heading } from 'lucide-react';
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { SlashMenu } from './SlashMenu';
 import { FloatingToolbar } from './FloatingToolbar';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import TiptapEditor, { type ContentChangeMeta } from './TiptapEditor';
 import { uploadMediaFile, type MediaKind } from '@/services/mediaService';
 import { SocraticHighlight } from '@/extensions/SocraticExtension';
+import { isSelectedRowHeader } from '@/extensions/TableSemantics';
 import { AlertCircle, RefreshCcw } from 'lucide-react';
 
 interface EditorAreaProps {
@@ -84,6 +85,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
 
   // États pour la barre contextuelle des tableaux
   const [isInTable, setIsInTable] = useState(false);
+  const [isTableToolbarHidden, setIsTableToolbarHidden] = useState(false);
   const [tableToolbarPosition, setTableToolbarPosition] = useState({ top: 0, left: 0 });
 
   // --- États Slash Menu (/) ---
@@ -104,10 +106,20 @@ const EditorArea: React.FC<EditorAreaProps> = ({
 
   // Instance de l'éditeur Tiptap pour les commandes externes
   const [tiptapInstance, setTiptapInstance] = useState<any>(null);
+  // Incrémenté après chaque commande de tableau : force le recalcul de l'état
+  // des boutons (en-tête actif, fusion/scission possibles) sans attendre un
+  // déplacement du curseur.
+  const [tableToolbarVersion, setTableToolbarVersion] = useState(0);
 
   useEffect(() => {
     setInternalPlaceholder(placeholder);
   }, [placeholder]);
+
+  // La barre tableau se réinitialise quand on quitte le tableau : elle
+  // réapparaît à la prochaine entrée, même si l'utilisateur l'avait fermée.
+  useEffect(() => {
+    if (!isInTable) setIsTableToolbarHidden(false);
+  }, [isInTable]);
 
   // Tiptap gère sa propre synchronisation via onUpdate, 
   // on n'a plus besoin du useEffect qui injecte innerHTML
@@ -218,8 +230,22 @@ const EditorArea: React.FC<EditorAreaProps> = ({
     const chain = (tiptapInstance as any).chain().focus();
     if (typeof chain[command] !== 'function') return;
     chain[command]().run();
+    setTableToolbarVersion((version) => version + 1);
     handleTiptapUpdate(tiptapInstance.getHTML());
   };
+
+  const selectedRowIsHeader = useMemo(
+    () => (tiptapInstance ? isSelectedRowHeader(tiptapInstance.state) : false),
+    [tiptapInstance, tableToolbarVersion]
+  );
+  const canMergeCells = useMemo(
+    () => (tiptapInstance ? tiptapInstance.can().mergeCells() : false),
+    [tiptapInstance, tableToolbarVersion]
+  );
+  const canSplitCell = useMemo(
+    () => (tiptapInstance ? tiptapInstance.can().splitCell() : false),
+    [tiptapInstance, tableToolbarVersion]
+  );
 
   const handleSlashSelect = (command: any) => {
     if (!tiptapInstance) return;
@@ -459,10 +485,17 @@ const EditorArea: React.FC<EditorAreaProps> = ({
     setIsInTable(inTable);
     if (inTable) {
       const tableCoords = editor.view.coordsAtPos(selection.from);
-      setTableToolbarPosition({
-        top: Math.max(8, tableCoords.top - 52),
-        left: Math.max(16, tableCoords.left),
-      });
+      const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
+      const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+      const toolbarWidth = 400;
+      const toolbarHeight = 44;
+      const above = tableCoords.top - toolbarHeight - 8;
+      const below = tableCoords.bottom + 8;
+      const top = above >= 8
+        ? above
+        : Math.min(Math.max(8, below), Math.max(8, viewportHeight - toolbarHeight - 8));
+      const left = Math.max(8, Math.min(tableCoords.left, viewportWidth - toolbarWidth - 8));
+      setTableToolbarPosition({ top, left });
     }
 
     // Détection de sélection d'image (NodeSelection)
@@ -613,27 +646,131 @@ const EditorArea: React.FC<EditorAreaProps> = ({
           activeFormats={activeFormats}
         />
 
-        {/* Barre contextuelle Tableau */}
-        {isInTable && !readOnly && (
+        {/* Barre contextuelle Tableau : compacte, fermable, avec état actif */}
+        {isInTable && !readOnly && !isTableToolbarHidden && (
           <div
-            className="fixed bg-white shadow-xl border border-gray-200 rounded-lg p-1.5 flex flex-wrap gap-1 items-center z-50 animate-in fade-in zoom-in-95 duration-200 max-w-[420px]"
+            role="toolbar"
+            aria-label="Outils du tableau"
+            className="fixed bg-white dark:bg-gray-900 shadow-xl border border-gray-200 dark:border-gray-700 rounded-lg p-1 flex items-center gap-0.5 z-50 animate-in fade-in zoom-in-95 duration-200 w-[400px]"
             style={{
               top: tableToolbarPosition.top,
               left: tableToolbarPosition.left,
             }}
             onMouseDown={(e) => e.preventDefault()}
           >
-            <button onClick={() => applyTableCommand('addRowAfter')} className="px-2 py-1 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Ajouter une ligne en dessous">+ Ligne</button>
-            <button onClick={() => applyTableCommand('addColumnAfter')} className="px-2 py-1 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Ajouter une colonne à droite">+ Colonne</button>
-            <button onClick={() => applyTableCommand('deleteRow')} className="px-2 py-1 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Supprimer la ligne">− Ligne</button>
-            <button onClick={() => applyTableCommand('deleteColumn')} className="px-2 py-1 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Supprimer la colonne">− Colonne</button>
-            <span className="w-px h-5 bg-gray-200 mx-0.5" />
-            <button onClick={() => applyTableCommand('mergeCells')} className="px-2 py-1 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Fusionner les cellules sélectionnées">Fusionner</button>
-            <button onClick={() => applyTableCommand('splitCell')} className="px-2 py-1 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Scinder la cellule">Scinder</button>
-            <button onClick={() => applyTableCommand('toggleHeaderRow')} className="px-2 py-1 hover:bg-gray-100 rounded text-xs font-medium text-gray-700" title="Activer/désactiver la ligne d'en-tête">En-tête</button>
-            <span className="w-px h-5 bg-gray-200 mx-0.5" />
-            <button onClick={() => applyTableCommand('deleteTable')} className="px-2 py-1 hover:bg-red-50 text-red-600 rounded text-xs font-medium" title="Supprimer le tableau">Suppr. tableau</button>
+            <span className="px-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 inline-flex items-center gap-1">
+              <Table2 size={14} aria-hidden="true" />
+              Tableau
+            </span>
+            <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => applyTableCommand('addRowAfter')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200"
+              title="Ajouter une ligne en dessous"
+              aria-label="Ajouter une ligne en dessous"
+            >
+              <Rows3 size={16} aria-hidden="true" />
+              <Plus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('addColumnAfter')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200"
+              title="Ajouter une colonne à droite"
+              aria-label="Ajouter une colonne à droite"
+            >
+              <Columns3 size={16} aria-hidden="true" />
+              <Plus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('deleteRow')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Supprimer la ligne"
+              aria-label="Supprimer la ligne"
+            >
+              <Rows3 size={16} aria-hidden="true" />
+              <Minus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('deleteColumn')}
+              className="relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Supprimer la colonne"
+              aria-label="Supprimer la colonne"
+            >
+              <Columns3 size={16} aria-hidden="true" />
+              <Minus size={10} className="absolute bottom-0.5 right-0.5" aria-hidden="true" />
+            </button>
+            <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => applyTableCommand('mergeCells')}
+              disabled={!canMergeCells}
+              className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Fusionner les cellules sélectionnées"
+              aria-label="Fusionner les cellules sélectionnées"
+            >
+              <Merge size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('splitCell')}
+              disabled={!canSplitCell}
+              className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-700 dark:text-gray-200 disabled:opacity-30 disabled:pointer-events-none"
+              title="Scinder la cellule"
+              aria-label="Scinder la cellule"
+            >
+              <SplitSquareHorizontal size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTableCommand('toggleHeaderRow')}
+              aria-pressed={selectedRowIsHeader}
+              className={`p-1.5 rounded ${selectedRowIsHeader
+                ? 'bg-[#99334C]/10 text-[#99334C] dark:text-[#ff4d7d]'
+                : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+              title="Activer ou désactiver l'en-tête de la ligne sélectionnée"
+              aria-label="Activer ou désactiver l'en-tête de la ligne sélectionnée"
+            >
+              <Heading size={16} aria-hidden="true" />
+            </button>
+            <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => applyTableCommand('deleteTable')}
+              className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 rounded"
+              title="Supprimer le tableau"
+              aria-label="Supprimer le tableau"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsTableToolbarHidden(true)}
+              className="ml-auto p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-gray-500 dark:text-gray-400"
+              title="Masquer les outils du tableau"
+              aria-label="Masquer les outils du tableau"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
           </div>
+        )}
+
+        {/* Réouverture discrète de la barre tableau après fermeture */}
+        {isInTable && !readOnly && isTableToolbarHidden && (
+          <button
+            type="button"
+            onClick={() => setIsTableToolbarHidden(false)}
+            className="fixed z-50 inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700 rounded-full text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-[#99334C] hover:text-[#99334C]"
+            style={{ top: tableToolbarPosition.top, left: tableToolbarPosition.left }}
+            title="Afficher les outils du tableau"
+            aria-label="Afficher les outils du tableau"
+          >
+            <Table2 size={14} aria-hidden="true" />
+            Outils du tableau
+          </button>
         )}
 
         {/* Slash Menu (/) */}
@@ -651,7 +788,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
         {/* Toolbar Image */}
         {selectedImage && (
           <div
-            className="fixed bg-white shadow-xl border border-gray-200 rounded-lg p-2 flex flex-col gap-2 z-50 animate-in fade-in zoom-in-95 duration-200 w-[340px]"
+            className="fixed bg-white dark:bg-gray-900 shadow-xl border border-gray-200 dark:border-gray-700 rounded-lg p-2 flex flex-col gap-2 z-50 animate-in fade-in zoom-in-95 duration-200 w-[340px]"
             style={{
               top: toolbarPosition.top,
               left: toolbarPosition.left,
@@ -681,7 +818,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500" htmlFor="image-alt">
+              <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="image-alt">
                 Texte alternatif (accessibilité)
               </label>
               <input
@@ -689,7 +826,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
                 type="text"
                 value={imageAlt}
                 placeholder="Décrivez l'image pour les lecteurs d'écran"
-                className="w-full text-xs border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-[#99334C]"
+                className="w-full text-xs bg-white text-gray-900 placeholder:text-gray-500 border border-gray-300 rounded px-2 py-1 caret-[#99334C] focus:outline-none focus:border-[#99334C] focus:ring-2 focus:ring-[#99334C]/15 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-400 dark:border-gray-600"
                 onChange={(e) => setImageAlt(e.target.value)}
                 onBlur={(e) => updateImageAttribute('alt', e.target.value)}
                 onKeyDown={(e) => {
@@ -702,7 +839,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
               {!imageAlt.trim() && (
                 <span className="text-[10px] text-amber-600">Une description est recommandée pour l'accessibilité.</span>
               )}
-              <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500 mt-1" htmlFor="image-caption">
+              <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mt-1" htmlFor="image-caption">
                 Légende (optionnelle)
               </label>
               <input
@@ -710,7 +847,7 @@ const EditorArea: React.FC<EditorAreaProps> = ({
                 type="text"
                 value={imageCaption}
                 placeholder="Ex. : Schéma du cycle de l'eau"
-                className="w-full text-xs border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-[#99334C]"
+                className="w-full text-xs bg-white text-gray-900 placeholder:text-gray-500 border border-gray-300 rounded px-2 py-1 caret-[#99334C] focus:outline-none focus:border-[#99334C] focus:ring-2 focus:ring-[#99334C]/15 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-400 dark:border-gray-600"
                 onChange={(e) => setImageCaption(e.target.value)}
                 onBlur={(e) => updateImageAttribute('caption', e.target.value)}
                 onKeyDown={(e) => {

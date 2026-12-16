@@ -354,10 +354,15 @@ export function renderBlockContent(html: string): string {
         el.style.margin = '2rem 0';
         el.style.borderRadius = '0 4px 4px 0';
 
-        // Add header if missing
-        if (!el.querySelector('.note-block-header')) {
+        // Le HTML de l'éditeur contient déjà un en-tête (.note-header) : ne pas
+        // en ajouter un second, sinon le titre apparaît deux fois en aperçu.
+        const existingHeader = el.querySelector<HTMLElement>('.note-header, .note-block-header');
+        if (existingHeader) {
+            existingHeader.classList.add('note-header');
+            existingHeader.style.color = theme.color;
+        } else {
             const header = document.createElement('div');
-            header.className = 'note-block-header';
+            header.className = 'note-header';
             header.style.fontWeight = 'bold';
             header.style.color = theme.color;
             header.style.fontSize = '0.8rem';

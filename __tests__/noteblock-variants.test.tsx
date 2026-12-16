@@ -50,4 +50,23 @@ describe('NoteBlock — variantes', () => {
         expect(html).toContain('data-variant="note"');
         expect(html).toContain('Ancien encadré');
     });
+
+    it('insère un encadré vide, sans texte d’aide à effacer', async () => {
+        const mounted = mountEditor();
+        await waitFor(() => expect(mounted.getEditor()).not.toBeNull());
+
+        mounted.getEditor().chain().focus().setNoteBlock('definition').run();
+
+        const html = mounted.getEditor().getHTML();
+        expect(html).not.toContain('Tapez votre note ici');
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = html;
+        const content = wrapper.querySelector('.note-content');
+        expect(content).not.toBeNull();
+        expect(content?.textContent).toBe('');
+
+        // Le texte d'aide est un placeholder CSS sur le paragraphe vide.
+        const firstParagraph = document.querySelector('.note-content p');
+        expect(firstParagraph?.className).toContain('is-empty');
+    });
 });

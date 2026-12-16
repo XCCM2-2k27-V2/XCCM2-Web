@@ -247,7 +247,7 @@ export const SHORTCUT_CATALOG: ShortcutInfo[] = [
     { id: 'code', combos: ['cmd+e'], label: 'Code', group: 'Mise en forme' },
     { id: 'alignLeft', combos: ['cmd+shift+l'], label: 'Aligner à gauche', group: 'Mise en forme' },
     { id: 'alignCenter', combos: ['cmd+shift+e'], label: 'Centrer', group: 'Mise en forme' },
-    { id: 'alignRight', combos: ['cmd+shift+r'], label: 'Aligner à droite', group: 'Mise en forme' },
+    { id: 'alignRight', combos: ['cmd+alt+r'], label: 'Aligner à droite', group: 'Mise en forme', hint: 'Ctrl+Maj+R est réservé au navigateur' },
     { id: 'alignJustify', combos: ['cmd+shift+j'], label: 'Justifier', group: 'Mise en forme' },
     { id: 'undoText', combos: ['cmd+z'], label: 'Annuler la frappe', group: 'Mise en forme', hint: 'Dans le texte' },
     { id: 'redoText', combos: ['cmd+shift+z', 'cmd+y'], label: 'Rétablir la frappe', group: 'Mise en forme', hint: 'Dans le texte' },

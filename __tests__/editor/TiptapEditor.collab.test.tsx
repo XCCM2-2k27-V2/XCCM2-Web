@@ -107,10 +107,17 @@ vi.mock('@tiptap/extension-collaboration-cursor', () => ({
 vi.mock('@tiptap/extension-placeholder', () => ({
     default: { configure: (o: any) => ({ _mockName: 'placeholder',  _opts: o }) },
 }));
-vi.mock('@tiptap/extension-text-align', () => ({
-    // TextAlign est un export nommé (pas default) dans ce package
-    TextAlign: { configure: (o: any) => ({ _mockName: 'textAlign', _opts: o }) },
-}));
+vi.mock('@tiptap/extension-text-align', () => {
+    // TextAlign est un export nommé (pas default) dans ce package.
+    // TiptapEditor étend l'extension pour retirer Mod-Shift-r : le mock doit
+    // donc exposer extend() en plus de configure().
+    const configured = (o: any) => ({ _mockName: 'textAlign', _opts: o });
+    const TextAlign = {
+        configure: configured,
+        extend: () => ({ configure: configured }),
+    };
+    return { TextAlign, default: TextAlign };
+});
 vi.mock('@tiptap/extension-highlight', () => ({
     default: { configure: (o: any) => ({ _mockName: 'highlight', _opts: o }) },
 }));

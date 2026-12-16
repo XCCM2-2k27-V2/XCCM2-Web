@@ -56,4 +56,28 @@ describe('renderBlockContent — médias et encadrés', () => {
         expect(html).toContain('rgb(124, 58, 237)');
         expect(html).toContain('À retenir');
     });
+
+    it('ne duplique pas le titre quand l’en-tête est déjà sérialisé', () => {
+        const html = renderBlockContent(
+            '<div data-type="note-block" data-variant="definition">' +
+                '<div class="note-header"><span class="note-icon">📘</span>' +
+                '<span class="note-title">Définition</span></div>' +
+                '<div class="note-content"><p>Texte</p></div>' +
+                '</div>'
+        );
+        expect(html.match(/note-title/g)?.length).toBe(1);
+        expect(html.match(/class="note-header"/g)?.length).toBe(1);
+        expect(html).not.toContain('note-block-header');
+    });
+
+    it('reconnaît aussi l’ancien en-tête .note-block-header', () => {
+        const html = renderBlockContent(
+            '<div data-type="note-block" data-variant="exemple">' +
+                '<div class="note-block-header">💡 Exemple</div>' +
+                '<p>Cas concret</p>' +
+                '</div>'
+        );
+        expect(html.match(/note-block-header/g)?.length).toBe(1);
+        expect(html).not.toContain('class="note-header"');
+    });
 });

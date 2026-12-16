@@ -1,7 +1,7 @@
 "use client";
 
 import { useEditor, EditorContent, Extension, ReactNodeViewRenderer } from '@tiptap/react';
-import { mergeAttributes } from '@tiptap/core';
+import { mergeAttributes, type KeyboardShortcutCommand } from '@tiptap/core';
 import { ySyncPluginKey } from 'y-prosemirror';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -12,7 +12,7 @@ import { Color } from '@tiptap/extension-color';
 import { FontFamily } from '@tiptap/extension-font-family';
 import { TextAlign } from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
-import Table from '@tiptap/extension-table';
+import { SemanticTable } from '@/extensions/TableSemantics';
 import TableRow from '@tiptap/extension-table-row';
 import TableHeader from '@tiptap/extension-table-header';
 import TableCell from '@tiptap/extension-table-cell';
@@ -129,6 +129,19 @@ declare module '@tiptap/core' {
 }
 
 // Extension personnalisée pour la taille de police (ajoute un attribut au mark textStyle)
+// Alignement à droite : Ctrl+Maj+R est réservé au rechargement forcé du
+// navigateur. On expose Ctrl+Alt+R et on retire la liaison Mod-Shift-r.
+const CustomTextAlign = TextAlign.extend({
+  addKeyboardShortcuts() {
+    const shortcuts: Record<string, KeyboardShortcutCommand> = { ...(this.parent?.() ?? {}) };
+    delete shortcuts['Mod-Shift-r'];
+    return {
+      ...shortcuts,
+      'Mod-Alt-r': () => this.editor.commands.setTextAlign('right'),
+    };
+  },
+});
+
 const FontSize = Extension.create({
   name: 'fontSize',
 
@@ -250,13 +263,13 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
       CustomImage.configure({
         allowBase64: true,
       }),
-      TextAlign.configure({
+      CustomTextAlign.configure({
         types: ['heading', 'paragraph', 'noteblock', 'discoveryhint'],
         alignments: ['left', 'center', 'right', 'justify'],
         defaultAlignment: 'left',
       }),
       // Tableaux : nœud natif Tiptap (aucun bloc dédié à créer)
-      Table.configure({
+      SemanticTable.configure({
         resizable: true,
         allowTableNodeSelection: true,
       }),
@@ -266,6 +279,9 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
       Placeholder.configure({
         placeholder,
         emptyEditorClass: 'is-editor-empty',
+        emptyNodeClass: 'is-empty',
+        includeChildren: true,
+        showOnlyCurrent: false,
       }),
       NoteBlock,
       MediaBlock,
@@ -504,6 +520,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
           font-style: italic;
           text-align: center;
           color: #4b5563;
+          caret-color: #99334C;
           background: transparent;
           border: 1px dashed transparent;
           border-radius: 4px;
@@ -588,13 +605,28 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
           min-width: 0;
           padding: 0.4rem 0.6rem;
           font-size: 0.8rem;
+          color: #111827;
+          caret-color: #99334C;
           border: 1px solid #d1d5db;
           border-radius: 6px;
           background: #fff;
           outline: none;
         }
+        .embed-block-input::placeholder {
+          color: #6b7280;
+          opacity: 1;
+        }
         .embed-block-input:focus {
           border-color: #99334C;
+          box-shadow: 0 0 0 2px rgba(153, 51, 76, 0.15);
+        }
+        .dark .embed-block-input {
+          color: #f3f4f6;
+          background: #1f2937;
+          border-color: #4b5563;
+        }
+        .dark .embed-block-input::placeholder {
+          color: #9ca3af;
         }
         .embed-block-submit {
           padding: 0.4rem;
@@ -615,15 +647,38 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
           font-style: italic;
           text-align: center;
           color: #4b5563;
+          caret-color: #99334C;
           background: transparent;
           border: 1px dashed transparent;
           border-radius: 4px;
         }
+        .embed-block-caption::placeholder,
+        .media-block-caption::placeholder {
+          color: #6b7280;
+          opacity: 1;
+        }
         .embed-block-caption:hover,
-        .embed-block-caption:focus {
+        .embed-block-caption:focus,
+        .media-block-caption:hover,
+        .media-block-caption:focus {
           border-color: #d1d5db;
           background: #fff;
           outline: none;
+        }
+        .dark .embed-block-caption,
+        .dark .media-block-caption {
+          color: #e5e7eb;
+        }
+        .dark .embed-block-caption::placeholder,
+        .dark .media-block-caption::placeholder {
+          color: #9ca3af;
+        }
+        .dark .embed-block-caption:hover,
+        .dark .embed-block-caption:focus,
+        .dark .media-block-caption:hover,
+        .dark .media-block-caption:focus {
+          background: #1f2937;
+          border-color: #4b5563;
         }
 
         /* Tableaux */
@@ -699,6 +754,16 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
         }
         .note-content {
           color: #4b5563;
+        }
+        .note-content p.is-empty:first-child::before {
+          content: "Tapez votre note ici...";
+          color: #9ca3af;
+          pointer-events: none;
+          float: left;
+          height: 0;
+        }
+        .dark .note-content p.is-empty:first-child::before {
+          color: #6b7280;
         }
 
         /* Variantes d'encadré (définition, exemple, attention, à retenir) */
