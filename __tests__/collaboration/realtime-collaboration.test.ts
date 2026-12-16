@@ -213,6 +213,25 @@ describe('useSynapseSync', () => {
 
         expect(result.current.isSynced).toBe(true);
     });
+
+    it('au changement de granule, isSynced n’est jamais vrai avec le nouveau yDoc encore vide', () => {
+        // Chaque rendu compte : l'éditeur monté pendant un seul rendu recopierait le HTML
+        const renders: { yDoc: Y.Doc | null; isSynced: boolean }[] = [];
+        const { result, rerender } = renderHook((documentId: string) => {
+            const sync = useSynapseSync({ ...baseOpts, documentId });
+            renders.push({ yDoc: sync.yDoc, isSynced: sync.isSynced });
+            return sync;
+        }, { initialProps: 'notion-abc' });
+        act(() => { hp.callbacks.onSynced?.({ state: true }); });
+        const firstDoc = result.current.yDoc;
+
+        rerender('notion-def');
+        expect(result.current.yDoc).not.toBe(firstDoc);
+        expect(renders.filter(({ yDoc, isSynced }) => isSynced && yDoc !== firstDoc)).toEqual([]);
+
+        act(() => { hp.callbacks.onSynced?.({ state: true }); });
+        expect(result.current.isSynced).toBe(true);
+    });
 });
 
 // ─── 2. useRealtimeSync ───────────────────────────────────────────────────────
