@@ -22,7 +22,7 @@ import {
 } from '@/services/projectRevisionService';
 import { ActivityUser, activityService, ActivityEvent } from '@/services/activityService';
 import { DiffView } from '@/components/Editor/NotionHistoryPanel';
-import { sanitizeHtml } from '@/lib/safeHtml';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { AUTHOR_COLORS, computeAttributedDiff, AttributedDiff } from '@/lib/authorship';
 import { granuleRevisionService } from '@/services/granuleRevisionService';
 import AttributedDiffView from '@/components/Editor/AttributedDiffView';

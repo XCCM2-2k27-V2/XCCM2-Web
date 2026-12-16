@@ -23,6 +23,16 @@
 const seg = (value: string | number): string => encodeURIComponent(String(value));
 
 /** Ajoute une chaîne de requête si elle n'est pas vide (accepte « a=1 » ou « ?a=1 »). */
+/**
+ * Adresse de retour sûre (paramètre ?redirect=) : seulement un chemin interne au site.
+ * Refuse « //site », « /\site » et les adresses absolues (redirection ouverte sinon).
+ */
+export const safeRedirectPath = (value: string | null | undefined): string | null => {
+    if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
+    if (/[\u0000-\u001f\\]/.test(value)) return null;
+    return value;
+};
+
 export const withQuery = (path: string, query?: string | URLSearchParams | null): string => {
     const q = query ? String(query).replace(/^\?/, '') : '';
     return q ? `${path}?${q}` : path;
