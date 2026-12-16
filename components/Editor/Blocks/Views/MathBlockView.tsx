@@ -2,6 +2,7 @@ import { NodeViewWrapper, NodeViewProps } from '@tiptap/react';
 import React, { useState, useEffect, useRef } from 'react';
 import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { escapeHtml } from '@/lib/sanitizeHtml';
 import { Trash2 } from 'lucide-react';
 
 export const MathBlockView: React.FC<NodeViewProps> = (props) => {
@@ -49,7 +50,7 @@ export const MathBlockView: React.FC<NodeViewProps> = (props) => {
             displayMode: !inline,
         });
     } catch (e) {
-        renderedHtml = `<span class="text-red-500 underline">${localTex || '?'}</span>`;
+        renderedHtml = `<span class="text-red-500 underline">${escapeHtml(localTex || '?')}</span>`;
     }
 
     return (

@@ -19,7 +19,8 @@ export const DiagramBlockView: React.FC<NodeViewProps> = ({ node, updateAttribut
         try {
             // Dynamic import to avoid SSR issues
             const mermaid = (await import('mermaid')).default;
-            mermaid.initialize({ startOnLoad: false, theme, securityLevel: 'loose' });
+            // 'strict' : mermaid assainit le SVG (pas de script ni de clic JavaScript dans un diagramme partagé).
+            mermaid.initialize({ startOnLoad: false, theme, securityLevel: 'strict' });
             const { svg: rendered } = await mermaid.render(idRef.current, source);
             setSvg(rendered);
         } catch (e: any) {

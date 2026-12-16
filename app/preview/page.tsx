@@ -38,6 +38,8 @@ import { renderBlockContent } from '@/utils/block-renderer';
 import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useNotionMentionReading } from '@/lib/notionMentions';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
+import { PAGES } from '@/lib/routes';
 
 const MENTION_TARGET_HIGHLIGHT_MS = 1600;
 
@@ -1223,7 +1225,7 @@ const PreviewPage = () => {
                             </button>
                             <button
                                 onClick={() => {
-                                    router.push('/library');
+                                    router.push(PAGES.library);
                                 }}
                                 className="flex-1 px-4 py-2 bg-gradient-to-r from-[#99334C] to-[#DC3545] text-white rounded-lg hover:shadow-lg transition-all font-medium"
                             >
@@ -1400,7 +1402,7 @@ const PreviewPage = () => {
                                 <div
                                     className="mb-12 text-lg text-gray-600 leading-relaxed italic border-l-4 border-[#99334C]/20 pl-6"
                                     style={getStyleObject(projectData?.styles?.part?.intro)}
-                                    dangerouslySetInnerHTML={{ __html: part.part_intro }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(part.part_intro) }}
                                 />
                             )}
 
@@ -1456,7 +1458,7 @@ const PreviewPage = () => {
                                                                     className="text-gray-700 leading-relaxed prose prose-lg max-w-none [&_p]:mb-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_li]:mb-1 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-200 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_a]:text-[#99334C] [&_a]:underline hover:[&_a]:text-[#7a283d]"
                                                                     style={{ fontSize: '1.125rem', lineHeight: '1.8' }}
                                                                     onClick={handleMentionClick}
-                                                                    dangerouslySetInnerHTML={{ __html: annotateMentions(renderBlockContent(notion.notion_content)) }}
+                                                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(annotateMentions(renderBlockContent(notion.notion_content))) }}
                                                                 />
                                                             </div>
                                                         ))}

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Layers, BookOpen, Layout, MessageSquare, FileText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 
 interface MarketplaceViewerProps {
     content: string | any;
@@ -27,7 +28,7 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
         return (
             <div
                 className="prose prose-lg max-w-none text-gray-700 font-serif leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: parsedContent }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(parsedContent) }}
             />
         );
     }
@@ -107,7 +108,7 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
                                     <h5 className="font-bold text-gray-900 mb-2">{notion.notion_name}</h5>
                                     <div
                                         className="text-xs text-gray-500 line-clamp-3 prose prose-sm"
-                                        dangerouslySetInnerHTML={{ __html: notion.notion_content }}
+                                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(notion.notion_content) }}
                                     />
                                 </div>
                             ))}
@@ -126,7 +127,7 @@ export const MarketplaceViewer: React.FC<MarketplaceViewerProps> = ({ content, t
                         </div>
                         <article
                             className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm prose prose-lg max-w-none font-serif text-gray-800"
-                            dangerouslySetInnerHTML={{ __html: parsedContent.notion_content || parsedContent.content }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(parsedContent.notion_content || parsedContent.content) }}
                         />
                     </div>
                 );

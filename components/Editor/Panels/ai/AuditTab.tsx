@@ -6,6 +6,7 @@ import {
   BarChart3, CheckCircle2, ChevronDown, ChevronUp, Lightbulb, RefreshCw, Sparkles, Wand2,
 } from 'lucide-react';
 import type { SocraticData } from './types';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 
 const TYPE_LABELS: Record<string, string> = {
   part: 'Partie', chapter: 'Chapitre', paragraph: 'Paragraphe', notion: 'Notion',
@@ -118,7 +119,7 @@ export function AuditTab({ socraticData, onAudit, onApplyContent, onCreateGranul
           </h4>
           <div
             className="text-xs text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3 max-h-48 overflow-y-auto prose prose-xs dark:prose-invert shadow-sm"
-            dangerouslySetInnerHTML={{ __html: score.improvedContent }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(score.improvedContent) }}
           />
           {onApplyContent && (
             <button
