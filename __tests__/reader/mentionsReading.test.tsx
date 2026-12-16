@@ -4,7 +4,7 @@
  *
  * Lancer : npx vitest run __tests__/reader/mentionsReading.test.tsx
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { toastMock } = vi.hoisted(() => ({ toastMock: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -14,6 +14,7 @@ vi.mock('@/components/Editor/ExerciseCarousel', () => ({ default: () => null }))
 import ReaderContent from '@/app/book-reader/components/ReaderContent';
 import ClassroomReaderContent from '@/app/classrooms/[classId]/reader/components/ClassroomReaderContent';
 import type { Part } from '@/services/documentService';
+import { renderWithIntl, type TestLocale } from '@/src/test/helpers/renderWithIntl';
 
 const PILE = '64b000000000000000000001';
 const FILE = '64b000000000000000000002';
@@ -51,14 +52,14 @@ describe.each(READERS)('%s', (_name, Reader) => {
         window.scrollTo = vi.fn() as never;
     });
 
-    function read(notionId: string, { lockedIds, structure = course() }: { lockedIds?: Set<string>; structure?: Part[] } = {}) {
+    function read(notionId: string, { lockedIds, structure = course(), locale }: { lockedIds?: Set<string>; structure?: Part[]; locale?: TestLocale } = {}) {
         const notion = structure[0].chapters[0].paragraphs[0].notions.find((n) => n.notion_id === notionId)!;
         const props = {
             doc: {}, project: {}, structure, fontSize: 16, onCollect: vi.fn(), lockedIds, onNavigateToNotion: onNavigate,
             playlist: [], currentIndex: 0, currentItem: { type: 'notion', data: notion, context: { partTitle: 'Structures' } },
             isFirst: true, isLast: false, progress: 0, nextStep: vi.fn(), prevStep: vi.fn(), exercisesByNotion: {},
         };
-        return render(<Reader {...props} />);
+        return renderWithIntl(<Reader {...props} />, locale);
     }
     const openGraph = () => {
         fireEvent.click(screen.getByRole('button', { name: 'Voir le graphe des notions' }));
@@ -124,6 +125,42 @@ describe.each(READERS)('%s', (_name, Reader) => {
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(button).toHaveFocus();
+    });
+
+    it('s’affiche en anglais, pluriels et notion supprimée compris', () => {
+        read(FILE, { locale: 'en', lockedIds: new Set([ARBRE]) });
+        expect(screen.getByRole('navigation', { name: 'Mentioned by 2 notions' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'View the notion graph' }));
+        const dialog = screen.getByRole('dialog', { name: 'Notion graph' });
+        const graph = within(dialog);
+        for (const name of ['Close the graph', 'Zoom in', 'Zoom out', 'Recenter']) {
+            expect(graph.getByRole('button', { name })).toBeInTheDocument();
+        }
+        expect(graph.getByTitle('Go to “File”')).toBeInTheDocument();
+        expect(graph.getByTitle('“Arbre” will be available after the current step')).toBeInTheDocument();
+        expect(graph.getByRole('button', { name: /^Arbre ?, mentions File, Deleted notion$/ })).toBeInTheDocument();
+        expect(graph.getByText('broken mention')).toBeInTheDocument();
+        expect(dialog.textContent).not.toMatch(/mentionne|supprimée|rompue|Cliquez/);
+    });
+
+    it('déplacer le graphe bouge le calque, sans redessiner les notions', () => {
+        read(FILE);
+        const node = openGraph().getByTitle('Aller à « File »');
+        const layer = node.parentElement!;
+        const before = { layer: layer.style.transform, node: node.getAttribute('style') };
+        fireEvent.pointerDown(layer, { clientX: 10, clientY: 10 });
+        fireEvent.pointerMove(layer, { clientX: 60, clientY: 40 });
+        expect(layer.style.transform).not.toBe(before.layer);
+        expect(node.getAttribute('style')).toBe(before.node);
+    });
+
+    it('la molette zoome le graphe sans faire défiler la page', () => {
+        read(FILE);
+        const node = openGraph().getByTitle('Aller à « File »');
+        const width = parseFloat(node.style.width);
+        // fireEvent renvoie faux quand le défilement par défaut est annulé
+        expect(fireEvent.wheel(node, { deltaY: -100 })).toBe(false);
+        expect(parseFloat(node.style.width)).toBeGreaterThan(width);
     });
 
     it('ne propose pas de graphe quand aucune notion n’en mentionne une autre', () => {

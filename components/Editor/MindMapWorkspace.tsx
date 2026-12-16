@@ -535,7 +535,7 @@ export const MindMapWorkspace = forwardRef<MindMapWorkspaceHandle, MindMapWorksp
 
     // Vue graphe des mentions (retrouvée à la réouverture, comme le reste de la vue)
     const [viewMode, setViewMode] = useState<ViewMode>(initialView?.mode ?? 'tree');
-    const mentionGraph = useMemo(() => buildMentionGraph(parts), [parts]);
+    const mentionGraph = useMemo(() => buildMentionGraph(parts, 'Notion supprimée'), [parts]);
     const brokenMentionCount = mentionGraph.links.filter(l => l.broken).length;
     const visibleNodes = viewMode === 'graph' ? mentionGraph.nodes : nodes;
 

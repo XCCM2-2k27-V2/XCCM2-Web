@@ -40,14 +40,16 @@ export interface MentionGraphData { nodes: MentionNode[]; links: MentionLink[]; 
  * Graphe des mentions : chaque notion est un nœud, placé sur un cercle dans l'ordre
  * du cours ; chaque mention est une arête orientée. Une partie, un chapitre ou un
  * paragraphe n'y figure que si son introduction mentionne une notion. Une mention vers
- * une notion supprimée pointe vers un nœud « Notion supprimée ».
+ * une notion supprimée pointe vers un nœud nommé `missingLabel` (texte traduit par l'appelant).
  * Coordonnées centrées sur (0, 0) ; `radius` sert à cadrer la vue.
  *
  * `linkedNotionsOnly` (lecteurs) : seulement les notions reliées à une autre. Les introductions
  * sont écartées, car les lecteurs ne les affichent pas : un clic n'y mènerait nulle part.
  */
 export function buildMentionGraph(
-    parts: StructureLike[] | null | undefined, { linkedNotionsOnly = false }: { linkedNotionsOnly?: boolean } = {},
+    parts: StructureLike[] | null | undefined,
+    missingLabel: string,
+    { linkedNotionsOnly = false }: { linkedNotionsOnly?: boolean } = {},
 ): MentionGraphData {
     let texts: { type: GranuleType; id: string; label: string; html: string; mentioned: string[]; ctx: Pick<MentionNode, 'partTitle' | 'chapterTitle' | 'paraName'> }[] = [];
     const addText = (type: GranuleType, id: string, label: string, html: string | null | undefined, ctx: typeof texts[number]['ctx']) => {
@@ -104,7 +106,7 @@ export function buildMentionGraph(
         })),
         ...missingTargets.map((id, i) => ({
             ...baseNode, ...position(texts.length + i),
-            id, label: 'Notion supprimée', type: 'missing' as const,
+            id, label: missingLabel, type: 'missing' as const,
             editContent: null, editLevel: null, granuleId: id,
         })),
     ];

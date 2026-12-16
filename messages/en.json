@@ -871,6 +871,26 @@
         "rename": "Rename",
         "delete": "Delete"
     },
+    "reader": {
+        "mentions": {
+            "mentionedBy": "Mentioned by {count, plural, one {# notion} other {# notions}}",
+            "goTo": "Go to “{name}”",
+            "locked": "“{name}” will be available after the current step",
+            "deletedNotion": "Deleted notion",
+            "graph": {
+                "open": "View the notion graph",
+                "title": "Notion graph",
+                "help": "Click a notion to open it. Notions without links are not shown.",
+                "close": "Close the graph",
+                "legendMentions": "mentions",
+                "legendBroken": "{count, plural, one {broken mention} other {broken mentions}}",
+                "zoomIn": "Zoom in",
+                "zoomOut": "Zoom out",
+                "recenter": "Recenter",
+                "srMentions": ", mentions {names}"
+            }
+        }
+    },
     "shared": {
         "header": {
             "mainNav": "Main navigation",
