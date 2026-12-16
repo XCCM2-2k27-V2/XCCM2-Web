@@ -34,9 +34,9 @@ const hp = vi.hoisted(() => ({
 const ab = vi.hoisted(() => ({
     channelSubscribe:   vi.fn(),
     channelUnsubscribe: vi.fn(),
-    presenceSubscribe:  vi.fn(),
+    presenceSubscribe:  vi.fn<(event: string, cb: () => unknown) => void>(),
     presenceEnter:      vi.fn(),
-    presenceGet:        vi.fn(() => Promise.resolve([])),
+    presenceGet:        vi.fn(() => Promise.resolve([] as { clientId: string }[])),
     connectionOn:       vi.fn(),
     close:              vi.fn(),
 }));
@@ -276,9 +276,7 @@ describe('useRealtimeSync', () => {
         await waitFor(() => expect(ab.presenceEnter).toHaveBeenCalled());
 
         // Simuler enter de présence
-        const enterCall = ab.presenceSubscribe.mock.calls.find(
-            ([event]: [string]) => event === 'enter'
-        );
+        const enterCall = ab.presenceSubscribe.mock.calls.find(([event]) => event === 'enter');
         if (enterCall) {
             await act(async () => { await enterCall[1](); });
             expect(onPresenceChange).toHaveBeenCalledWith(2, expect.any(Array));
@@ -410,8 +408,8 @@ describe('Logique de collaboration (hasYDoc / hasValidCollaboration)', () => {
     });
 
     it('hasYDoc=false quand effectiveDoc est null/undefined', () => {
-        expect(!!(null as any)).toBe(false);
-        expect(!!(undefined as any)).toBe(false);
+        const absentDocs: unknown[] = [null, undefined];
+        absentDocs.forEach((doc) => expect(!!doc).toBe(false));
     });
 
     it('hasValidCollaboration=false si provider est null même avec yDoc', () => {
@@ -440,13 +438,15 @@ describe('Logique de collaboration (hasYDoc / hasValidCollaboration)', () => {
 
     it('content=HTTP quand pas de yDoc (mode non-collaboratif)', () => {
         const hasYDoc = false;
-        const contentProp = hasYDoc ? undefined : ('<p>HTTP</p>' || '');
+        const httpContent: string = '<p>HTTP</p>';
+        const contentProp = hasYDoc ? undefined : (httpContent || '');
         expect(contentProp).toBe('<p>HTTP</p>');
     });
 
     it('content vide string quand pas de yDoc et contenu vide', () => {
         const hasYDoc = false;
-        const contentProp = hasYDoc ? undefined : ('' || '');
+        const httpContent: string = '';
+        const contentProp = hasYDoc ? undefined : (httpContent || '');
         expect(contentProp).toBe('');
     });
 });
