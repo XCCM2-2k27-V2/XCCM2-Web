@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { vaultService } from '@/services/vaultService';
 import { projectService, Project } from '@/services/projectService';
 import { structureService, Part } from '@/services/structureService';
+import { createMentionCopier, MENTIONS_LEFT_AS_TEXT } from '@/lib/copiedMentions';
 
 export const useCollection = (docId: string | null, currentDoc: any) => {
     const [showCollectModal, setShowCollectModal] = useState(false);
@@ -104,6 +105,8 @@ export const useCollection = (docId: string | null, currentDoc: any) => {
         setIsInserting(true);
 
         const performInsertion = async () => {
+            const mentions = createMentionCopier(projectName, projectStructure);
+
             // Helper functions defined within scope to have access to projectName
             async function recurseChapter(pTitle: string, cTitle: string, chapData: any) {
                 if (!chapData.paragraphs) return;
@@ -121,11 +124,12 @@ export const useCollection = (docId: string | null, currentDoc: any) => {
                 if (!paraData.notions) return;
                 for (let k = 0; k < paraData.notions.length; k++) {
                     const notion = paraData.notions[k];
-                    await structureService.createNotion(projectName, pTitle, cTitle, paName, {
+                    const newNotion = await structureService.createNotion(projectName, pTitle, cTitle, paName, {
                         notion_name: notion.notion_name,
-                        notion_content: notion.notion_content || '',
+                        notion_content: mentions.contentToCreate(notion.notion_content),
                         notion_number: k + 1
                     });
+                    mentions.created(newNotion.notion_id, 'notion_content', notion.notion_content, notion.notion_id);
                 }
             }
 
@@ -135,8 +139,9 @@ export const useCollection = (docId: string | null, currentDoc: any) => {
                     const newPart = await structureService.createPart(projectName, {
                         part_title: collectedGranule.title,
                         part_number: nextPartNum,
-                        part_intro: collectedGranule.part_intro || ''
+                        part_intro: mentions.contentToCreate(collectedGranule.part_intro)
                     });
+                    mentions.created(newPart.part_id, 'part_intro', collectedGranule.part_intro);
 
                     if (includeChildren && collectedGranule.chapters) {
                         for (let i = 0; i < collectedGranule.chapters.length; i++) {
@@ -182,13 +187,16 @@ export const useCollection = (docId: string | null, currentDoc: any) => {
                     const paraObj = chapObj?.paragraphs?.find(p => p.para_id === parentId);
                     const nextNotionNum = (paraObj?.notions?.length || 0) + 1;
 
-                    await structureService.createNotion(projectName, partTitle, chapTitle, parentTitle, {
+                    const content = collectedGranule.content || collectedGranule.notion_content;
+                    const newNotion = await structureService.createNotion(projectName, partTitle, chapTitle, parentTitle, {
                         notion_name: collectedGranule.title,
-                        notion_content: collectedGranule.content || collectedGranule.notion_content || '',
+                        notion_content: mentions.contentToCreate(content),
                         notion_number: nextNotionNum
                     });
+                    mentions.created(newNotion.notion_id, 'notion_content', content, collectedGranule.id);
                 }
 
+                if (!await mentions.linkMentions()) toast(MENTIONS_LEFT_AS_TEXT, { icon: '⚠️' });
                 toast.success(`"${collectedGranule.title}" a été inséré avec succès !`);
             } catch (err: any) {
                 console.error("Insertion error:", err);

@@ -1,6 +1,23 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { structureService } from '@/services/structureService';
+import { granuleIdsUnder, mentionSources, type GranuleType, type MentionSource } from '@/lib/notionMentions';
+
+/** Granule de la structure, avec ses enfants, à partir de son type et de son identifiant. */
+function findGranuleInStructure(structure: any[], type: string, id: string): any | null {
+    for (const part of structure ?? []) {
+        if (type === 'part' && part.part_id === id) return part;
+        for (const chapter of part.chapters ?? []) {
+            if (type === 'chapter' && chapter.chapter_id === id) return chapter;
+            for (const paragraph of chapter.paragraphs ?? []) {
+                if (type === 'paragraph' && paragraph.para_id === id) return paragraph;
+                const notion = type === 'notion' && paragraph.notions?.find((n: any) => n.notion_id === id);
+                if (notion) return notion;
+            }
+        }
+    }
+    return null;
+}
 
 export const useEditorModals = (
     projectName: string | null,
@@ -38,12 +55,14 @@ export const useEditorModals = (
         type: string;
         id: string;
         title: string;
+        brokenMentions: MentionSource[];
     }>({
         isOpen: false,
         isDeleting: false,
         type: '',
         id: '',
-        title: ''
+        title: '',
+        brokenMentions: []
     });
 
     const handleCreatePart = () => {
@@ -275,7 +294,9 @@ export const useEditorModals = (
             isDeleting: false,
             type,
             id,
-            title
+            title,
+            // Prévenir avant de supprimer : textes dont des mentions vont être rompues
+            brokenMentions: mentionSources(structure, granuleIdsUnder(structure, type, id))
         });
     };
 
@@ -285,78 +306,42 @@ export const useEditorModals = (
             setDeleteModalConfig(prev => ({ ...prev, isDeleting: true }));
             const { type, id, title } = deleteModalConfig;
 
-            // ✅ Backup data for undo
-            let backupData: any = null;
-            let parentContext: any = {};
-
-            if (type === 'part') {
-                backupData = currentStructure.find(p => p.part_id === id);
-            } else if (type === 'chapter') {
-                const part = currentStructure.find(p => p.chapters?.some((c: any) => c.chapter_id === id));
-                if (part) {
-                    backupData = part.chapters.find((c: any) => c.chapter_id === id);
-                    parentContext = { partTitle: part.part_title };
-                }
-            } else if (type === 'paragraph') {
-                for (const part of currentStructure) {
-                    const chap = part.chapters?.find((c: any) => c.paragraphs?.some((p: any) => p.para_id === id));
-                    if (chap) {
-                        backupData = chap.paragraphs.find((p: any) => p.para_id === id);
-                        parentContext = { partTitle: part.part_title, chapterTitle: chap.chapter_title };
-                        break;
-                    }
-                }
-            } else if (type === 'notion') {
-                for (const part of currentStructure) {
-                    for (const chap of part.chapters || []) {
-                        const para = chap.paragraphs?.find((p: any) => p.notions?.some((n: any) => n.notion_id === id));
-                        if (para) {
-                            backupData = para.notions.find((n: any) => n.notion_id === id);
-                            parentContext = {
-                                partTitle: part.part_title,
-                                chapterTitle: chap.chapter_title,
-                                paraName: para.para_name
-                            };
-                            break;
-                        }
-                    }
-                }
-            }
+            // ✅ Backup data for undo : l'élément avec ses enfants et ses identifiants
+            const backupData = findGranuleInStructure(currentStructure, type, id);
 
             // ✅ UUID-based delete — immunisé aux renommages
             await structureService.deleteGranuleById(projectName, id);
 
             toast.success("Supprimé avec succès");
             setDeleteModalConfig(prev => ({ ...prev, isOpen: false }));
-            await loadProject(true);
+            const reloaded = loadProject(true);
 
-            // ✅ Track history for delete
+            // ✅ Track history for delete : avant la fin du rechargement, pour que Ctrl+Z
+            // agisse dès que la suppression est annoncée
             if (backupData) {
                 addAction?.({
                     type: 'delete',
                     description: `Supprimer ${type} "${title}"`,
+                    // Restauration à l'identique (identifiants, enfants, position) :
+                    // les mentions qui visaient l'élément redeviennent valides.
                     undo: async () => {
-                        if (type === 'part') {
-                            await structureService.createPart(projectName, backupData);
-                        } else if (type === 'chapter') {
-                            await structureService.createChapter(projectName, parentContext.partTitle, backupData);
-                        } else if (type === 'paragraph') {
-                            await structureService.createParagraph(projectName, parentContext.partTitle, parentContext.chapterTitle, backupData);
-                        } else if (type === 'notion') {
-                            await structureService.createNotion(projectName, parentContext.partTitle, parentContext.chapterTitle, parentContext.paraName, backupData);
+                        try {
+                            await structureService.restoreGranuleById(projectName, type as GranuleType, backupData);
+                        } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Échec de l'annulation");
+                            throw err;
                         }
+                        // Relire en dernier : le rechargement de la suppression peut être encore en cours
+                        await reloaded;
                         await loadProject(true);
                     },
                     redo: async () => {
-                        // Re-delete uses slug-based fallback (since ID might change after undo recreate)
-                        if (type === 'part') await structureService.deletePart(projectName, title);
-                        else if (type === 'chapter') await structureService.deleteChapter(projectName, parentContext.partTitle, title);
-                        else if (type === 'paragraph') await structureService.deleteParagraph(projectName, parentContext.partTitle, parentContext.chapterTitle, title);
-                        else if (type === 'notion') await structureService.deleteNotion(projectName, parentContext.partTitle, parentContext.chapterTitle, parentContext.paraName, title);
+                        await structureService.deleteGranuleById(projectName, id);
                         await loadProject(true);
                     }
                 });
             }
+            await reloaded;
 
         } catch (err: any) {
             toast.error("Échec de la suppression");
