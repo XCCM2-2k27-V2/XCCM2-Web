@@ -96,6 +96,10 @@ describe('catalogue', () => {
     expect(Object.keys(map).sort()).toEqual(['cmd+shift+z', 'cmd+y']);
     expect(shortcutLabel('save')).toBe('Ctrl+S');
   });
+
+  it('n’annonce pas Ctrl+Maj+R (rechargement forcé du navigateur)', () => {
+    expect(SHORTCUT_CATALOG.flatMap(s => s.combos)).not.toContain('cmd+shift+r');
+  });
 });
 
 describe('useGlobalKeyboardShortcuts', () => {

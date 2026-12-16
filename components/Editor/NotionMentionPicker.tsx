@@ -1,8 +1,8 @@
 /**
  * NotionMentionPicker
- * A searchable modal that appears when the author types /refnotion in the editor.
- * It fetches all notions of the current project, lets the author pick one,
- * and inserts a <a data-type="notion-mention"> anchor into the TipTap content.
+ * Fenêtre de recherche d'une notion du projet, ouverte par la saisie de « @ »
+ * dans le texte ou par la commande « / Référencer une notion ».
+ * Elle ne fait que choisir : l'insertion du nœud NotionMention revient à l'hôte (onSelect).
  */
 "use client";
 
@@ -17,6 +17,9 @@ interface FlatNotion {
     chapter_title: string;
     part_title: string;
 }
+
+const titleId = 'notion-mention-picker-title';
+const listId = 'notion-mention-picker-list';
 
 interface NotionMentionPickerProps {
     isOpen: boolean;
@@ -87,6 +90,9 @@ export const NotionMentionPicker: React.FC<NotionMentionPickerProps> = ({
                     {/* Panel */}
                     <div className="fixed inset-0 flex items-start justify-center pt-20 z-[1101] pointer-events-none">
                         <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby={titleId}
                             initial={{ opacity: 0, scale: 0.95, y: -20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.95, y: -20 }}
@@ -98,11 +104,12 @@ export const NotionMentionPicker: React.FC<NotionMentionPickerProps> = ({
                                     <Link className="w-4 h-4 text-[#99334C]" />
                                 </div>
                                 <div className="flex-1">
-                                    <h3 className="text-sm font-bold text-gray-800 dark:text-white">Lier une Notion</h3>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400">Les lecteurs seront redirigés vers cette notion au clic</p>
+                                    <h3 id={titleId} className="text-sm font-bold text-gray-800 dark:text-white">Mentionner une notion</h3>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">Les lecteurs pourront ouvrir cette notion d’un clic</p>
                                 </div>
                                 <button
                                     onClick={onClose}
+                                    aria-label="Fermer"
                                     className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                                 >
                                     <X size={16} />
@@ -116,6 +123,9 @@ export const NotionMentionPicker: React.FC<NotionMentionPickerProps> = ({
                                     ref={inputRef}
                                     type="text"
                                     placeholder="Chercher une notion..."
+                                    aria-label="Chercher une notion"
+                                    aria-controls={listId}
+                                    aria-activedescendant={filtered[selectedIndex] ? `notion-option-${filtered[selectedIndex].notion_id}` : undefined}
                                     className="w-full bg-transparent border-none focus:outline-none text-gray-800 dark:text-white text-sm"
                                     value={query}
                                     onChange={e => setQuery(e.target.value)}
@@ -123,15 +133,23 @@ export const NotionMentionPicker: React.FC<NotionMentionPickerProps> = ({
                             </div>
 
                             {/* List */}
-                            <div className="max-h-72 overflow-y-auto custom-scrollbar py-2">
-                                {filtered.length === 0 ? (
+                            <div id={listId} role="listbox" aria-label="Notions du projet" className="max-h-72 overflow-y-auto custom-scrollbar py-2">
+                                {notions.length === 0 ? (
                                     <div className="p-6 text-center text-gray-400 text-sm">
-                                        Aucune notion trouvée pour "{query}"
+                                        Aucune autre notion dans ce projet pour l’instant
+                                    </div>
+                                ) : filtered.length === 0 ? (
+                                    <div className="p-6 text-center text-gray-400 text-sm">
+                                        Aucune notion trouvée pour « {query} »
                                     </div>
                                 ) : (
                                     filtered.map((notion, index) => (
                                         <button
                                             key={notion.notion_id}
+                                            id={`notion-option-${notion.notion_id}`}
+                                            role="option"
+                                            aria-selected={index === selectedIndex}
+                                            tabIndex={-1}
                                             onClick={() => { onSelect(notion); onClose(); }}
                                             onMouseEnter={() => setSelectedIndex(index)}
                                             className={`w-full px-4 py-3 flex items-start gap-3 text-left transition-all border-l-2 ${index === selectedIndex
@@ -161,7 +179,7 @@ export const NotionMentionPicker: React.FC<NotionMentionPickerProps> = ({
                                     <span><kbd className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 px-1 rounded shadow-sm">↑↓</kbd> Naviguer</span>
                                     <span><kbd className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 px-1 rounded shadow-sm">⏎</kbd> Insérer</span>
                                 </div>
-                                <span>ESC pour fermer</span>
+                                <span>Échap pour fermer · raccourci : tapez @ dans le texte</span>
                             </div>
                         </motion.div>
                     </div>

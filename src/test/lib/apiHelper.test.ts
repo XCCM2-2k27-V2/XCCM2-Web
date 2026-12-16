@@ -28,7 +28,7 @@ describe("getAuthToken", () => {
 
 describe("getAuthHeaders", () => {
     it("retourne Content-Type json sans token", () => {
-        const headers = getAuthHeaders();
+        const headers = getAuthHeaders() as Record<string, string>;
         expect(headers["Content-Type"]).toBe("application/json");
         expect(headers["Authorization"]).toBeUndefined();
     });

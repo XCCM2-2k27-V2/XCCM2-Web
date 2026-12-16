@@ -247,13 +247,15 @@ export const SHORTCUT_CATALOG: ShortcutInfo[] = [
     { id: 'code', combos: ['cmd+e'], label: 'Code', group: 'Mise en forme' },
     { id: 'alignLeft', combos: ['cmd+shift+l'], label: 'Aligner à gauche', group: 'Mise en forme' },
     { id: 'alignCenter', combos: ['cmd+shift+e'], label: 'Centrer', group: 'Mise en forme' },
-    { id: 'alignRight', combos: ['cmd+shift+r'], label: 'Aligner à droite', group: 'Mise en forme' },
+    { id: 'alignRight', combos: ['cmd+alt+r'], label: 'Aligner à droite', group: 'Mise en forme', hint: 'Ctrl+Maj+R est réservé au navigateur' },
     { id: 'alignJustify', combos: ['cmd+shift+j'], label: 'Justifier', group: 'Mise en forme' },
     { id: 'undoText', combos: ['cmd+z'], label: 'Annuler la frappe', group: 'Mise en forme', hint: 'Dans le texte' },
     { id: 'redoText', combos: ['cmd+shift+z', 'cmd+y'], label: 'Rétablir la frappe', group: 'Mise en forme', hint: 'Dans le texte' },
 
     // Blocs (TipTap)
     { id: 'slash', combos: ['/'], label: 'Insérer un bloc (image, tableau, formule…)', group: 'Blocs', hint: 'En début de ligne' },
+    { id: 'mention', combos: ['@'], label: 'Mentionner une notion', group: 'Blocs', hint: 'En début de mot' },
+    { id: 'openMention', combos: ['cmd+enter'], label: 'Ouvrir la notion mentionnée', group: 'Blocs', hint: 'Mention sélectionnée, ou Ctrl+clic' },
     { id: 'heading1', combos: ['cmd+alt+1'], label: 'Titre 1', group: 'Blocs' },
     { id: 'heading2', combos: ['cmd+alt+2'], label: 'Titre 2', group: 'Blocs' },
     { id: 'heading3', combos: ['cmd+alt+3'], label: 'Titre 3', group: 'Blocs' },
