@@ -16,7 +16,8 @@ vi.mock('@/services/exerciseService', () => ({
     exerciseService: { getExercises: vi.fn().mockResolvedValue([]) },
 }));
 
-import { MindMapWorkspace, buildMentionGraph, type MindMapViewState, type MindMapWorkspaceProps } from '@/components/Editor/MindMapWorkspace';
+import { buildMentionGraph } from '@/lib/mentionGraph';
+import { MindMapWorkspace, type MindMapViewState, type MindMapWorkspaceProps } from '@/components/Editor/MindMapWorkspace';
 
 const ID_A = '64b000000000000000000001';
 const ID_B = '64b000000000000000000002';
@@ -130,6 +131,19 @@ describe('buildMentionGraph', () => {
         const many = Array.from({ length: 30 }, (_, i) =>
             notion(`64b0000000000000000001${String(i).padStart(2, '0')}`, `N${i}`, '', i));
         expect(buildMentionGraph(courseWith(...many)).radius).toBeGreaterThan(220);
+    });
+
+    it('pour les lecteurs, ne garde que les notions reliées, sans les introductions', () => {
+        const [part] = courseWith(
+            notion(ID_A, 'Alpha', `<p>${mention(ID_B)}</p>`, 1),
+            notion(ID_B, 'Bêta', '<p>b</p>', 2),
+            notion(ID_C, 'Gamma', '<p>citée par une introduction seulement</p>', 3),
+        );
+        const { nodes, links } = buildMentionGraph(
+            [{ ...part, part_intro: `<p>${mention(ID_C)}</p>` }], { linkedNotionsOnly: true },
+        );
+        expect(nodes.map(n => n.id)).toEqual([ID_A, ID_B]);
+        expect(links.map(l => l.id)).toEqual([`${ID_A}->${ID_B}`]);
     });
 
     it('accepte un cours vide ou incomplet', () => {

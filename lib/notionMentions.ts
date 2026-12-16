@@ -31,7 +31,7 @@ export type MentionTargetState =
 export type MentionResolver = (notionId: string) => MentionTargetState;
 
 /** Forme minimale d'une structure de cours (lecteurs, aperçu, éditeur). */
-interface StructureLike {
+export interface StructureLike {
     part_id?: string;
     part_title?: string;
     part_intro?: string | null;
@@ -264,9 +264,9 @@ interface UseNotionMentionReadingOptions {
 }
 
 /**
- * Lecture des mentions dans un lecteur : HTML annoté et gestionnaire de clic à poser
+ * Lecture des mentions dans un lecteur : HTML annoté, gestionnaire de clic à poser
  * sur le conteneur du contenu (délégation d'événement ; l'activation au clavier d'un
- * lien produit aussi un clic).
+ * lien produit aussi un clic), et `openNotion` pour les rétroliens et le graphe.
  */
 export function useNotionMentionReading({ structure, lockedIds, onNavigate }: UseNotionMentionReadingOptions) {
     const resolve = useMemo(
@@ -276,11 +276,8 @@ export function useNotionMentionReading({ structure, lockedIds, onNavigate }: Us
 
     const annotate = useCallback((html: string | null | undefined) => annotateNotionMentions(html, resolve), [resolve]);
 
-    const handleContentClick = useCallback((event: ReactMouseEvent<HTMLElement>) => {
-        const notionId = mentionedNotionIdAt(event.target);
-        if (!notionId) return;
-        event.preventDefault();
-
+    /** Ouvre une notion du cours, ou explique pourquoi c'est impossible. Renvoie vrai si elle s'ouvre. */
+    const openNotion = useCallback((notionId: string): boolean => {
         const state = resolve(notionId);
         if (state.status === 'broken') {
             toast.error('Cette notion a été supprimée du cours.');
@@ -288,8 +285,17 @@ export function useNotionMentionReading({ structure, lockedIds, onNavigate }: Us
             toast(`« ${state.name} » sera accessible une fois l’étape en cours validée.`, { icon: '🔒' });
         } else {
             onNavigate?.(notionId);
+            return true;
         }
+        return false;
     }, [resolve, onNavigate]);
 
-    return { annotate, handleContentClick };
+    const handleContentClick = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+        const notionId = mentionedNotionIdAt(event.target);
+        if (!notionId) return;
+        event.preventDefault();
+        openNotion(notionId);
+    }, [openNotion]);
+
+    return { annotate, handleContentClick, openNotion };
 }

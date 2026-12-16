@@ -7,6 +7,8 @@ import { Exercise, Submission, SubmissionResult } from '@/services/exerciseServi
 import { useLinearNavigation } from '@/app/book-reader/hooks/useLinearNavigation';
 import ExerciseCarousel from '@/components/Editor/ExerciseCarousel';
 import { useNotionMentionReading } from '@/lib/notionMentions';
+import NotionBacklinks from '@/components/Reader/NotionBacklinks';
+import MentionGraph from '@/components/Reader/MentionGraph';
 
 const NO_LOCKED_IDS: Set<string> = new Set(); // jamais modifié
 
@@ -50,7 +52,7 @@ const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
         onNavigateToNotion?.(notionId);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }, [onNavigateToNotion]);
-    const { annotate, handleContentClick } = useNotionMentionReading({
+    const { annotate, handleContentClick, openNotion } = useNotionMentionReading({
         structure, lockedIds, onNavigate: navigateToNotion,
     });
     const notionHtml = useMemo(
@@ -122,6 +124,8 @@ const ClassroomReaderContent: React.FC<ClassroomReaderContentProps> = ({
                                     onClick={handleContentClick}
                                     dangerouslySetInnerHTML={{ __html: notionHtml }}
                                 />
+                                <NotionBacklinks structure={structure} notionId={currentItem.data.notion_id} lockedIds={lockedIds} onOpen={openNotion} />
+                                <MentionGraph structure={structure} notionId={currentItem.data.notion_id} lockedIds={lockedIds} onOpen={openNotion} />
                             </div>
                         )}
 
