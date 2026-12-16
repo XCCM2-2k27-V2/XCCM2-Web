@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { flushSync } from 'react-dom';
 import toast from 'react-hot-toast';
 import { structureService, type Part } from '@/services/structureService';
 import { hasSubstantialHtml, isEmptyEditorHtml, lookupDbHtmlForContext } from '@/lib/editorContentUtils';
@@ -193,15 +194,12 @@ export function useEditorPersistence(o: Options) {
   };
 
   /**
-   * Enregistre le granule courant. Renvoie false si le texte n'a pas pu être
-   * enregistré (hors ligne, erreur) : l'appelant ne doit alors pas le quitter.
+   * Un envoi à la fois : attend celui en cours avant de lancer le suivant. Deux envois
+   * croisés pourraient sinon laisser le texte le plus ancien en base.
    */
-  const handleSave = async (modeOrIsAuto?: SaveMode | boolean | unknown): Promise<boolean> => {
-    const mode = toSaveMode(modeOrIsAuto);
-    // Un envoi à la fois : attendre celui en cours, puis enregistrer ce qui a changé depuis
+  const enqueue = async (send: () => Promise<boolean>): Promise<boolean> => {
     while (inFlightRef.current) await inFlightRef.current;
-    if (mode === 'auto' && !latest.current.hasUnsavedChanges) return true;
-    const pending = runSave(mode);
+    const pending = send();
     inFlightRef.current = pending;
     try {
       return await pending;
@@ -211,12 +209,24 @@ export function useEditorPersistence(o: Options) {
   };
 
   /**
+   * Enregistre le granule courant. Renvoie false si le texte n'a pas pu être
+   * enregistré (hors ligne, erreur) : l'appelant ne doit alors pas le quitter.
+   */
+  const handleSave = async (modeOrIsAuto?: SaveMode | boolean | unknown): Promise<boolean> => {
+    const mode = toSaveMode(modeOrIsAuto);
+    // Après l'attente, n'enregistrer que s'il reste quelque chose à enregistrer
+    return enqueue(async () => (mode === 'auto' && !latest.current.hasUnsavedChanges) || runSave(mode));
+  };
+
+  /**
    * Enregistre le contenu d'un granule modifié ailleurs que dans l'éditeur
    * (carte mentale). Si ce granule est ouvert, le texte est aussi appliqué au
    * document collaboratif en direct, comme une restauration de version :
    * sinon l'ancien CRDT reviendrait et écraserait le nouveau texte.
    */
-  const saveGranuleHtml = async (targetId: string, html: string): Promise<boolean> => {
+  const saveGranuleHtml = (targetId: string, html: string) => enqueue(() => writeGranuleHtml(targetId, html));
+
+  const writeGranuleHtml = async (targetId: string, html: string): Promise<boolean> => {
     const cur = latest.current;
     if (!cur.projectName || cur.readOnly) return false;
     const type = GRANULE_TYPES.find((t) => resolveGranuleById(cur.structure, t, targetId, ''));
@@ -233,7 +243,8 @@ export function useEditorPersistence(o: Options) {
     }
     markSavedNow();
     const now = latest.current;
-    if (granuleId(now.currentContext) === targetId) {
+    const isOpen = granuleId(now.currentContext) === targetId;
+    if (isOpen) {
       // Granule ouvert : écrire dans l'éditeur (donc dans Yjs) sans le recréer.
       // Une recréation renverrait l'ancien CRDT au serveur.
       let appliedLive = false;
@@ -247,10 +258,16 @@ export function useEditorPersistence(o: Options) {
         }
       }
       if (!appliedLive) now.remountEditor?.();
-      now.setEditorContent(html);
-      now.setHasUnsavedChanges(false);
     }
-    now.setStructure((prev) => withGranuleContent(prev, type, targetId, html));
+    // État à jour avant de rendre la main : si l'appelant change de granule aussitôt,
+    // l'enregistrement d'avant navigation renverrait sinon l'ancien texte de l'éditeur.
+    flushSync(() => {
+      if (isOpen) {
+        now.setEditorContent(html);
+        now.setHasUnsavedChanges(false);
+      }
+      now.setStructure((prev) => withGranuleContent(prev, type, targetId, html));
+    });
     toast.success('Contenu enregistré');
     now.onSaved?.();
     return true;

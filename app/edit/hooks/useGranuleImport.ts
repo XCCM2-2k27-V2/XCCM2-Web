@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { structureService, type Part } from '@/services/structureService';
 import { vaultService } from '@/services/vaultService';
 import { marketplaceService } from '@/services/marketplaceService';
+import { createMentionCopier, MENTIONS_LEFT_AS_TEXT } from '@/lib/copiedMentions';
 import type { EditorContext } from './useEditorState';
 import { resolveGranuleByTitles, type ResolvedGranule } from '../lib/granuleLookup';
 import type { SelectOptions } from './useGranuleNavigation';
@@ -149,16 +150,20 @@ export function useGranuleImport(o: Options) {
         try { data = JSON.parse(granule.previewContent); } catch { /* contenu HTML simple */ }
       }
 
+      const mentions = createMentionCopier(projectName, structure);
+
       const createNotions = async (pTitle: string, cTitle: string, paName: string, paraData: any) => {
         const notions = paraData.notions || paraData.children || [];
         for (let k = 0; k < notions.length; k++) {
           const notion = notions[k];
           const notionName = notion.notion_name || notion.content;
-          await structureService.createNotion(projectName, pTitle, cTitle, paName, {
+          const content = notion.notion_content || notion.previewContent || '';
+          const newNotion = await structureService.createNotion(projectName, pTitle, cTitle, paName, {
             notion_name: notionName,
-            notion_content: notion.notion_content || notion.previewContent || '',
+            notion_content: mentions.contentToCreate(content),
             notion_number: k + 1,
           });
+          mentions.created(newNotion.notion_id, 'notion_content', content, notion.notion_id);
           trackFirstNotion(pTitle, cTitle, paName, notionName);
         }
       };
@@ -178,11 +183,13 @@ export function useGranuleImport(o: Options) {
         drop.partTitle || currentContext?.partTitle || structure[structure.length - 1]?.part_title || structure[0]?.part_title || 'Partie 1';
 
       if (granule.type === 'part') {
+        const intro = data.part_intro || data.introduction || '';
         const newPart = await structureService.createPart(projectName, {
           part_title: data.part_title || data.content,
           part_number: structure.length + 1,
-          part_intro: data.part_intro || data.introduction || '',
+          part_intro: mentions.contentToCreate(intro),
         });
+        mentions.created(newPart.part_id, 'part_intro', intro);
         o.setPulsingId(newPart.part_id);
         const chapters = data.chapters || data.children || [];
         for (let i = 0; i < chapters.length; i++) {
@@ -239,17 +246,21 @@ export function useGranuleImport(o: Options) {
         const parentPara = paraObj.para_name;
 
         const notionName = data.notion_name || data.content || 'Nouvelle Notion';
-        await structureService.createNotion(projectName, parentPart, parentChapter, parentPara, {
+        const content = data.notion_content || data.previewContent || '';
+        const newNotion = await structureService.createNotion(projectName, parentPart, parentChapter, parentPara, {
           notion_name: notionName,
-          notion_content: data.notion_content || data.previewContent || '',
+          notion_content: mentions.contentToCreate(content),
           notion_number: (paraObj?.notions?.length || 0) + 1,
         });
+        mentions.created(newNotion.notion_id, 'notion_content', content, data.notion_id);
         trackFirstNotion(parentPart, parentChapter, parentPara, notionName);
       }
 
+      const allLinked = await mentions.linkMentions();
       const updatedStructure = await o.loadProject(true);
       o.setPendingGranule(null);
       toast.success('Importation réussie !', { id: toastId });
+      if (!allLinked) toast(MENTIONS_LEFT_AS_TEXT, { icon: '⚠️' });
       setTimeout(() => o.setPulsingId(null), 1000);
 
       // Ouvrir la première notion importée

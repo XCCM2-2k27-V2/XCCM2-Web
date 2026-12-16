@@ -22,6 +22,60 @@ const adminRoutes = ['/admin'];
 // Routes accessibles uniquement quand NON authentifié
 const authRoutes = ['/login', '/register'];
 
+/**
+ * Contenus externes admis (bloc « Contenu externe »).
+ * Surchargeable via NEXT_PUBLIC_ALLOWED_EMBED_ORIGINS.
+ */
+const DEFAULT_ALLOWED_EMBED_ORIGINS = [
+  'https://www.youtube-nocookie.com',
+  'https://www.youtube.com',
+  'https://player.vimeo.com',
+  'https://www.dailymotion.com',
+  'https://geo.dailymotion.com',
+  'https://www.loom.com',
+  'https://docs.google.com',
+];
+
+function splitOrigins(raw: string | undefined, fallback: string[] = []): string[] {
+  if (!raw) return fallback;
+  const values = raw.split(',').map((value) => value.trim()).filter(Boolean);
+  return values.length > 0 ? values : fallback;
+}
+
+/**
+ * CSP ciblée : on ne restreint que les cadres et les médias.
+ * Les autres directives restent libres pour ne pas casser l'application.
+ */
+function buildEmbedCsp(): string {
+  const frameSrc = [
+    "'self'",
+    ...splitOrigins(process.env.NEXT_PUBLIC_ALLOWED_EMBED_ORIGINS, DEFAULT_ALLOWED_EMBED_ORIGINS),
+  ];
+
+  const mediaSrc = ["'self'", 'blob:', 'data:'];
+  const storageOrigins = [
+    process.env.NEXT_PUBLIC_MEDIA_ORIGINS,
+    process.env.NEXT_PUBLIC_MINIO_PUBLIC_URL,
+    process.env.MINIO_PUBLIC_URL,
+    process.env.SUPABASE_URL,
+  ]
+    .flatMap((value) => splitOrigins(value))
+    .filter(Boolean);
+  mediaSrc.push(...storageOrigins);
+  mediaSrc.push('https://*.supabase.co');
+
+  return [
+    `frame-src ${frameSrc.join(' ')}`,
+    `media-src ${mediaSrc.join(' ')}`,
+    "object-src 'none'",
+  ].join('; ');
+}
+
+function applyEmbedCsp(response: NextResponse): NextResponse {
+  response.headers.set('Content-Security-Policy', buildEmbedCsp());
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get('auth_token')?.value;
@@ -42,9 +96,9 @@ export async function middleware(request: NextRequest) {
         path: '/',
         maxAge: 60 * 60 * 8, // 8h session
       });
-      return response;
+      return applyEmbedCsp(response);
     }
-    return NextResponse.next();
+    return applyEmbedCsp(NextResponse.next());
   }
 
   const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
@@ -98,18 +152,20 @@ export async function middleware(request: NextRequest) {
 
       console.log(`✅ Token valide - UserID: ${userId}, Role: ${userRole}`);
 
-      return NextResponse.next({
-        request: {
-          headers: requestHeaders,
-        },
-      });
+      return applyEmbedCsp(
+        NextResponse.next({
+          request: {
+            headers: requestHeaders,
+          },
+        })
+      );
 
     } catch (error) {
       console.error('❌ Token invalide:', error);
 
       const response = isProtectedRoute
         ? NextResponse.redirect(new URL('/login', request.url))
-        : NextResponse.next();
+        : applyEmbedCsp(NextResponse.next());
 
       // Supprimer le cookie corrompu
       response.cookies.delete('auth_token');
@@ -117,7 +173,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return applyEmbedCsp(NextResponse.next());
 }
 
 export const config = {

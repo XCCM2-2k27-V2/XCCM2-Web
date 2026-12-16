@@ -14,6 +14,7 @@ import { useEditorCommands } from '@/hooks/useEditorCommands';
 import { useKeyboardShortcuts, shortcutsFromCatalog } from '@/hooks/useKeyboardShortcuts';
 import { useSocraticAnalysis } from '@/hooks/useSocraticAnalysis';
 import { useEditorHistory } from '@/hooks/useEditorHistory';
+import { useNotionMentions } from '@/hooks/useNotionMentions';
 import { useEditorSyncStatus } from '@/hooks/useCollaborativeEditor';
 import { useEditorState, useRestoreEditorPosition, type GranuleType } from './hooks/useEditorState';
 import { useEditorModals } from './hooks/useEditorModals';
@@ -38,6 +39,7 @@ import { NotionHistoryPanel } from '@/components/Editor/NotionHistoryPanel';
 import EditorHeader from './components/EditorHeader';
 import EditorSidebar from './components/EditorSidebar';
 import BlameBadge from './components/BlameBadge';
+import NotionBacklinks from './components/NotionBacklinks';
 import CreationModals from './components/Modals/CreationModals';
 import DeleteModal from './components/Modals/DeleteModal';
 import EditorSkeletonView from './components/EditorSkeletonView';
@@ -100,7 +102,6 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const [exerciseRefreshKey, setExerciseRefreshKey] = useState(0);
   const [showShareOverlay, setShowShareOverlay] = useState(false);
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
-  const [isNotionPickerOpen, setIsNotionPickerOpen] = useState(false);
   const [showMarketplaceModal, setShowMarketplaceModal] = useState(false);
   const [marketplaceGranule, setMarketplaceGranule] = useState<{ type: string; title: string; content?: string } | null>(null);
   const [blameMap, setBlameMap] = useState<BlameMap>({});
@@ -116,6 +117,12 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const sidebar = useSidebarResize(320);
 
   const allNotions = useMemo(() => flattenNotions(structure), [structure]);
+  const mentions = useNotionMentions({
+    editor: tiptapEditor,
+    notions: allNotions,
+    currentNotionId: currentContext?.notion?.notion_id,
+    onOpen: (id) => selectFromToc('notion', id),
+  });
 
   const refreshBlame = useCallback(() => {
     if (!projectName || guestMode) return;
@@ -435,18 +442,12 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
       )}
       <div className="flex-1 flex overflow-hidden">
 
-        {/* Renvoi vers une notion (commande /refnotion) */}
+        {/* Sélecteur de mention de notion (menu « / » ou saisie de « @ ») */}
         <NotionMentionPicker
-          isOpen={isNotionPickerOpen}
-          onClose={() => setIsNotionPickerOpen(false)}
-          notions={allNotions}
-          onSelect={(notion) => {
-            if (!tiptapEditor) return;
-            tiptapEditor.chain().focus().insertContent(
-              `<a data-type="notion-mention" data-reference-id="${notion.notion_id}" href="#${notion.notion_id}" class="notion-mention-link">${notion.notion_name}</a>`,
-            ).run();
-            setIsNotionPickerOpen(false);
-          }}
+          isOpen={mentions.isOpen}
+          onClose={mentions.close}
+          notions={mentions.mentionable}
+          onSelect={mentions.insert}
         />
 
         {/* 1. Table des matières */}
@@ -607,8 +608,11 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 currentContext={currentContext}
                 saveError={saveError}
                 onRetrySave={() => handleSave('manual')}
-                onRefNotion={() => setIsNotionPickerOpen(true)}
+                onRefNotion={mentions.openFromMenu}
               />
+              {notionId && (
+                <NotionBacklinks structure={structure} notionId={notionId} onOpen={selectFromToc} />
+              )}
             </div>
           </main>
         </div>
