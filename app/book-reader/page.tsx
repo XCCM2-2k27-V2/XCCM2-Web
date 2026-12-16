@@ -10,6 +10,7 @@ import { useCollection } from './hooks/useCollection';
 import { useExerciseProgress } from './hooks/useExerciseProgress';
 import { useLinearNavigation } from './hooks/useLinearNavigation';
 import { useResumePosition } from './hooks/useResumePosition';
+import LearningPathPanel from './components/LearningPathPanel';
 
 // Components
 import ReaderHeader from './components/ReaderHeader';
@@ -71,7 +72,7 @@ const BookReaderPageContent = () => {
     const {
         exercises, submissions, submittingId,
         totalExercises, completedExercises, attemptedExercises, progressPercentage,
-        lockedIds,
+        lockedIds, pathProgress, pendingReviewCount,
         submitAnswer, getExercisesForGranule, getLatestSubmission, getSubmissionCount
     } = useExerciseProgress({
         projectId: data?.project?.pr_id,
@@ -99,7 +100,7 @@ const BookReaderPageContent = () => {
     const nav = useLinearNavigation(data?.structure || [], exercisesByNotion);
 
     // Parcours étudiant (P6) : hors classe, la position de lecture est gardée dans le navigateur
-    useResumePosition({
+    const { resumedNotionName, dismissResume } = useResumePosition({
         classId,
         docId,
         playlist: nav.playlist,
@@ -265,6 +266,21 @@ const BookReaderPageContent = () => {
                         nextStep={nav.nextStep}
                         prevStep={nav.prevStep}
                         exercisesByNotion={exercisesByNotion}
+                        learningPathSlot={
+                            <LearningPathPanel
+                                structure={data.structure}
+                                currentNotionId={
+                                    nav.currentItem?.type === 'notion' ? nav.currentItem.data.notion_id
+                                        : nav.currentItem?.type === 'exercises' ? nav.currentItem.notionId : null
+                                }
+                                progress={pathProgress}
+                                pendingReviewCount={pendingReviewCount}
+                                resumedNotionName={resumedNotionName}
+                                onDismissResume={dismissResume}
+                                onRestart={() => nav.goTo(0)}
+                                onGoToNotion={(id) => nav.goToId(id, 'notion')}
+                            />
+                        }
                     />
 
                     <StudentAIPanel

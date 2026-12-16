@@ -22,6 +22,7 @@ import { useResumePosition } from "@/app/book-reader/hooks/useResumePosition";
 import LearningPathPanel from "@/app/book-reader/components/LearningPathPanel";
 import ObjectivesDialog from "@/components/Editor/ObjectivesDialog";
 import SubmissionReview from "@/components/Classroom/SubmissionReview";
+import ObjectivesBadge from "@/app/book-reader/components/ObjectivesBadge";
 
 const notion = (id: string, name: string) => ({ notion_id: id, notion_name: name, notion_content: "", notion_number: 1 });
 const structure: any[] = [{
@@ -149,5 +150,18 @@ describe("correction des copies (enseignant)", () => {
         fireEvent.change(screen.getByLabelText("Note :"), { target: { value: "12" } });
         fireEvent.click(screen.getByText("Enregistrer la note"));
         expect(mockReview).not.toHaveBeenCalled();
+    });
+});
+
+
+describe("objectifs dans le sommaire des lecteurs", () => {
+    it("affiche le nombre d'objectifs et leurs libellés pour les lecteurs d'écran", () => {
+        render(<ObjectivesBadge objectives={[{ id: "o1", label: "Connaître la capitale" }, { id: "o2", label: "Lire une carte" }]} />);
+        expect(screen.getByLabelText("2 objectifs : Connaître la capitale ; Lire une carte")).toHaveTextContent("2");
+    });
+
+    it("n'affiche rien sans objectif", () => {
+        const { container } = render(<ObjectivesBadge objectives={[]} />);
+        expect(container).toBeEmptyDOMElement();
     });
 });

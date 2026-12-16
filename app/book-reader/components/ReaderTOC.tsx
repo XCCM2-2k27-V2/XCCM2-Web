@@ -5,6 +5,7 @@ import {
     List, ChevronDown, ChevronRight, User, FileText, Calendar, Eye, Download, Play
 } from 'lucide-react';
 import { Part, Chapter, Paragraph, Notion } from '@/services/documentService';
+import ObjectivesBadge from '@/app/book-reader/components/ObjectivesBadge';
 import { Lock } from 'lucide-react';
 
 interface ReaderTOCProps {
@@ -65,6 +66,7 @@ const ReaderTOC: React.FC<ReaderTOCProps> = ({
                                 <div className="flex items-center">
                                     <span className="text-xs opacity-60 mr-2 whitespace-nowrap">Part {partIndex + 1}</span>
                                     <span className="line-clamp-1">{part.part_title}</span>
+                                    <ObjectivesBadge objectives={part.objectives} />
                                 </div>
                                 {lockedIds.has(part.part_id) && <Lock className="w-3.5 h-3.5 ml-2" />}
                             </div>
@@ -93,6 +95,7 @@ const ReaderTOC: React.FC<ReaderTOCProps> = ({
                                                     } ${lockedIds.has(chapter.chapter_id) ? 'opacity-50' : ''}`}
                                             >
                                                 <span className="line-clamp-1">{chapter.chapter_title}</span>
+                                                <ObjectivesBadge objectives={chapter.objectives} />
                                                 {lockedIds.has(chapter.chapter_id) && <Lock className="w-3 h-3 ml-2 opacity-60" />}
                                             </div>
                                         </div>
