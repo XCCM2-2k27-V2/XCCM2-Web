@@ -25,11 +25,30 @@ export const DiagramBlock = Node.create({
     },
 
     parseHTML() {
-        return [{ tag: 'div[data-type="diagram-block"]' }];
+        return [
+            {
+                tag: 'div[data-type="diagram-block"]',
+                getAttrs: (element) => {
+                    const el = element as HTMLElement;
+                    return {
+                        code: el.getAttribute('data-code') || '',
+                        theme: el.getAttribute('data-theme') || 'default',
+                    };
+                },
+            },
+        ];
     },
 
-    renderHTML({ HTMLAttributes }) {
-        return ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'diagram-block' })];
+    renderHTML({ node, HTMLAttributes }) {
+        const { code, theme } = node.attrs;
+        return [
+            'div',
+            mergeAttributes(HTMLAttributes, {
+                'data-type': 'diagram-block',
+                'data-code': code,
+                'data-theme': theme,
+            }),
+        ];
     },
 
     addNodeView() {

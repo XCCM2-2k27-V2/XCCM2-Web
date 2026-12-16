@@ -3,6 +3,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, X, Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface ConfirmationModalProps {
@@ -23,11 +24,12 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     onConfirm,
     title,
     message,
-    confirmText = "Confirmer",
-    cancelText = "Annuler",
+    confirmText,
+    cancelText,
     isLoading = false,
     variant = 'danger'
 }) => {
+    const tc = useTranslations('common');
     const trapRef = useFocusTrap(isOpen);
 
     const getVariantStyles = () => {
@@ -85,7 +87,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                             <h3 id="confirm-modal-title" className="text-lg font-bold text-gray-900">{title}</h3>
                             <button
                                 onClick={onClose}
-                                aria-label="Fermer"
+                                aria-label={tc('close')}
                                 className="p-1 hover:bg-gray-100 rounded-full transition-colors"
                             >
                                 <X className="w-5 h-5 text-gray-400" aria-hidden="true" />
@@ -111,7 +113,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                                 disabled={isLoading}
                                 className="flex-1 px-4 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-all disabled:opacity-50"
                             >
-                                {cancelText}
+                                {cancelText ?? tc('cancel')}
                             </button>
                             <button
                                 onClick={onConfirm}
@@ -121,7 +123,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                                 {isLoading ? (
                                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                                 ) : (
-                                    confirmText
+                                    confirmText ?? tc('confirm')
                                 )}
                             </button>
                         </div>

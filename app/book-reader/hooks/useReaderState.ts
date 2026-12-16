@@ -1,3 +1,4 @@
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { documentService, DocumentWithStructure } from '@/services/documentService';
@@ -25,7 +26,7 @@ export const useReaderState = (docId: string | null) => {
     const recordView = useCallback(async () => {
         if (!docId) return;
         try {
-            await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/documents/${docId}/view`, {
+            await fetch(apiUrl(API_ROUTES.documents.view(docId)), {
                 method: 'POST',
                 headers: getAuthHeaders()
             });

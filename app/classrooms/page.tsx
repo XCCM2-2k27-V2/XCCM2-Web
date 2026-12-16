@@ -1,4 +1,5 @@
 "use client";
+import { PAGES } from '@/lib/routes';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     GraduationCap, Plus, Users, BookOpen, Copy, Check,
@@ -6,11 +7,13 @@ import {
     KeyRound, ArrowRight, Sparkles
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 import { classroomService, Classroom, EnrolledClassroom } from '@/services/classroomService';
 import { TactileButton } from '@/components/UI/TactileButton';
 import GlassPanel from '@/components/UI/GlassPanel';
 import { Skeleton } from '@/components/UI/Skeleton';
+import Dialog from '@/components/UI/Dialog';
 import toast from 'react-hot-toast';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { classroomTour } from '@/data/tours/classroom.tour';
@@ -23,6 +26,8 @@ const CreateClassroomModal = ({
     onClose,
     onCreated
 }: { isOpen: boolean; onClose: () => void; onCreated: (c: Classroom) => void }) => {
+    const t = useTranslations('classroom.list');
+    const tc = useTranslations('common');
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -30,19 +35,19 @@ const CreateClassroomModal = ({
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!name.trim() || name.trim().length < 3) {
-            toast.error("Le nom doit contenir au moins 3 caractères");
+            toast.error(t('nameTooShort'));
             return;
         }
         setIsSubmitting(true);
         try {
             const classroom = await classroomService.createClassroom(name, description || undefined);
-            toast.success("Classe créée avec succès !");
+            toast.success(t('created'));
             onCreated(classroom);
             setName('');
             setDescription('');
             onClose();
         } catch (err: any) {
-            toast.error(err.message || "Erreur lors de la création");
+            toast.error(err.message || t('createFailed'));
         } finally {
             setIsSubmitting(false);
         }
@@ -51,81 +56,73 @@ const CreateClassroomModal = ({
     if (!isOpen) return null;
 
     return (
-        <AnimatePresence>
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-                onClick={onClose}
-            >
-                <motion.div
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.9, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                    className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-lg w-full p-8"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <div className="flex items-center gap-3 mb-6">
-                        <div className="w-12 h-12 bg-[#99334C]/10 rounded-xl flex items-center justify-center">
-                            <School className="w-6 h-6 text-[#99334C]" />
-                        </div>
-                        <div>
-                            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Créer une classe</h2>
-                            <p className="text-sm text-gray-500">Un code d&apos;invitation sera généré automatiquement</p>
-                        </div>
-                    </div>
+        <Dialog
+            titleId="create-classroom-title"
+            onClose={onClose}
+            closeOnBackdropClick
+            backdropClassName="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+            className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-lg w-full p-8"
+        >
+            <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-[#99334C]/10 rounded-xl flex items-center justify-center">
+                    <School className="w-6 h-6 text-[#99334C]" aria-hidden="true" />
+                </div>
+                <div>
+                    <h2 id="create-classroom-title" className="text-xl font-bold text-gray-900 dark:text-white">{t('createTitle')}</h2>
+                    <p className="text-sm text-gray-500">{t('createSubtitle')}</p>
+                </div>
+            </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                                Nom de la classe *
-                            </label>
-                            <input
-                                type="text"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="Ex: Informatique L2 - 2026"
-                                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C] transition-all text-sm"
-                                autoFocus
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                                Description (optionnel)
-                            </label>
-                            <textarea
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                placeholder="Décrivez brièvement cette classe..."
-                                rows={3}
-                                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C] transition-all text-sm resize-none"
-                            />
-                        </div>
-                        <div className="flex items-center gap-3 pt-2">
-                            <TactileButton
-                                type="button"
-                                variant="secondary"
-                                onClick={onClose}
-                                className="flex-1"
-                            >
-                                Annuler
-                            </TactileButton>
-                            <TactileButton
-                                type="submit"
-                                variant="primary"
-                                isLoading={isSubmitting}
-                                leftIcon={<Plus className="w-4 h-4" />}
-                                className="flex-1"
-                            >
-                                Créer la classe
-                            </TactileButton>
-                        </div>
-                    </form>
-                </motion.div>
-            </motion.div>
-        </AnimatePresence>
+            <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                    <label htmlFor="create-classroom-name" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        {t('nameLabel')}
+                    </label>
+                    <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        id="create-classroom-name"
+                        aria-required="true"
+                        placeholder={t('namePlaceholder')}
+                        className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C] transition-all text-sm"
+                        autoFocus
+                    />
+                </div>
+                <div>
+                    <label htmlFor="create-classroom-description" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        {t('descriptionLabel')}
+                    </label>
+                    <textarea
+                        id="create-classroom-description"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder={t('descriptionPlaceholder')}
+                        rows={3}
+                        className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C] transition-all text-sm resize-none"
+                    />
+                </div>
+                <div className="flex items-center gap-3 pt-2">
+                    <TactileButton
+                        type="button"
+                        variant="secondary"
+                        onClick={onClose}
+                        className="flex-1"
+                    >
+                        {tc('cancel')}
+                    </TactileButton>
+                    <TactileButton
+                        type="submit"
+                        variant="primary"
+                        isLoading={isSubmitting}
+                        leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                        className="flex-1"
+                    >
+                        {t('createSubmit')}
+                    </TactileButton>
+                </div>
+            </form>
+        </Dialog>
     );
 };
 
@@ -137,6 +134,8 @@ const JoinClassroomModal = ({
     onClose,
     onJoined
 }: { isOpen: boolean; onClose: () => void; onJoined: () => void }) => {
+    const t = useTranslations('classroom.list');
+    const tc = useTranslations('common');
     const [code, setCode] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -146,12 +145,12 @@ const JoinClassroomModal = ({
         setIsSubmitting(true);
         try {
             await classroomService.joinClassroom(code.trim().toUpperCase());
-            toast.success("Vous avez rejoint la classe !");
+            toast.success(t('joined'));
             onJoined();
             setCode('');
             onClose();
         } catch (err: any) {
-            toast.error(err.message || "Code invalide ou erreur");
+            toast.error(err.message || t('joinFailed'));
         } finally {
             setIsSubmitting(false);
         }
@@ -160,70 +159,60 @@ const JoinClassroomModal = ({
     if (!isOpen) return null;
 
     return (
-        <AnimatePresence>
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-                onClick={onClose}
-            >
-                <motion.div
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.9, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                    className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-lg w-full p-8"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <div className="flex items-center gap-3 mb-6">
-                        <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/20 rounded-xl flex items-center justify-center">
-                            <KeyRound className="w-6 h-6 text-blue-600" />
-                        </div>
-                        <div>
-                            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Rejoindre une classe</h2>
-                            <p className="text-sm text-gray-500">Entrez le code d&apos;invitation donné par votre professeur</p>
-                        </div>
-                    </div>
+        <Dialog
+            titleId="join-classroom-title"
+            onClose={onClose}
+            closeOnBackdropClick
+            backdropClassName="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+            className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-lg w-full p-8"
+        >
+            <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/20 rounded-xl flex items-center justify-center">
+                    <KeyRound className="w-6 h-6 text-blue-600" aria-hidden="true" />
+                </div>
+                <div>
+                    <h2 id="join-classroom-title" className="text-xl font-bold text-gray-900 dark:text-white">{t('joinTitle')}</h2>
+                    <p className="text-sm text-gray-500">{t('joinSubtitle')}</p>
+                </div>
+            </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                                Code d&apos;invitation
-                            </label>
-                            <input
-                                type="text"
-                                value={code}
-                                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                                placeholder="Ex: AB12CD"
-                                maxLength={10}
-                                className="w-full px-4 py-4 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white focus:border-[#99334C] focus:ring-0 transition-all text-center text-2xl font-mono font-bold tracking-[0.3em] uppercase"
-                                autoFocus
-                            />
-                        </div>
-                        <div className="flex items-center gap-3 pt-2">
-                            <TactileButton
-                                type="button"
-                                variant="secondary"
-                                onClick={onClose}
-                                className="flex-1"
-                            >
-                                Annuler
-                            </TactileButton>
-                            <TactileButton
-                                type="submit"
-                                variant="primary"
-                                isLoading={isSubmitting}
-                                leftIcon={<ArrowRight className="w-4 h-4" />}
-                                className="flex-1"
-                            >
-                                Rejoindre
-                            </TactileButton>
-                        </div>
-                    </form>
-                </motion.div>
-            </motion.div>
-        </AnimatePresence>
+            <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                    <label htmlFor="join-classroom-code" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        {t('codeLabel')}
+                    </label>
+                    <input
+                        type="text"
+                        value={code}
+                        onChange={(e) => setCode(e.target.value.toUpperCase())}
+                        id="join-classroom-code"
+                        placeholder={t('codePlaceholder')}
+                        maxLength={10}
+                        className="w-full px-4 py-4 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white focus:border-[#99334C] focus:ring-0 transition-all text-center text-2xl font-mono font-bold tracking-[0.3em] uppercase"
+                        autoFocus
+                    />
+                </div>
+                <div className="flex items-center gap-3 pt-2">
+                    <TactileButton
+                        type="button"
+                        variant="secondary"
+                        onClick={onClose}
+                        className="flex-1"
+                    >
+                        {tc('cancel')}
+                    </TactileButton>
+                    <TactileButton
+                        type="submit"
+                        variant="primary"
+                        isLoading={isSubmitting}
+                        leftIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
+                        className="flex-1"
+                    >
+                        {t('joinSubmit')}
+                    </TactileButton>
+                </div>
+            </form>
+        </Dialog>
     );
 };
 
@@ -231,6 +220,7 @@ const JoinClassroomModal = ({
 // CLASSROOM CARD (TEACHER VIEW)
 // ─────────────────────────────────────────────────────────
 const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joinCodeId?: string }) => {
+    const t = useTranslations('classroom.list');
     const router = useRouter();
     const [copied, setCopied] = useState(false);
 
@@ -238,7 +228,7 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
         e.stopPropagation();
         navigator.clipboard.writeText(classroom.join_code);
         setCopied(true);
-        toast.success("Code copié !");
+        toast.success(t('codeCopied'));
         setTimeout(() => setCopied(false), 2000);
     };
 
@@ -247,7 +237,7 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
-            onClick={() => router.push(`/classrooms/${classroom.id}`)}
+            onClick={() => router.push(PAGES.classroom(classroom.id))}
             className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-lg hover:shadow-xl transition-all cursor-pointer group overflow-hidden"
         >
             {/* Top accent bar */}
@@ -257,14 +247,20 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
                 <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-12 bg-[#99334C]/10 rounded-xl flex items-center justify-center group-hover:bg-[#99334C] group-hover:text-white transition-colors">
-                            <GraduationCap className="w-6 h-6 text-[#99334C] group-hover:text-white transition-colors" />
+                            <GraduationCap className="w-6 h-6 text-[#99334C] group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <div>
                             <h3 className="font-bold text-gray-900 dark:text-white group-hover:text-[#99334C] transition-colors text-lg">
-                                {classroom.name}
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); router.push(PAGES.classroom(classroom.id)); }}
+                                    className="text-left focus:outline-none focus-visible:underline"
+                                >
+                                    {classroom.name}
+                                </button>
                             </h3>
                             <span className="text-xs text-[#99334C] font-semibold bg-[#99334C]/10 px-2 py-0.5 rounded-full">
-                                Professeur
+                                {t('roleTeacher')}
                             </span>
                         </div>
                     </div>
@@ -279,12 +275,12 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
                 <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-800">
                     <div className="flex items-center gap-4 text-sm text-gray-500">
                         <span className="flex items-center gap-1.5">
-                            <Users className="w-4 h-4" />
-                            {classroom._count?.enrollments || 0} élèves
+                            <Users className="w-4 h-4" aria-hidden="true" />
+                            {t('studentsCount', { count: classroom._count?.enrollments || 0 })}
                         </span>
                         <span className="flex items-center gap-1.5">
-                            <BookOpen className="w-4 h-4" />
-                            {classroom._count?.projects || 0} cours
+                            <BookOpen className="w-4 h-4" aria-hidden="true" />
+                            {t('coursesCount', { count: classroom._count?.projects || 0 })}
                         </span>
                     </div>
 
@@ -293,9 +289,10 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
                         id={joinCodeId}
                         onClick={handleCopyCode}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 rounded-lg text-xs font-mono font-bold text-gray-600 dark:text-gray-300 hover:bg-[#99334C]/10 hover:text-[#99334C] transition-all"
-                        title="Copier le code"
+                        title={t('copyCode')}
+                        aria-label={t('copyCodeLabel', { code: classroom.join_code })}
                     >
-                        {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copied ? <Check className="w-3.5 h-3.5 text-green-500" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                         {classroom.join_code}
                     </button>
                 </div>
@@ -308,6 +305,7 @@ const TeacherClassCard = ({ classroom, joinCodeId }: { classroom: Classroom; joi
 // CLASSROOM CARD (STUDENT VIEW)
 // ─────────────────────────────────────────────────────────
 const StudentClassCard = ({ classroom }: { classroom: EnrolledClassroom }) => {
+    const t = useTranslations('classroom.list');
     const router = useRouter();
 
     return (
@@ -315,7 +313,7 @@ const StudentClassCard = ({ classroom }: { classroom: EnrolledClassroom }) => {
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
-            onClick={() => router.push(`/classrooms/${classroom.id}`)}
+            onClick={() => router.push(PAGES.classroom(classroom.id))}
             className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-lg hover:shadow-xl transition-all cursor-pointer group overflow-hidden"
         >
             {/* Top accent bar (blue for student) */}
@@ -325,14 +323,20 @@ const StudentClassCard = ({ classroom }: { classroom: EnrolledClassroom }) => {
                 <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/20 rounded-xl flex items-center justify-center group-hover:bg-blue-500 transition-colors">
-                            <BookOpen className="w-6 h-6 text-blue-600 group-hover:text-white transition-colors" />
+                            <BookOpen className="w-6 h-6 text-blue-600 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <div>
                             <h3 className="font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors text-lg">
-                                {classroom.name}
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); router.push(PAGES.classroom(classroom.id)); }}
+                                    className="text-left focus:outline-none focus-visible:underline"
+                                >
+                                    {classroom.name}
+                                </button>
                             </h3>
                             <span className="text-xs text-blue-600 font-semibold bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-full">
-                                Étudiant
+                                {t('roleStudent')}
                             </span>
                         </div>
                     </div>
@@ -355,9 +359,9 @@ const StudentClassCard = ({ classroom }: { classroom: EnrolledClassroom }) => {
                     )}
                     <div className="flex items-center gap-1.5">
                         <span className="text-xs text-gray-400">
-                            {classroom._count?.projects || 0} cours
+                            {t('coursesCount', { count: classroom._count?.projects || 0 })}
                         </span>
-                        <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition-colors" />
+                        <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition-colors" aria-hidden="true" />
                     </div>
                 </div>
             </div>
@@ -369,6 +373,7 @@ const StudentClassCard = ({ classroom }: { classroom: EnrolledClassroom }) => {
 // MAIN PAGE
 // ─────────────────────────────────────────────────────────
 const ClassroomsPage = () => {
+    const t = useTranslations('classroom.list');
     const [teaching, setTeaching] = useState<Classroom[]>([]);
     const [enrolled, setEnrolled] = useState<EnrolledClassroom[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -428,7 +433,7 @@ const ClassroomsPage = () => {
                         transition={{ duration: 0.5 }}
                     >
                         <h1 className="text-5xl md:text-6xl font-bold mb-4">
-                            Mes Classes
+                            {t('title')}
                         </h1>
                         <div className="flex justify-center mb-6">
                             <div className="h-1 w-32 bg-white/50 rounded-full relative">
@@ -436,7 +441,7 @@ const ClassroomsPage = () => {
                             </div>
                         </div>
                         <p className="text-xl text-white/90 max-w-3xl mx-auto leading-relaxed mb-8">
-                            Gérez vos classes, invitez des étudiants et suivez leur progression
+                            {t('subtitle')}
                         </p>
                     </motion.div>
 
@@ -450,32 +455,32 @@ const ClassroomsPage = () => {
                             id="create-classroom-btn"
                             variant="secondary"
                             size="lg"
-                            leftIcon={<Plus className="w-5 h-5" />}
+                            leftIcon={<Plus className="w-5 h-5" aria-hidden="true" />}
                             onClick={() => setShowCreateModal(true)}
                             className="!bg-white !text-[#99334C] hover:!bg-white/90 font-bold shadow-lg"
                         >
-                            Créer une classe
+                            {t('createButton')}
                         </TactileButton>
                         <TactileButton
                             variant="ghost"
                             size="lg"
-                            leftIcon={<KeyRound className="w-5 h-5" />}
+                            leftIcon={<KeyRound className="w-5 h-5" aria-hidden="true" />}
                             onClick={() => setShowJoinModal(true)}
                             className="!text-white !border-white/30 border hover:!bg-white/10 font-bold"
                         >
-                            Rejoindre avec un code
+                            {t('joinWithCode')}
                         </TactileButton>
                     </motion.div>
 
                     {/* Stats pills */}
                     <div className="flex items-center justify-center gap-4 text-sm mt-8 text-white/80">
                         <div className="flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full backdrop-blur-sm">
-                            <GraduationCap className="w-5 h-5" />
-                            <span>{teaching.length} classes enseignées</span>
+                            <GraduationCap className="w-5 h-5" aria-hidden="true" />
+                            <span>{t('teachingCount', { count: teaching.length })}</span>
                         </div>
                         <div className="flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full backdrop-blur-sm">
-                            <BookOpen className="w-5 h-5" />
-                            <span>{enrolled.length} classes suivies</span>
+                            <BookOpen className="w-5 h-5" aria-hidden="true" />
+                            <span>{t('enrolledCount', { count: enrolled.length })}</span>
                         </div>
                     </div>
                 </div>
@@ -485,10 +490,11 @@ const ClassroomsPage = () => {
             <section className="py-6 px-6 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm sticky top-0 z-40">
                 <div className="max-w-7xl mx-auto">
                     <div className="relative max-w-md w-full">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" aria-hidden="true" />
                         <input
                             type="text"
-                            placeholder="Rechercher une classe..."
+                            placeholder={t('searchPlaceholder')}
+                            aria-label={t('searchLabel')}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full pl-12 pr-4 py-3 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C] transition-all"
@@ -501,7 +507,8 @@ const ClassroomsPage = () => {
             <section className="py-12 px-6">
                 <div className="max-w-7xl mx-auto">
                     {isLoading ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" role="status" aria-busy="true">
+                            <span className="sr-only">{t('loading')}</span>
                             {[...Array(6)].map((_, i) => (
                                 <div key={i} className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
                                     <div className="h-2 bg-gray-200 dark:bg-gray-700" />
@@ -520,9 +527,9 @@ const ClassroomsPage = () => {
                             ))}
                         </div>
                     ) : error ? (
-                        <div className="flex flex-col items-center justify-center h-64 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800 rounded-xl">
-                            <AlertCircle className="w-12 h-12 text-red-500 mb-4" />
-                            <h3 className="text-xl font-bold text-red-800 dark:text-red-300">Erreur de chargement</h3>
+                        <div role="alert" className="flex flex-col items-center justify-center h-64 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800 rounded-xl">
+                            <AlertCircle className="w-12 h-12 text-red-500 mb-4" aria-hidden="true" />
+                            <h3 className="text-xl font-bold text-red-800 dark:text-red-300">{t('loadError')}</h3>
                             <p className="text-red-600 dark:text-red-400">{error}</p>
                         </div>
                     ) : (teaching.length === 0 && enrolled.length === 0) ? (
@@ -533,30 +540,30 @@ const ClassroomsPage = () => {
                             className="text-center py-20"
                         >
                             <div className="w-24 h-24 bg-[#99334C]/10 rounded-full flex items-center justify-center mx-auto mb-6">
-                                <Sparkles className="w-12 h-12 text-[#99334C]" />
+                                <Sparkles className="w-12 h-12 text-[#99334C]" aria-hidden="true" />
                             </div>
                             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-                                Bienvenue dans l&apos;espace Classes !
+                                {t('emptyTitle')}
                             </h2>
                             <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto mb-8">
-                                Créez votre première classe en tant que professeur, ou rejoignez une classe existante avec un code d&apos;invitation.
+                                {t('emptyText')}
                             </p>
                             <div className="flex flex-wrap items-center justify-center gap-4">
                                 <TactileButton
                                     variant="primary"
                                     size="lg"
-                                    leftIcon={<Plus className="w-5 h-5" />}
+                                    leftIcon={<Plus className="w-5 h-5" aria-hidden="true" />}
                                     onClick={() => setShowCreateModal(true)}
                                 >
-                                    Créer ma première classe
+                                    {t('createFirst')}
                                 </TactileButton>
                                 <TactileButton
                                     variant="secondary"
                                     size="lg"
-                                    leftIcon={<KeyRound className="w-5 h-5" />}
+                                    leftIcon={<KeyRound className="w-5 h-5" aria-hidden="true" />}
                                     onClick={() => setShowJoinModal(true)}
                                 >
-                                    J&apos;ai un code
+                                    {t('haveCode')}
                                 </TactileButton>
                             </div>
                         </motion.div>
@@ -566,9 +573,9 @@ const ClassroomsPage = () => {
                             {filteredTeaching.length > 0 && (
                                 <div>
                                     <div className="flex items-center gap-3 mb-6">
-                                        <GraduationCap className="w-7 h-7 text-[#99334C]" />
+                                        <GraduationCap className="w-7 h-7 text-[#99334C]" aria-hidden="true" />
                                         <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-                                            Classes que j&apos;enseigne
+                                            {t('teachingTitle')}
                                         </h2>
                                         <span className="px-3 py-1 bg-[#99334C]/10 text-[#99334C] text-sm font-bold rounded-full">
                                             {filteredTeaching.length}
@@ -586,9 +593,9 @@ const ClassroomsPage = () => {
                             {filteredEnrolled.length > 0 && (
                                 <div>
                                     <div className="flex items-center gap-3 mb-6">
-                                        <BookOpen className="w-7 h-7 text-blue-600" />
+                                        <BookOpen className="w-7 h-7 text-blue-600" aria-hidden="true" />
                                         <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-                                            Classes que je suis
+                                            {t('enrolledTitle')}
                                         </h2>
                                         <span className="px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 text-sm font-bold rounded-full">
                                             {filteredEnrolled.length}

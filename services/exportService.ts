@@ -1,7 +1,7 @@
 // services/exportService.ts
 import { ApiError, getFriendlyErrorMessage, toApiError } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 
 /** imscc : paquet Common Cartridge pour Moodle (module 9). */
 export type ExportFormat = 'pdf' | 'docx' | 'imscc';
@@ -47,7 +47,7 @@ class ExportService {
     let response: Response;
     try {
       response = await fetch(
-        `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/export?${params.toString()}`,
+        apiUrl(withQuery(API_ROUTES.projects.export(projectName), params)),
         { method: 'GET', headers: { Authorization: `Bearer ${token}` } }
       );
     } catch (error) {

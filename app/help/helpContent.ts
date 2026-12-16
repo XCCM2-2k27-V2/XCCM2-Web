@@ -483,160 +483,464 @@ const en: HelpContentMap = {
   documentation: {
     intro: {
       title: 'What is XCCM 2?',
-      content: `XCCM 2 helps you build structured courses, collaborate with co-authors, and share them with learners — on the platform or from Moodle.
+      content: `XCCM 2 helps you build structured courses, collaborate with other authors, and share them with your learners — on the platform itself or from Moodle.
 
-You can:
-• Organize a course into Parts, Chapters, Paragraphs, and Notions
+With XCCM 2, you can:
+• Design a course in Parts, Chapters, Paragraphs and Notions
 • Write in a rich text editor (formatting, images, formulas)
-• Work with others on the same project at the same time
-• Use the AI assistant to draft content or guide learners
+• Work with several people at the same time on the same project
+• Get help from the AI assistant to write content or guide learners
 • Run classes (announcements, assignments, exercises)
-• Publish to the library or reuse content from the marketplace
-• Open the editor from a Moodle activity without leaving your course
+• Publish content to the library or reuse it through the marketplace
+• Open the editor from a Moodle activity, without leaving your course
 
-Projects are your authoring space. Classes, the library, and Moodle are how you deliver content to learners.`,
+Your projects remain your authoring space. Classes, the library and Moodle are how you deliver the content to learners.`,
     },
     demarrage: {
       title: 'Getting started',
       content: `1. Create your account
-Click “Sign up”, enter your email, name, and password. Then use “Sign in”.
+Click “Register”, enter your email, your name and a password, then confirm. You can then sign in with “Login”.
 
 2. Create a project
-After signing in, open your project list. Click “New project”, give it a clear name, and open it.
+Once signed in, you land on the list of your projects. Click “New project”, give it a clear name (for example the course title), then open it.
 
-3. Build the outline
-On the left, use the table of contents to add Parts, Chapters, Paragraphs, and Notions. Select a notion to write in the center.
+3. Build the course outline
+On the left, the table of contents lets you add Parts, then Chapters, Paragraphs and Notions. Click a notion to write in the central area.
 
-4. Use the right-hand tools
-Import files, marketplace, vault, AI assistant, comments, exercises, project settings, and a tutorial.
+4. Explore the right-hand panel
+It contains file import, the marketplace, your vault, the AI assistant, comments, exercises, project settings and a tutorial.
 
-5. Save and review
-Use “Save”. “Preview” shows the reader view. “Share” invites co-authors.
+5. Save and check the result
+Use the “Save” button (or the keyboard shortcut shown in the editor). “Preview” shows what readers will see. “Share” invites co-authors.
 
-Tip: a short guided tour appears the first time you open the editor.`,
+Tip: the first time, a short guided tour introduces the editor.`,
     },
     fonctionnalites: {
       title: 'What XCCM 2 offers',
-      content: `Course editor — four-level outline, rich formatting, Zen mode, PDF/Word import, undo/redo for structure.
+      content: `Course editor
+• Four-level outline: Part, Chapter, Paragraph, Notion
+• Text formatting, lists, images, formulas
+• Zen mode to write without distractions
+• Document import (PDF, Word), automatically split into a course outline
+• Undo / redo for changes to the structure
 
-Teamwork — email invites, live presence, comments, live updates.
+Teamwork
+• Invite co-authors by email
+• See who is online at the same time as you
+• Comments on the project
+• Changes visible live
 
-AI assistant — writing help in the editor; guiding questions for learners (Socratic style).
+AI assistant
+• Help with writing and rephrasing in the editor
+• For learners: guiding questions (Socratic method), without handing over the answer
 
-Classes — invite codes, announcements, assignments, link a project and sync, exercises, stats.
+Classes
+• Create a class and invite learners with a code
+• Announcements, assignments (text or file), submission tracking
+• Link a project to a class and update it for learners
+• Exercises linked to notions (multiple choice, open questions, etc.)
+• Progress statistics
 
-Library & sharing — publish documents, marketplace bricks, personal vault.
+Library and sharing
+• Publish a course that others can read
+• Share or reuse content blocks in the marketplace
+• Keep your favorite items in the vault
 
-Moodle — XCCM 2 activity, automatic sign-in, editor inside the Moodle page, project ready on first open.`,
+Moodle
+• XCCM 2 activity in a Moodle course
+• Automatic sign-in: the editor opens inside the Moodle page
+• The project is prepared for you the first time you open it`,
     },
     interface: {
       title: 'The editing screen',
-      content: `Left: table of contents (outline). Center: project name, formatting toolbar, writing area. Right: import, marketplace, vault, AI, comments, info, settings, exercises, tutorial.
+      content: `When you open a project, the screen is split into three areas.
 
-In Moodle, some buttons (project list, external preview, web share) are hidden so you stay inside the activity.`,
+Left — Table of contents
+• The full outline of your course
+• Add, rename, reorder or move items
+• On mobile, open it with the menu button
+
+Center — Writing area
+• At the top: project name, where you are in the outline, colleagues online, Save button
+• Formatting toolbar and Zen mode
+• Text area for the selected notion (or part introduction)
+
+Right — Tools
+• Import a file
+• Marketplace
+• Vault
+• AI assistant
+• Comments
+• Project information
+• Settings
+• Exercises
+• Tutorial
+
+If you work from Moodle, some buttons that are not useful in that context (back to the project list, external preview, web sharing) are hidden so that you stay in your Moodle activity.`,
     },
     structure: {
       title: 'How a course is organized',
-      content: `Part → Chapter → Paragraph → Notion (main writing unit). Parts can have a short intro. Exercises attach to the selected notion. Project names must be unique among yours.`,
+      content: `Every project follows the same outline:
+
+Part
+  └─ Chapter
+       └─ Paragraph
+            └─ Notion  ← this is where you write the main content
+
+Key points
+• A Part can also have a short introduction
+• Exercises are attached to the notion you have selected
+• The project name must be unique among your projects (a few characters minimum, no unusual symbols)
+
+Naming tips
+• Parts: broad themes (“Linear algebra”)
+• Chapters: sequences (“Matrices and determinants”)
+• Notions: one precise objective (“Compute a 2×2 determinant”)`,
     },
     collaboration: {
       title: 'Working together',
-      content: `Open the project → Share → enter an email → co-author accepts. Connected people appear at the top. Outline changes update for everyone. The owner manages invites; co-authors contribute with their granted rights.`,
+      content: `Invite someone
+1. Open the project
+2. Click “Share”
+3. Enter the person’s email
+4. They receive an invitation to accept
+
+While you work
+• The avatars of people online appear at the top of the editor
+• Changes to the outline are updated for everyone
+• Comments let you discuss without leaving the page
+
+Roles
+• The owner manages the project, invitations and deletion
+• Invited co-authors can contribute according to the rights they were given
+
+If the live connection drops, an indicator appears at the top of the screen: you can reconnect from there.`,
     },
     ia: {
-      title: 'AI assistant',
-      content: `Open the AI panel on the right. It uses the current notion to help you draft or clarify text. For learners, it asks guiding questions instead of giving the full answer. Always review AI suggestions before saving.`,
+      title: 'The AI assistant',
+      content: `In the editor
+Open the AI panel on the right (sparkles icon). The assistant uses the current notion to help you:
+• Write or rephrase a passage
+• Clarify an explanation
+• Structure an idea
+
+For learners
+In the reading path, the AI help asks questions to make learners think, rather than giving the full answer. It knows the content of the notion on screen.
+
+Tips
+• Select the right notion first
+• Always review what the AI suggests before saving or publishing
+• The AI is an assistant, not an author in your place`,
     },
     classes: {
       title: 'Classes and learners',
-      content: `Projects are for authoring; classes are for learners. Create a class, share the invite code, link a project, sync updates, post announcements, and collect assignments (text or file).`,
+      content: `Projects and classes, two different uses
+• The project: you create and edit the course
+• The class: you deliver it to learners, with announcements and assignments
+
+Create a class
+1. Go to “Classes”, then “New class”
+2. Give it a name and note the invitation code
+3. Send this code to your learners: they enter it in “Join a class”
+
+Add a course to the class
+Link one of your projects to the class, then synchronize so that learners see the latest version.
+
+Assignments
+Create an assignment with a text answer or a file upload, with a due date if needed. Track submissions in the dedicated tab.
+
+Exercises in the course
+In the editor, “Exercises” panel: create activities linked to a notion. Learners find them in their reading path.`,
     },
     moodle: {
       title: 'Using XCCM 2 in Moodle',
-      content: `If your institution enabled the XCCM 2 activity, add it to a Moodle course, set the project name, and open it. You are signed in automatically and the editor appears inside Moodle. On first open, the project is prepared for you. If you see a session error, reopen the activity from the course page.`,
+      content: `If your institution has installed the XCCM 2 activity in Moodle, you can edit a course without leaving Moodle.
+
+For the teacher in Moodle
+1. In a Moodle course, add an “XCCM 2” activity
+2. Enter the project name (the one that will appear in XCCM)
+3. Save the activity
+
+For the user who opens the activity
+• You are recognized automatically (no need to sign in again by hand)
+• The XCCM editor is displayed inside the Moodle page
+• On first access, the project is created for you if it did not exist yet
+• You stay in Moodle for the whole editing session
+
+If a session error message appears
+Simply reload the activity from Moodle (course menu) to get a new connection.
+
+Good to know
+The account used from Moodle is linked to your Moodle email address. It is not necessarily the same account as the one created by hand on the XCCM site, unless you use the same email.`,
     },
     publication: {
       title: 'Publish and share',
-      content: `Use Preview, publish to the library, share content bricks on the marketplace, export when available, and sync class-linked projects for students.`,
+      content: `Preview
+The “Preview” button shows the course as a reader will see it.
+
+Library
+You can publish a document so that it can be read according to the visibility options you choose.
+
+Marketplace
+Share part of your course (a content block) to reuse it later, or import blocks offered by other authors from the Marketplace panel.
+
+Export
+Export your project (for example as PDF) from the export options available in the editor.
+
+For a class
+Prefer linking the project to the class and synchronizing, rather than only sharing a public link.`,
     },
     shortcuts: {
       title: 'Useful keyboard shortcuts',
-      content: `Save: Ctrl+S (Cmd+S on Mac). Bold / Italic / Underline: Ctrl+B / I / U. Zen mode: Alt+Z. Close a dialog: Esc. Some shortcuts are disabled in Moodle so you stay in the activity.`,
+      content: `In the editor
+• Save: Ctrl + S (Cmd + S on Mac)
+• Bold / Italic / Underline: Ctrl + B / I / U
+• Zen mode: Alt + Z
+• Close a menu or a window: Esc
+
+The preview and back-to-project-list shortcuts do not apply when you work from Moodle (so that you stay in the activity).`,
     },
     'slash-commands': {
       title: 'The “/” menu while writing',
-      content: `Type / in the writing area for quick actions (new part, chapter, notion, image, AI, formula, note). For large courses, build the outline from the left-hand table of contents.`,
+      content: `In the writing area, type the / character to open a quick-action menu, for example to:
+• create a part, a chapter, a paragraph or a notion
+• insert an image
+• open the AI assistant
+• add a formula or a note
+
+For a large course, it is often easier to build the outline from the table of contents on the left.`,
     },
   },
+
   faq: {
     compte: {
       title: 'Account and sign-in',
-      content: `Sign up, then sign in. Use “Forgot password” if needed. Edit your profile under Account / Settings. Moodle uses your Moodle email — it may differ from a manually created XCCM account.`,
+      content: `Q: How do I create an account?
+A: Click “Register”, fill in the form, then sign in with “Login”.
+
+Q: I forgot my password
+A: On the sign-in page, use “Forgot password?”. An email will tell you what to do.
+
+Q: Where do I edit my profile?
+A: In “Account” or “Settings” (name, photo, preferences).
+
+Q: Are Moodle and the XCCM site the same account?
+A: Moodle opens XCCM with the email of your Moodle account. If you registered by hand with another email, they are two different accounts.`,
     },
     editeur: {
       title: 'Editor and projects',
-      content: `You can have as many projects as you need, each with a unique name. “Could not load project” means it is missing or your session expired — reload from Moodle or create it in your project list. Always use Save. An internet connection is required.`,
+      content: `Q: How many projects can I have?
+A: As many as you like. Each project must have a different name among yours.
+
+Q: “Unable to retrieve the project” message
+A: Either the project does not exist yet for your account, or your session has expired. From Moodle, reload the activity. From the site, create the project in your list or check its name.
+
+Q: Do I have to save by hand?
+A: Yes, use the “Save” button. Do not close the page while there are unsaved changes (shown at the top of the editor).
+
+Q: Can I work offline?
+A: No, an internet connection is required.`,
     },
     classes: {
       title: 'Classes and learners',
-      content: `Learners join with an invite code. They do not see private drafts. After editing a linked project, sync from the class.`,
+      content: `Q: How does a learner join my class?
+A: Give them the invitation code. They enter it in “Classes”, then “Join”.
+
+Q: Can learners see my drafts?
+A: No. They only see what is linked and synchronized in the class.
+
+Q: I changed my course, but learners see nothing new
+A: Open the class and synchronize the linked project.`,
     },
     moodle: {
       title: 'Moodle',
-      content: `Invalid session → reopen the activity. Empty project on first open is normal. Stay in the Moodle page while editing. Only your Moodle administrator configures the link to XCCM.`,
+      content: `Q: Invalid session message in Moodle
+A: Reopen the activity from the Moodle course to sign in again automatically.
+
+Q: The project is empty on first access
+A: This is normal: XCCM prepares the project for you. Check the project name in the Moodle activity settings.
+
+Q: I end up on the project list inside Moodle
+A: Reload the Moodle activity. The editor should stay displayed in the course page.
+
+Q: Who sets up the link between Moodle and XCCM?
+A: Your institution’s Moodle administrator, in the plugin settings.`,
     },
     problemes: {
       title: 'Common issues',
-      content: `Editor frozen → refresh, then save. Endless loading → sign out and sign in again. Preview outdated → save first. Incomplete import → check file format and size.`,
+      content: `Q: The editor no longer responds
+A: Refresh the page, then save again.
+
+Q: The page keeps loading
+A: Sign out, then sign in again. If the problem persists, report it through the contact form.
+
+Q: The preview does not match what I wrote
+A: Save first, then reopen the preview.
+
+Q: A document import is incomplete
+A: Check the format (PDF or Word) and the size. Try again, or split the document into several files.`,
     },
     securite: {
       title: 'Privacy',
-      content: `Unpublished projects are only visible to you and people you invite. The site uses a secure connection. Request account deletion through the contact form while signed in.`,
+      content: `Q: Who can see my unpublished projects?
+A: Only you and the people you have invited.
+
+Q: Are my exchanges protected?
+A: Yes, the connection to the site uses a secure link (padlock in the browser).
+
+Q: Can I delete my account?
+A: Yes, contact us through the form on this page (you must be signed in).`,
     },
   },
+
   guide: {
     'premier-projet': {
       title: 'Create your first project',
-      content: `Sign in → New project → add a Part and a Notion → write → Save → Preview → optional Share. Start with a small outline.`,
+      content: `1. Sign in
+2. In the list of your projects, click “New project”
+3. Give it a clear name (e.g. “Calculus 1 — semester A”)
+4. Add a Part and a Notion in the table of contents
+5. Write the content of the notion
+6. Click “Save”
+7. Open “Preview” to check the result
+8. (Optional) Invite a colleague with “Share”
+
+Start with a small outline before writing the whole course at once.`,
     },
     structuration: {
       title: 'Structure a course well',
-      content: `Parts = modules, Chapters = sequences, Notions = clear objectives. Avoid huge single notions and vague titles. Attach exercises to the right notion.`,
+      content: `A simple method
+1. Split the syllabus into Parts (large modules)
+2. Each Part: a few Chapters
+3. Each Chapter: thematic Paragraphs
+4. Each Paragraph: short Notions (one clear idea per notion)
+
+Avoid
+• A single, very long notion
+• Vague titles (“Continued”, “Continued 2”)
+• Mixing theory and exercises without separating them
+
+Exercises
+Attach each exercise to the notion it covers (“Exercises” panel), so that the learners’ path stays logical.`,
     },
     exercices: {
       title: 'Add exercises',
-      content: `Select a notion → Exercises panel → create (quiz, open question, …) → Save. Learners see them in their reading path or class.`,
+      content: `1. Select a notion in the table of contents
+2. Open the “Exercises” panel on the right
+3. Create an exercise (multiple choice, open question, etc.)
+4. Save the project
+
+Learners come across these exercises in their reading path or in the class, depending on how the course is delivered.`,
     },
     'classes-guide': {
       title: 'Run a class',
-      content: `Create the class → share the code → link a project → sync after major edits → announcements → assignments → stats.`,
+      content: `1. Create the class and share the invitation code
+2. Link a project that is already well advanced
+3. Synchronize after each important update
+4. Post announcements for deadlines
+5. Create assignments with a due date
+6. Check the statistics to spot difficult notions
+
+Keep in mind: the project is your workshop; the class is what learners see after synchronization.`,
     },
     collaboration: {
       title: 'Teamwork',
-      content: `One owner, invited co-authors, split Parts, use comments for review, shared Preview before publish or class sync.`,
+      content: `• One owner per project, invited co-authors
+• Share out the Parts between you to limit conflicts
+• Use comments for reviews
+• Agree on titles before writing
+• Review the preview together before publishing or synchronizing a class`,
     },
     'bonnes-pratiques': {
       title: 'Best practices',
-      content: `One notion = one learning goal. Alternate explanation and practice. Review AI text. Test Moodle with a student account. Keep stable project names.`,
+      content: `• One notion = one clear learning objective
+• Alternate short explanations and exercises
+• Always review the text suggested by the AI
+• If you use Moodle, test the activity with a learner account
+• Choose stable project names: they are also used in Moodle`,
     },
   },
+
   support: {
-    contact: { title: 'Contact us', isForm: true },
+    contact: {
+      title: 'Contact us',
+      isForm: true,
+    },
     'bug-report': {
       title: 'Report a problem',
-      content: `Use the contact form with your browser, device, where it happened (projects, editor, class, Moodle), steps, error message, and a screenshot if possible.`,
+      content: `Use the contact form and include:
+
+• Your browser (Chrome, Firefox, Edge, Safari…)
+• Your computer (Windows, Mac, Linux…) or phone
+• Where the problem appears (project list, editor, class, Moodle activity…)
+• What you did just before
+• The error message shown, if any
+• A screenshot if possible
+
+Example
+“Browser: Firefox, Windows
+Where: XCCM activity in my Moodle course
+Actions: I open the activity and a session message appears
+Expected: the course editor
+Got: an error message”
+
+The more precise your description, the faster we can help you.`,
     },
     compatibilite: {
       title: 'Browsers and devices',
-      content: `Chrome (recommended), Edge, Firefox, recent Safari. Allow the site to remember your session. A wide screen is more comfortable for the editor. In Moodle, the editor appears inside the course page. Internet Explorer is not supported.`,
+      content: `Recommended browsers
+• Google Chrome (recommended)
+• Microsoft Edge
+• Mozilla Firefox
+• Safari (recent versions)
+
+To work comfortably
+• JavaScript enabled (the default setting in modern browsers)
+• Allow the site to remember your sign-in
+• A screen wide enough to see the table of contents and the tools panel at the same time
+
+In Moodle
+• The editor is displayed inside the course page: a comfortable height is recommended
+• Preferably use a secure connection (padlock in the address bar)
+
+Not supported
+• Internet Explorer and very old browsers`,
     },
     api: {
       title: 'Connect XCCM to other tools',
-      content: `Teachers: ask your admin to enable the XCCM 2 activity in Moodle, then add it to your course. Institutions: admins configure the link once. For custom tools, contact us through the form for integration details.`,
+      content: `XCCM 2 can be opened from other learning platforms, in particular Moodle.
+
+For teachers
+• Ask your administrator to enable the XCCM 2 activity in Moodle
+• Then add the activity to your course and enter the project name
+• Your students open the editor directly in Moodle
+
+For institutions
+• The administrator sets up the link between Moodle and XCCM once (service address and shared secret key)
+• Teachers have nothing to install in their daily work
+
+If you are building your own tool
+• An integration kit lets you display the editor in another application
+• Contact the team through the form to get integration details suited to your case`,
     },
     'moodle-admin': {
       title: 'Set up Moodle (administrators)',
-      content: `Install the XCCM 2 activity plugin, set the XCCM site address and shared secret provided by your technical team, then let teachers add the activity to courses. If connection fails, check that address and secret match on both sides. Contact support if needed.`,
+      content: `Installation (once)
+1. Install the XCCM 2 activity plugin in Moodle
+2. In the plugin settings, enter:
+   • the XCCM site address provided by your technical team
+   • the shared secret key (the same as on the XCCM side)
+3. Save
+
+For teachers
+They add an “XCCM 2” activity to a course, enter the project name and, if needed, a comfortable display height.
+
+Quick checks
+• Opening the activity shows the editor without an error message
+• On first access, the project appears for the user
+• If the connection fails, check that the site address and the secret key are identical on both sides
+
+If in doubt, contact the XCCM team through the support form.`,
     },
   },
 };

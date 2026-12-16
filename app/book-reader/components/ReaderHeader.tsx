@@ -1,3 +1,4 @@
+import { PAGES } from '@/lib/routes';
 import React from 'react';
 import {
     Menu, X, ArrowLeft, ZoomOut, ZoomIn, BookmarkCheck, Bookmark,
@@ -52,7 +53,7 @@ const ReaderHeader: React.FC<ReaderHeaderProps> = ({
                         </button>
 
                         <button
-                            onClick={() => router.push('/library')}
+                            onClick={() => router.push(PAGES.library)}
                             className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600"
                             title="Retour à la bibliothèque"
                         >

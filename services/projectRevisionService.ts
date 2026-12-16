@@ -2,7 +2,7 @@
 
 import { authenticatedFetch, getAuthToken } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface ProjectRevisionSummary {
     id: string;
@@ -51,7 +51,7 @@ export interface RevisionListResult {
 }
 
 function base(projectName: string) {
-    return `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/revisions`;
+    return apiUrl(API_ROUTES.projects.revisions(projectName));
 }
 
 async function call<T>(url: string, options: RequestInit, errorLabel: string): Promise<T> {
@@ -214,7 +214,7 @@ export function compareStructures(before: SnapshotPart[], after: SnapshotPart[])
 /** État actuel du projet, lu en base (plus fiable que la structure gardée en mémoire par l'éditeur). */
 export async function fetchCurrentStructure(projectName: string): Promise<SnapshotPart[]> {
     if (!getAuthToken()) throw new Error('Non authentifié');
-    const response = await authenticatedFetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/structure`, {});
+    const response = await authenticatedFetch(apiUrl(API_ROUTES.projects.structure(projectName)), {});
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result?.message || `Erreur chargement du projet (${response.status})`);
     const data = result.data;

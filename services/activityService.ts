@@ -2,7 +2,7 @@
 
 import { authenticatedFetch, getAuthToken } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 
 export interface ActivityUser {
   user_id: string;
@@ -61,7 +61,7 @@ export const activityService = {
     }
     const qs = params.toString();
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/activity${qs ? `?${qs}` : ''}`,
+      apiUrl(withQuery(API_ROUTES.projects.activity(projectName), qs)),
       {}
     );
     const result = await response.json().catch(() => ({}));

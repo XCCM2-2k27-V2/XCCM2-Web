@@ -2,7 +2,7 @@
 
 import { authenticatedFetch, getAuthToken } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 
 export interface Comment {
     comment_id: string;
@@ -56,7 +56,7 @@ class CommentService {
         }
 
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/comments${search.toString() ? `?${search.toString()}` : ''}`
+            apiUrl(withQuery(API_ROUTES.projects.comments(projectName), search))
         );
 
         if (!response.ok) {
@@ -75,7 +75,7 @@ class CommentService {
         if (!getAuthToken()) throw new Error('Non authentifié');
 
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/comments`,
+            apiUrl(API_ROUTES.projects.comments(projectName)),
             {
                 method: 'POST',
                 body: JSON.stringify(payload),
@@ -99,7 +99,7 @@ class CommentService {
         if (!getAuthToken()) throw new Error('Non authentifié');
 
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/comments/${commentId}`,
+            apiUrl(API_ROUTES.projects.comment(projectName, commentId)),
             {
                 method: 'PATCH',
                 body: JSON.stringify(payload),
@@ -119,7 +119,7 @@ class CommentService {
         if (!getAuthToken()) throw new Error('Non authentifié');
 
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/comments/${commentId}`,
+            apiUrl(API_ROUTES.projects.comment(projectName, commentId)),
             { method: 'DELETE' }
         );
 

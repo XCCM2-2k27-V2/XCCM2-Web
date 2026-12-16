@@ -4,6 +4,7 @@ import { commentService } from '@/services/commentService';
 import { structureService, Part, Notion } from '@/services/structureService';
 import { useTranslations } from 'next-intl';
 import toast from 'react-hot-toast';
+import { PAGES, withQuery } from '@/lib/routes';
 
 export type GranuleType = 'part' | 'chapter' | 'paragraph' | 'notion';
 
@@ -230,7 +231,7 @@ export const useEditorState = (
                     return null;
                 }
                 toast.error('⚠️ Votre session a expiré. Veuillez vous reconnecter.');
-                window.location.href = '/login';
+                window.location.href = PAGES.login;
                 return null;
             }
             setError(err.message || 'Erreur lors du chargement du projet');
@@ -255,7 +256,7 @@ export const useEditorState = (
                 window.history.replaceState(null, '', url.toString());
                 // Hors embed uniquement : naviguer vers /edit
                 if (!autoCreateIfMissing) {
-                    router.replace(`/edit?projectName=${encodeURIComponent(data.pr_name)}`);
+                    router.replace(withQuery(PAGES.edit, `projectName=${encodeURIComponent(data.pr_name)}`));
                 }
                 toast.success("Projet renommé avec succès");
             } else {

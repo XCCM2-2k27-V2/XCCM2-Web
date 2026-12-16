@@ -5,13 +5,13 @@
  * Règles côté API (lib/analytics/dropout.ts) ; une même alerte n'est pas renvoyée avant 7 jours.
  */
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, BellRing, ChevronRight, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authService } from '@/services/authService';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
 interface DropoutRisk {
     studentId: string;
@@ -34,7 +34,7 @@ export const DropoutAlerts = ({ classId, refreshKey }: { classId: string; refres
 
     const load = useCallback(async () => {
         try {
-            const res = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/analytics/alerts`, { headers: headers() });
+            const res = await fetch(apiUrl(API_ROUTES.classrooms.analyticsAlerts(classId)), { headers: headers() });
             const json = await res.json();
             if (res.ok) setRisks(json.data.risks);
         } catch {
@@ -47,7 +47,7 @@ export const DropoutAlerts = ({ classId, refreshKey }: { classId: string; refres
     const send = async () => {
         setSending(true);
         try {
-            const res = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/analytics/alerts`, {
+            const res = await fetch(apiUrl(API_ROUTES.classrooms.analyticsAlerts(classId)), {
                 method: 'POST', headers: headers(), body: JSON.stringify({ remindStudents }),
             });
             const json = await res.json();
@@ -89,7 +89,7 @@ export const DropoutAlerts = ({ classId, refreshKey }: { classId: string; refres
             <ul className="grid gap-2 md:grid-cols-2">
                 {risks.map((r) => (
                     <li key={r.studentId}>
-                        <button type="button" onClick={() => router.push(`/classrooms/${classId}/analytics/${r.studentId}`)}
+                        <button type="button" onClick={() => router.push(PAGES.classroomStudent(classId, r.studentId))}
                             className="w-full text-left flex items-center gap-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 px-3 py-2 hover:border-gray-300 dark:hover:border-gray-600">
                             <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-semibold text-gray-900 dark:text-white">{r.name}</span>

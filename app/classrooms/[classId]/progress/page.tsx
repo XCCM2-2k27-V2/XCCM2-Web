@@ -1,5 +1,6 @@
 'use client';
 
+import { PAGES, API_ROUTES } from '@/lib/routes';
 import { useParams } from 'next/navigation';
 import { StudentProgressView } from '../analytics/StudentProgressView';
 
@@ -9,8 +10,8 @@ export default function MyProgressPage() {
     return (
         <StudentProgressView
             mode="student"
-            endpoint={`/api/classrooms/${classId}/my-progress`}
-            backHref={`/classrooms/${classId}`}
+            endpoint={API_ROUTES.classrooms.myProgress(classId)}
+            backHref={PAGES.classroom(classId)}
             backLabel="Retour à la classe"
         />
     );

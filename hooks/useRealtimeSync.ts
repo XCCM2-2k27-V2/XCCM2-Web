@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { Realtime } from 'ably';
 import { getAuthHeaders } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface ProjectMember {
     clientId: string;
@@ -59,7 +59,7 @@ export function useRealtimeSync({
             try {
                 console.log('🔌 Setting up Ably realtime connection...');
 
-                const response = await fetch(`${API_BASE_URL}/api/realtime/auth`, {
+                const response = await fetch(apiUrl(API_ROUTES.realtimeAuth), {
                     method: 'POST',
                     headers: getAuthHeaders(),
                 });

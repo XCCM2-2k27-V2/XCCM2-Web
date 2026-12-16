@@ -6,6 +6,7 @@ import { Loader2, AlertCircle, X, Link2, Copy, Check, Users, Mail, Share2, Trash
 import { invitationService } from '@/services/invitationService';
 import { motion, AnimatePresence } from 'framer-motion';
 import GlassPanel from '../UI/GlassPanel';
+import { PAGES, withQuery } from '@/lib/routes';
 
 interface ShareOverlayProps {
     isOpen: boolean;
@@ -29,7 +30,7 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
     useEffect(() => {
         if (isOpen && projectName) {
             const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-            setShareLink(`${baseUrl}/edit?projectName=${encodeURIComponent(projectName)}`);
+            setShareLink(`${baseUrl}${withQuery(PAGES.edit, `projectName=${encodeURIComponent(projectName)}`)}`);
             fetchInvitations();
         }
     }, [isOpen, projectName]);

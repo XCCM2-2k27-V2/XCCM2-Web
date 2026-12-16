@@ -16,6 +16,7 @@ vi.mock('next/link', () => ({
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
+  useLocale: () => 'fr',
 }));
 
 vi.mock('react-hot-toast', () => ({

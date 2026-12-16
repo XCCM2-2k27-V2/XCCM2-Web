@@ -27,12 +27,29 @@ export const CodeRunnerBlock = Node.create({
         return [
             {
                 tag: 'div[data-type="code-runner-block"]',
+                getAttrs: (element) => {
+                    const el = element as HTMLElement;
+                    return {
+                        code: el.getAttribute('data-code') || '',
+                        language: el.getAttribute('data-language') || 'javascript',
+                        output: el.getAttribute('data-output') || '',
+                    };
+                },
             },
         ];
     },
 
-    renderHTML({ HTMLAttributes }) {
-        return ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'code-runner-block' })];
+    renderHTML({ node, HTMLAttributes }) {
+        const { code, language, output } = node.attrs;
+        return [
+            'div',
+            mergeAttributes(HTMLAttributes, {
+                'data-type': 'code-runner-block',
+                'data-code': code,
+                'data-language': language,
+                'data-output': output,
+            }),
+        ];
     },
 
     addNodeView() {

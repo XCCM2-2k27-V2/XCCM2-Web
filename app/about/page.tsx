@@ -1,4 +1,5 @@
 "use client";
+import { PAGES } from '@/lib/routes';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
@@ -377,7 +378,7 @@ const AboutPage = () => {
               <Sparkles className="w-12 h-12 text-white/50 mx-auto mb-6" />
               <h2 className="text-4xl font-bold mb-4">{t('cta.title')}</h2>
               <p className="text-xl text-white/80 mb-8 max-w-2xl mx-auto">{t('cta.subtitle')}</p>
-              <button onClick={() => router.push('/register')} className="bg-white text-[#99334C] px-8 py-4 rounded-2xl font-bold text-lg hover:bg-white/90 transition-all shadow-xl hover:shadow-2xl flex items-center gap-2 mx-auto">{t('cta.primary')} <ArrowRight className="w-6 h-6" /></button>
+              <button onClick={() => router.push(PAGES.register)} className="bg-white text-[#99334C] px-8 py-4 rounded-2xl font-bold text-lg hover:bg-white/90 transition-all shadow-xl hover:shadow-2xl flex items-center gap-2 mx-auto">{t('cta.primary')} <ArrowRight className="w-6 h-6" /></button>
             </div>
           </div>
         </div>

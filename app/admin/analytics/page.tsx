@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -22,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { authService } from '@/services/authService';
 import { adminService } from '@/services/adminService';
 import toast from 'react-hot-toast';
+import { useTranslations, useLocale } from 'next-intl';
 import {
     LineChart,
     Line,
@@ -41,6 +43,9 @@ import {
 } from 'recharts';
 
 const AnalyticsPage = () => {
+    // Les hooks de traduction restent en tête du composant, avant tout `return` anticipé
+    const t = useTranslations('admin.analytics');
+    const locale = useLocale();
     const { user, isAdmin, isLoading } = useAuth();
     const router = useRouter();
     const [stats, setStats] = useState<any>(null);
@@ -52,8 +57,8 @@ const AnalyticsPage = () => {
     useEffect(() => {
         if (!isLoading) {
             if (!isAdmin) {
-                toast.error("Accès refusé");
-                router.push('/edit-home');
+                toast.error(t('accessDenied'));
+                router.push(PAGES.editHome);
                 return;
             }
             fetchAnalytics();
@@ -73,7 +78,7 @@ const AnalyticsPage = () => {
             setMarketItems(marketData);
         } catch (error) {
             console.error('Erreur analytics:', error);
-            toast.error("Erreur chargement analytics");
+            toast.error(t('loadError'));
         } finally {
             setLoading(false);
         }
@@ -84,7 +89,7 @@ const AnalyticsPage = () => {
             <div className="min-h-screen flex items-center justify-center bg-white">
                 <div className="flex flex-col items-center gap-4">
                     <Loader2 className="animate-spin text-[#99334C]" size={42} />
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] animate-pulse">Calcul de l'Intelligence Alpha...</p>
+                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] animate-pulse">{t('computing')}</p>
                 </div>
             </div>
         );
@@ -100,14 +105,14 @@ const AnalyticsPage = () => {
 
         // Populate dates from recent users
         (stats.recentUsers || []).forEach((u: any) => {
-            const date = new Date(u.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+            const date = new Date(u.created_at).toLocaleDateString(locale, { day: '2-digit', month: 'short' });
             if (!daysMap.has(date)) daysMap.set(date, { day: date, users: 0, activity: 0 });
             daysMap.get(date).users += 1;
         });
 
         // Correlate with project creation (Activity proxy)
         projects.forEach((p: any) => {
-            const date = new Date(p.created).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+            const date = new Date(p.created).toLocaleDateString(locale, { day: '2-digit', month: 'short' });
             if (daysMap.has(date)) {
                 daysMap.get(date).activity += 1;
             }
@@ -116,9 +121,9 @@ const AnalyticsPage = () => {
         const sortedData = Array.from(daysMap.values()).reverse().slice(0, 15);
         // Fallback if empty
         if (sortedData.length < 3) return [
-            { day: 'J-2', users: 0, activity: 0 },
-            { day: 'J-1', users: 0, activity: 0 },
-            { day: 'Auj', users: 0, activity: 0 }
+            { day: t('growth.dayBefore2'), users: 0, activity: 0 },
+            { day: t('growth.dayBefore1'), users: 0, activity: 0 },
+            { day: t('growth.today'), users: 0, activity: 0 }
         ];
         return sortedData;
     };
@@ -128,7 +133,7 @@ const AnalyticsPage = () => {
     // 2. Category Performance (from Market Items)
     const categoryCounts: Record<string, number> = {};
     marketItems.forEach(item => {
-        const cat = item.category || 'Général';
+        const cat = item.category || t('defaultCategory');
         categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
     });
 
@@ -156,27 +161,29 @@ const AnalyticsPage = () => {
             <header className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-gray-100 pb-10">
                 <div className="space-y-2">
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight flex items-center gap-4">
-                        <div className="p-3 bg-gray-900 text-white rounded-[20px] shadow-xl">
+                        <div aria-hidden="true" className="p-3 bg-gray-900 text-white rounded-[20px] shadow-xl">
                             <BarChart3 size={28} />
                         </div>
-                        Data Intelligence <span className="text-[#99334C] text-sm bg-[#99334C]/5 px-3 py-1 rounded-full">Suite Alpha</span>
+                        {t('title')} <span className="text-[#99334C] text-sm bg-[#99334C]/5 px-3 py-1 rounded-full">{t('badge')}</span>
                     </h1>
                     <p className="text-xs text-gray-400 font-bold uppercase tracking-[0.15em] flex items-center gap-2">
-                        Analytics prédictibles & Insights de Curation • Temps réel
+                        {t('subtitle')}
                     </p>
                 </div>
 
-                <div className="flex bg-gray-50 p-1.5 rounded-[18px] border border-gray-100 shadow-inner">
-                    {['7J', '30J', '12M'].map((range) => (
+                <div role="group" aria-label={t('range.label')} className="flex bg-gray-50 p-1.5 rounded-[18px] border border-gray-100 shadow-inner">
+                    {(['7J', '30J', '12M'] as const).map((range) => (
                         <button
                             key={range}
+                            type="button"
+                            aria-pressed={timeRange === range || (range === '12M' && timeRange === '1an') || (range === '30J' && timeRange === '30j')}
                             onClick={() => setTimeRange(range)}
                             className={`px-6 py-2 text-[10px] font-black uppercase tracking-widest rounded-[14px] transition-all ${(timeRange === range || (range === '12M' && timeRange === '1an') || (range === '30J' && timeRange === '30j'))
                                 ? 'bg-white text-gray-900 shadow-sm border border-gray-100 active:scale-95'
                                 : 'text-gray-400 hover:text-gray-600'
                                 }`}
                         >
-                            {range}
+                            {t(`range.${range}`)}
                         </button>
                     ))}
                 </div>
@@ -185,10 +192,10 @@ const AnalyticsPage = () => {
             {/* Sellable Insights (The "Detailed" part) */}
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
                 {[
-                    { title: "Rétention Estimée", val: retentionRate, desc: "Basé sur l'activité récente", icon: Users, color: "text-blue-600", bg: "bg-blue-50/50" },
-                    { title: "Taux de Création", val: `${conversionRate}%`, desc: "Projets par utilisateur", icon: TrendingUp, color: "text-emerald-600", bg: "bg-emerald-50/50" },
-                    { title: "Volume d'Exports", val: downloadIndex, desc: "Documents générés", icon: Download, color: "text-purple-600", bg: "bg-purple-50/50" },
-                    { title: "Densité Market", val: marketDensity, desc: "Items par membre", icon: Store, color: "text-[#99334C]", bg: "bg-[#99334C]/5" },
+                    { title: t('insights.retention.title'), val: retentionRate, desc: t('insights.retention.desc'), icon: Users, color: "text-blue-600", bg: "bg-blue-50/50" },
+                    { title: t('insights.creation.title'), val: `${conversionRate}%`, desc: t('insights.creation.desc'), icon: TrendingUp, color: "text-emerald-600", bg: "bg-emerald-50/50" },
+                    { title: t('insights.exports.title'), val: downloadIndex, desc: t('insights.exports.desc'), icon: Download, color: "text-purple-600", bg: "bg-purple-50/50" },
+                    { title: t('insights.density.title'), val: marketDensity, desc: t('insights.density.desc'), icon: Store, color: "text-[#99334C]", bg: "bg-[#99334C]/5" },
                 ].map((insight, i) => (
                     <motion.div
                         initial={{ opacity: 0, y: 15 }}
@@ -197,7 +204,7 @@ const AnalyticsPage = () => {
                         key={i}
                         className="bg-white p-6 rounded-[28px] border border-gray-100 shadow-sm group hover:shadow-xl hover:shadow-gray-200/40 transition-all duration-500"
                     >
-                        <div className={`w-11 h-11 ${insight.bg} ${insight.color} rounded-2xl flex items-center justify-center mb-6 transition-transform group-hover:scale-110`}>
+                        <div aria-hidden="true" className={`w-11 h-11 ${insight.bg} ${insight.color} rounded-2xl flex items-center justify-center mb-6 transition-transform group-hover:scale-110`}>
                             <insight.icon size={20} />
                         </div>
                         <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">{insight.title}</p>
@@ -213,10 +220,12 @@ const AnalyticsPage = () => {
                 <div className="lg:col-span-8 bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm relative overflow-hidden">
                     <div className="flex items-center justify-between mb-10">
                         <div className="space-y-1">
-                            <h3 className="text-xs font-black text-gray-900 uppercase tracking-widest leading-none">Vitesse de Croissance & Actifs</h3>
-                            <p className="text-[10px] text-gray-400 font-bold uppercase">Corrélation inscriptions (Rouge) / Créations (Bleu)</p>
+                            <h3 className="text-xs font-black text-gray-900 uppercase tracking-widest leading-none">{t('growth.title')}</h3>
+                            <p className="text-[10px] text-gray-400 font-bold uppercase">{t('growth.legend')}</p>
                         </div>
                     </div>
+                    {/* Le graphique est une image pour les lecteurs d'écran : on donne sa description et ses valeurs en texte */}
+                    <div role="img" aria-label={t('growth.chartLabel', { points: growthData.map((d: any) => `${d.day} : ${d.users} / ${d.activity}`).join(' ; ') })}>
                     <ResponsiveContainer width="100%" height={320}>
                         <AreaChart data={growthData}>
                             <defs>
@@ -228,16 +237,17 @@ const AnalyticsPage = () => {
                             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
                             <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 900, fill: '#9ca3af' }} />
                             <Tooltip contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 30px rgba(0,0,0,0.1)', fontSize: '10px', fontWeight: '900' }} />
-                            <Area type="monotone" dataKey="users" stroke="#99334C" strokeWidth={3} fillOpacity={1} fill="url(#colorUsers)" name="Utilisateurs" />
-                            <Area type="monotone" dataKey="activity" stroke="#4F46E5" strokeWidth={2} fillOpacity={0} name="Projets Créés" />
+                            <Area type="monotone" dataKey="users" stroke="#99334C" strokeWidth={3} fillOpacity={1} fill="url(#colorUsers)" name={t('growth.users')} />
+                            <Area type="monotone" dataKey="activity" stroke="#4F46E5" strokeWidth={2} fillOpacity={0} name={t('growth.projectsCreated')} />
                         </AreaChart>
                     </ResponsiveContainer>
+                    </div>
                 </div>
 
                 {/* Market Taxonomy Performance */}
                 <div className="lg:col-span-4 bg-[#1A1A1A] p-8 rounded-[32px] border border-gray-800 shadow-2xl relative overflow-hidden flex flex-col">
                     <div className="absolute top-0 right-0 w-40 h-40 bg-purple-500/10 rounded-full blur-3xl opacity-50" />
-                    <h3 className="text-[10px] font-black text-white uppercase tracking-widest mb-8 relative z-10">Performance des Catégories</h3>
+                    <h3 className="text-[10px] font-black text-white uppercase tracking-widest mb-8 relative z-10">{t('categories.title')}</h3>
 
                     {categoryPerformance.length > 0 ? (
                         <div className="flex-1 space-y-6 relative z-10">
@@ -261,7 +271,7 @@ const AnalyticsPage = () => {
                         </div>
                     ) : (
                         <div className="flex-1 flex items-center justify-center text-gray-500 text-xs italic">
-                            Aucune donnée taxonomie disponible.
+                            {t('categories.empty')}
                         </div>
                     )}
                 </div>
@@ -271,18 +281,18 @@ const AnalyticsPage = () => {
             <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm overflow-hidden animate-in">
                 <div className="px-10 py-8 border-b border-gray-50 bg-gray-50/30 flex items-center justify-between">
                     <div className="space-y-1">
-                        <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">Analyse de Performance des Projets</h3>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Valeur marchande par actif (Engagement x Vues)</p>
+                        <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">{t('table.title')}</h3>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{t('table.subtitle')}</p>
                     </div>
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-white/50">
-                                <th className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em]">Cible Analytique</th>
-                                <th className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] text-center">Score de Visibilité</th>
-                                <th className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] text-center">Taux d'Engagement</th>
-                                <th className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] text-right">Valeur Estimée</th>
+                                <th scope="col" className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em]">{t('table.target')}</th>
+                                <th scope="col" className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] text-center">{t('table.visibility')}</th>
+                                <th scope="col" className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] text-center">{t('table.engagement')}</th>
+                                <th scope="col" className="px-10 py-5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] text-right">{t('table.estimatedValue')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50 font-medium">
@@ -298,22 +308,22 @@ const AnalyticsPage = () => {
                                     <tr key={proj.id} className="hover:bg-gray-50/50 transition-all group">
                                         <td className="px-10 py-5">
                                             <div className="flex items-center gap-4">
-                                                <div className="w-9 h-9 bg-gray-50 rounded-xl flex items-center justify-center text-gray-400 group-hover:bg-[#99334C]/5 group-hover:text-[#99334C] transition-all">
+                                                <div aria-hidden="true" className="w-9 h-9 bg-gray-50 rounded-xl flex items-center justify-center text-gray-400 group-hover:bg-[#99334C]/5 group-hover:text-[#99334C] transition-all">
                                                     <FileText size={16} />
                                                 </div>
                                                 <div>
                                                     <p className="text-xs font-black text-gray-900 group-hover:translate-x-1 transition-transform">{proj.name}</p>
-                                                    <p className="text-[9px] text-gray-400 font-bold uppercase tracking-widest">Alpha ID : {proj.id.slice(0, 8)}</p>
+                                                    <p className="text-[9px] text-gray-400 font-bold uppercase tracking-widest">{t('table.alphaId', { id: proj.id.slice(0, 8) })}</p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-10 py-5 text-center">
-                                            <span className="text-xs font-black text-gray-700">{views.toLocaleString()}</span>
+                                            <span className="text-xs font-black text-gray-700">{views.toLocaleString(locale)}</span>
                                         </td>
                                         <td className="px-10 py-5 text-center">
                                             <div className="flex flex-col items-center">
                                                 <span className={`text-xs font-black ${parseFloat(engagementRate) > 5 ? 'text-emerald-500' : 'text-gray-400'}`}>{engagementRate}%</span>
-                                                <div className="w-12 h-0.5 bg-gray-100 mt-1">
+                                                <div aria-hidden="true" className="w-12 h-0.5 bg-gray-100 mt-1">
                                                     <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(parseFloat(engagementRate) * 5, 100)}%` }} />
                                                 </div>
                                             </div>

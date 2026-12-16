@@ -15,6 +15,7 @@ import { useEditorCommands } from '@/hooks/useEditorCommands';
 import { useKeyboardShortcuts, shortcutsFromCatalog } from '@/hooks/useKeyboardShortcuts';
 import { useSocraticAnalysis } from '@/hooks/useSocraticAnalysis';
 import { useEditorHistory } from '@/hooks/useEditorHistory';
+import { useNotionMentions } from '@/hooks/useNotionMentions';
 import { useEditorSyncStatus } from '@/hooks/useCollaborativeEditor';
 import { useEditorState, useRestoreEditorPosition, type GranuleType } from './hooks/useEditorState';
 import { useEditorModals } from './hooks/useEditorModals';
@@ -39,19 +40,22 @@ import { NotionHistoryPanel } from '@/components/Editor/NotionHistoryPanel';
 import EditorHeader from './components/EditorHeader';
 import EditorSidebar from './components/EditorSidebar';
 import BlameBadge from './components/BlameBadge';
+import CourseAuthorsBar from './components/CourseAuthorsBar';
+import NotionBacklinks from './components/NotionBacklinks';
 import CreationModals from './components/Modals/CreationModals';
 import DeleteModal from './components/Modals/DeleteModal';
 import EditorSkeletonView from './components/EditorSkeletonView';
 
 // Services et utilitaires
 import { commentService } from '@/services/commentService';
-import { granuleRevisionService, type BlameMap } from '@/services/granuleRevisionService';
+import { granuleRevisionService, type BlameMap, type CourseAuthorship } from '@/services/granuleRevisionService';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { editorTour } from '@/data/tours/editor.tour';
 import { hasSubstantialHtml, isEmptyEditorHtml, lookupDbHtmlForContext } from '@/lib/editorContentUtils';
 import { contextGranuleId, findGranuleTitle, flattenNotions, resolveGranuleById } from './lib/granuleLookup';
 import { applyFormatCommand, editorCan, editorPlaceholder, pickAndInsertImage } from './lib/editorCommands';
 import '../../styles/view-transitions.css';
+import { PAGES, withQuery } from '@/lib/routes';
 
 export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbedded?: boolean; guestMode?: boolean }) {
   const searchParams = useSearchParams();
@@ -131,10 +135,11 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const [exerciseRefreshKey, setExerciseRefreshKey] = useState(0);
   const [showShareOverlay, setShowShareOverlay] = useState(false);
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
-  const [isNotionPickerOpen, setIsNotionPickerOpen] = useState(false);
   const [showMarketplaceModal, setShowMarketplaceModal] = useState(false);
   const [marketplaceGranule, setMarketplaceGranule] = useState<{ type: string; title: string; content?: string } | null>(null);
   const [blameMap, setBlameMap] = useState<BlameMap>({});
+  // Module 8 : auteur initial du cours et personnes qui l'ont modifié ensuite
+  const [courseAuthors, setCourseAuthors] = useState<CourseAuthorship | null>(null);
   const [tiptapEditor, setTiptapEditor] = useState<any>(null);
   /** Incrémenté pour recréer l'éditeur (nouvelle session collaborative). */
   const [collabSessionKey, setCollabSessionKey] = useState(0);
@@ -147,6 +152,12 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const sidebar = useSidebarResize(320);
 
   const allNotions = useMemo(() => flattenNotions(structure), [structure]);
+  const mentions = useNotionMentions({
+    editor: tiptapEditor,
+    notions: allNotions,
+    currentNotionId: currentContext?.notion?.notion_id,
+    onOpen: (id) => selectFromToc('notion', id),
+  });
 
   // ── Module 8 : ancrage des commentaires ────────────────────────────────────
   const commentAnchor = useMemo(() => {
@@ -195,7 +206,13 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
 
   const refreshBlame = useCallback(() => {
     if (!projectName || guestMode) return;
-    granuleRevisionService.getBlame(projectName).then(setBlameMap).catch(() => {});
+    granuleRevisionService
+      .getAuthorship(projectName)
+      .then(({ blame, course }) => {
+        setBlameMap(blame);
+        setCourseAuthors(course);
+      })
+      .catch(() => {});
   }, [projectName, guestMode]);
 
   // ── Modales de création et de suppression ──────────────────────────────────
@@ -372,9 +389,9 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   // ── Raccourcis et commandes ────────────────────────────────────────────────
   useEditorCommands({
     onSave: () => saveShortcut(),
-    onPreview: () => { if (!isEmbedded) router.push(`/preview?projectName=${projectName}`); },
+    onPreview: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? "")}`)); },
     onShare: () => { if (!isEmbedded) setShowShareOverlay(true); },
-    onExport: () => { if (!isEmbedded) router.push(`/preview?projectName=${projectName}`); },
+    onExport: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? "")}`)); },
     onToggleZen: () => setIsZenMode((prev) => !prev),
     onToggleMindMap: () => toggleMindMap(),
     onShowShortcuts: () => setRightPanel('tutorial'),
@@ -488,7 +505,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Erreur</h2>
           <p className="text-gray-600 mb-4">{error}</p>
           <button
-            onClick={() => (isEmbedded ? loadProject() : router.push('/edit-home'))}
+            onClick={() => (isEmbedded ? loadProject() : router.push(PAGES.editHome))}
             className="px-6 py-3 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all"
           >
             {isEmbedded ? 'Réessayer' : 'Retour'}
@@ -514,18 +531,12 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
       )}
       <div className="flex-1 flex overflow-hidden">
 
-        {/* Renvoi vers une notion (commande /refnotion) */}
+        {/* Sélecteur de mention de notion (menu « / » ou saisie de « @ ») */}
         <NotionMentionPicker
-          isOpen={isNotionPickerOpen}
-          onClose={() => setIsNotionPickerOpen(false)}
-          notions={allNotions}
-          onSelect={(notion) => {
-            if (!tiptapEditor) return;
-            tiptapEditor.chain().focus().insertContent(
-              `<a data-type="notion-mention" data-reference-id="${notion.notion_id}" href="#${notion.notion_id}" class="notion-mention-link">${notion.notion_name}</a>`,
-            ).run();
-            setIsNotionPickerOpen(false);
-          }}
+          isOpen={mentions.isOpen}
+          onClose={mentions.close}
+          notions={mentions.mentionable}
+          onSelect={mentions.insert}
         />
 
         {/* 1. Table des matières */}
@@ -579,7 +590,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
               hasUnsavedChanges={hasUnsavedChanges}
               onSave={handleSave}
               onShare={() => setShowShareOverlay(true)}
-              onPreview={() => router.push(`/preview?projectName=${encodeURIComponent(projectLabel)}`)}
+              onPreview={() => router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectLabel)}`))}
               isSaving={isSaving}
               connectedUsers={collab.connectedUsers}
               localClientId={collab.localClientId}
@@ -660,6 +671,10 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
             {/* L'éditeur reste monté sous la carte : un texte modifié dans la carte
                 est écrit dans le document collaboratif ouvert (voir saveGranuleHtml). */}
             <div className={`max-w-4xl mx-auto min-h-full w-full ${isMindMapOpen ? 'hidden' : ''}`} aria-hidden={isMindMapOpen || undefined}>
+              <CourseAuthorsBar
+                course={courseAuthors}
+                onOpenHistory={notionId ? () => setShowHistoryPanel(true) : undefined}
+              />
               {notionId && (
                 <BlameBadge entry={blameMap[notionId]} onOpenHistory={() => setShowHistoryPanel(true)} />
               )}
@@ -693,8 +708,11 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 currentContext={currentContext}
                 saveError={saveError}
                 onRetrySave={() => handleSave('manual')}
-                onRefNotion={() => setIsNotionPickerOpen(true)}
+                onRefNotion={mentions.openFromMenu}
               />
+              {notionId && (
+                <NotionBacklinks structure={structure} notionId={notionId} onOpen={selectFromToc} />
+              )}
             </div>
           </main>
         </div>
