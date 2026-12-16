@@ -15,7 +15,6 @@ const EN_ATTENTE = new Set([
     'app/classrooms/[classId]/page.tsx',
     'app/edit/hooks/useEditorState.ts',
     'app/edit/XCCM2Editor.tsx',
-    'app/preview/page.tsx',
     'components/Editor/Panels/ExercisePanel.tsx',
     'components/Editor/ShareOverlay.tsx',
     'hooks/useCourseAgent.ts',

@@ -39,6 +39,7 @@ import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useNotionMentionReading } from '@/lib/notionMentions';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
+import { PAGES } from '@/lib/routes';
 
 const MENTION_TARGET_HIGHLIGHT_MS = 1600;
 
@@ -1224,7 +1225,7 @@ const PreviewPage = () => {
                             </button>
                             <button
                                 onClick={() => {
-                                    router.push('/library');
+                                    router.push(PAGES.library);
                                 }}
                                 className="flex-1 px-4 py-2 bg-gradient-to-r from-[#99334C] to-[#DC3545] text-white rounded-lg hover:shadow-lg transition-all font-medium"
                             >
