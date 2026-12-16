@@ -12,7 +12,6 @@ import path from 'path';
  */
 const EN_ATTENTE = new Set([
     'app/edit/hooks/useEditorState.ts',
-    'app/preview/page.tsx',
     'components/Editor/ShareOverlay.tsx',
     'hooks/useCourseAgent.ts',
     'hooks/useRealtimeSync.ts',

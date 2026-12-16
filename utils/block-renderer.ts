@@ -1,4 +1,5 @@
 import * as katex from 'katex';
+import { escapeHtml } from '@/lib/sanitizeHtml';
 
 /**
  * Hôtes autorisés pour les contenus externes (miroir du middleware CSP).
@@ -101,7 +102,12 @@ function sanitizeRenderedDom(root: HTMLElement): void {
 export function renderBlockContent(html: string): string {
     if (typeof document === 'undefined') return html;
 
-    const div = document.createElement('div');
+    // Document inerte (createHTMLDocument) : le HTML du contenu y est analysé sans
+    // être exécuté. Avec document.createElement, une balise comme
+    // <img src=x onerror=…> se chargeait et exécutait son code dès l'affectation
+    // d'innerHTML, avant tout nettoyage.
+    const doc = document.implementation.createHTMLDocument('');
+    const div = doc.createElement('div');
     div.innerHTML = html;
 
     // Sécurité : neutralise les contenus actifs avant tout traitement.
@@ -151,7 +157,7 @@ export function renderBlockContent(html: string): string {
         const el = node as HTMLElement;
         const title = el.getAttribute('data-title') || 'Indice de découverte';
 
-        const header = document.createElement('div');
+        const header = doc.createElement('div');
         header.className = 'discovery-hint-header';
         header.style.background = '#f8fafc';
         header.style.padding = '0.75rem 1rem';
@@ -159,7 +165,7 @@ export function renderBlockContent(html: string): string {
         header.style.color = '#475569';
         header.style.fontSize = '0.9rem';
         header.style.borderBottom = '1px solid #e2e8f0';
-        header.innerHTML = `📘 ${title} <span style="float: right; font-size: 0.7rem; color: #94a3b8;">[Version Statique]</span>`;
+        header.innerHTML = `📘 ${escapeHtml(title)} <span style="float: right; font-size: 0.7rem; color: #94a3b8;">[Version Statique]</span>`;
 
         el.prepend(header);
         el.style.border = '1px solid #e2e8f0';
@@ -195,7 +201,8 @@ export function renderBlockContent(html: string): string {
         try {
             const optionsAttr = el.getAttribute('data-options') || el.getAttribute('options');
             if (optionsAttr) {
-                options = JSON.parse(optionsAttr);
+                const parsed = JSON.parse(optionsAttr);
+                options = Array.isArray(parsed) ? parsed : [];
             }
         } catch {
             // If parsing fails, check for default options
@@ -228,7 +235,7 @@ export function renderBlockContent(html: string): string {
                 return `
                     <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; margin-bottom: 0.5rem;">
                         <span style="width: 24px; height: 24px; border-radius: 50%; background: white; border: 2px solid ${borderColor}; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.75rem; color: #374151;">${icon}</span>
-                        <span style="flex: 1; color: #1f2937;">${opt}</span>
+                        <span style="flex: 1; color: #1f2937;">${escapeHtml(String(opt))}</span>
                         ${isCorrect ? '<span style="font-size: 0.7rem; color: #059669; font-weight: bold;">BONNE RÉPONSE</span>' : ''}
                     </div>
                 `;
@@ -241,7 +248,7 @@ export function renderBlockContent(html: string): string {
             <div style="font-weight: bold; color: #99334C; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                 <span style="font-size: 1.2rem;">❓</span> Question de Quiz
             </div>
-            <div style="font-size: 1.1rem; font-weight: 500; margin-bottom: 1.25rem; color: #111827;">${question}</div>
+            <div style="font-size: 1.1rem; font-weight: 500; margin-bottom: 1.25rem; color: #111827;">${escapeHtml(question)}</div>
             <div style="margin-top: 1rem;">
                 ${optionsHtml}
             </div>
@@ -275,17 +282,17 @@ export function renderBlockContent(html: string): string {
             outputHtml = `
                 <div style="border-top: 1px solid rgba(255,255,255,0.1); padding: 1rem 1.5rem; background: rgba(0,0,0,0.2);">
                     <div style="font-size: 0.7rem; text-transform: uppercase; opacity: 0.6; margin-bottom: 0.5rem;">Sortie (dernière exécution) :</div>
-                    <pre style="margin: 0; font-family: 'Fira Code', 'Courier New', monospace; font-size: 0.85rem; opacity: 0.9; white-space: pre-wrap;">${output}</pre>
+                    <pre style="margin: 0; font-family: 'Fira Code', 'Courier New', monospace; font-size: 0.85rem; opacity: 0.9; white-space: pre-wrap;">${escapeHtml(output)}</pre>
                 </div>
             `;
         }
 
         el.innerHTML = `
             <div style="background: rgba(255,255,255,0.1); padding: 0.5rem 1rem; font-size: 0.8rem; font-family: monospace; display: flex; justify-content: space-between; align-items: center;">
-                <span>💻 CODE (${lang.toUpperCase()})</span>
+                <span>💻 CODE (${escapeHtml(lang.toUpperCase())})</span>
                 <span style="opacity: 0.6; font-size: 0.7rem;">[Version Statique]</span>
             </div>
-            <div style="padding: 1.5rem; font-family: 'Fira Code', 'Courier New', monospace; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; max-height: 400px; overflow-y: auto;">${code}</div>
+            <div style="padding: 1.5rem; font-family: 'Fira Code', 'Courier New', monospace; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; max-height: 400px; overflow-y: auto;">${escapeHtml(code)}</div>
             ${outputHtml}
         `;
     });
@@ -317,7 +324,7 @@ export function renderBlockContent(html: string): string {
 
         let wrapper = el.querySelector('.embed-frame') as HTMLElement | null;
         if (!wrapper) {
-            wrapper = document.createElement('div');
+            wrapper = doc.createElement('div');
             wrapper.className = 'embed-frame';
             frame.replaceWith(wrapper);
             wrapper.appendChild(frame);
@@ -326,7 +333,7 @@ export function renderBlockContent(html: string): string {
 
         const caption = el.getAttribute('data-caption');
         if (caption && !el.querySelector('figcaption')) {
-            const figcaption = document.createElement('figcaption');
+            const figcaption = doc.createElement('figcaption');
             figcaption.textContent = caption;
             el.appendChild(figcaption);
         }
@@ -361,7 +368,7 @@ export function renderBlockContent(html: string): string {
             existingHeader.classList.add('note-header');
             existingHeader.style.color = theme.color;
         } else {
-            const header = document.createElement('div');
+            const header = doc.createElement('div');
             header.className = 'note-header';
             header.style.fontWeight = 'bold';
             header.style.color = theme.color;

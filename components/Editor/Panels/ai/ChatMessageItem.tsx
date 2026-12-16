@@ -5,6 +5,7 @@ import { Bot, Check, Copy, ListChecks, Loader2, Sparkles } from 'lucide-react';
 import type { PanelMode } from '@/hooks/useCourseAgent';
 import { ActionButton } from './ActionButton';
 import type { ChatMessage } from './types';
+import { escapeHtml } from '@/lib/sanitizeHtml';
 
 const TypingDots = () => (
   <span className="inline-flex gap-1 items-center h-4 py-0.5">
@@ -17,7 +18,7 @@ const TypingDots = () => (
 /** Markdown minimal (gras, italique, code) d'une réponse. */
 export function renderContent(content: string) {
   if (!content) return null;
-  const html = content
+  const html = escapeHtml(content)
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
     .replace(/`(.*?)`/g, '<code class="bg-gray-100 dark:bg-gray-700 px-1 rounded text-xs">$1</code>')
