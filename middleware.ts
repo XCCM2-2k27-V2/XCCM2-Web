@@ -15,7 +15,7 @@ import { jwtVerify } from 'jose';
 import { PAGES, PAGE_PREFIXES } from '@/lib/routes';
 
 // Routes qui nécessitent une authentification
-const protectedRoutes = [PAGES.editHome, PAGES.edit, PAGES.account, PAGES.settings, PAGES.admin, PAGE_PREFIXES.invitations, PAGES.classrooms];
+const protectedRoutes = [PAGES.editHome, PAGES.edit, PAGES.account, PAGES.settings, PAGES.admin, PAGE_PREFIXES.invitations, PAGES.classrooms, PAGES.lmsLink];
 
 // Routes réservées aux administrateurs
 const adminRoutes = [PAGES.admin];
@@ -109,7 +109,8 @@ export async function middleware(request: NextRequest) {
   if (isProtectedRoute && !token) {
     console.log('❌ Accès refusé (protégé) - Pas de token, redirection vers /login');
     const loginUrl = new URL(PAGES.login, request.url);
-    loginUrl.searchParams.set('redirect', pathname);
+    // Paramètres conservés : /lms-link?request=… doit retrouver sa demande après la connexion
+    loginUrl.searchParams.set('redirect', pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 

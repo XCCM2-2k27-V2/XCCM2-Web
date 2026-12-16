@@ -78,6 +78,8 @@ export const PAGES = {
     account: '/account',
     settings: '/settings',
     invitation: (id: string) => `/invitations/${seg(id)}`,
+    /** Module 9 : liaison d'un compte existant à une plateforme d'apprentissage (Moodle, Canvas…). */
+    lmsLink: '/lms-link',
 
     // Édition et lecture
     editHome: '/edit-home',
@@ -153,6 +155,8 @@ export const API_ROUTES = {
     submissions: '/api/submissions',
     upload: '/api/upload',
     realtimeAuth: '/api/realtime/auth',
+    /** Module 9 : liaison d'un compte existant à une plateforme d'apprentissage. */
+    lmsLink: '/api/lms/link',
 
     auth: {
         login: '/api/auth/login',
