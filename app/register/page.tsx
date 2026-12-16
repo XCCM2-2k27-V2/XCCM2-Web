@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 import React, { useState, useEffect, Suspense } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Check, User, Mail, Briefcase, Building2, Loader2, Camera } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -85,7 +86,7 @@ const RegisterContent = () => {
 
       toast.success(t('registerSuccess'));
       // Redirection après succès
-      router.push('/edit-home');
+      router.push(PAGES.editHome);
     } catch (err: any) {
       // Le message vient de l'API (module 11) ; s'il manque, on affiche le texte traduit par défaut.
       toast.error(err.message || t('registerFailed'));
@@ -186,16 +187,14 @@ const RegisterContent = () => {
 
   const handleGoogleSignup = () => {
     setOauthLoading('google');
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
-    const callbackUrl = `${apiBase}/api/auth/bridge?mode=register&provider=google`;
-    window.location.href = `${apiBase}/api/auth/signin/google?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    const callbackUrl = withQuery(apiUrl(API_ROUTES.auth.bridge), 'mode=register&provider=google');
+    window.location.href = apiUrl(API_ROUTES.auth.signIn('google', callbackUrl));
   };
 
   const handleMicrosoftSignup = () => {
     setOauthLoading('microsoft');
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
-    const callbackUrl = `${apiBase}/api/auth/bridge?mode=register&provider=microsoft`;
-    window.location.href = `${apiBase}/api/auth/signin/azure-ad?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    const callbackUrl = withQuery(apiUrl(API_ROUTES.auth.bridge), 'mode=register&provider=microsoft');
+    window.location.href = apiUrl(API_ROUTES.auth.signIn('azure-ad', callbackUrl));
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -220,12 +219,12 @@ const RegisterContent = () => {
   const renderLegalNotice = (linkClassName: string) => (
     <>
       {t('legalIntro')}{' '}
-      <a href="/confidentialite" target="_blank" rel="noopener noreferrer" className={linkClassName}>
+      <a href={PAGES.privacy} target="_blank" rel="noopener noreferrer" className={linkClassName}>
         {ta('privacyPolicy')}
         <span className="sr-only"> {tc('opensInNewTab')}</span>
       </a>
       {' '}{t('legalAnd')}{' '}
-      <a href="/conditions" target="_blank" rel="noopener noreferrer" className={linkClassName}>
+      <a href={PAGES.terms} target="_blank" rel="noopener noreferrer" className={linkClassName}>
         {ta('termsOfUse')}
         <span className="sr-only"> {tc('opensInNewTab')}</span>
       </a>.
@@ -253,7 +252,7 @@ const RegisterContent = () => {
         <div className={`relative z-10 flex flex-col justify-between p-12 text-white w-full transition-all duration-700 ease-out delay-300 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
           }`}>
           <button
-            onClick={() => router.push('/')}
+            onClick={() => router.push(PAGES.home)}
             className="flex items-center gap-2 text-white/90 hover:text-white transition-colors w-fit"
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
@@ -305,7 +304,7 @@ const RegisterContent = () => {
           }`}>
           <div className="lg:hidden mb-8">
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push(PAGES.home)}
               className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors mb-6"
             >
               <ArrowLeft className="w-5 h-5" aria-hidden="true" />
@@ -661,7 +660,7 @@ const RegisterContent = () => {
           <div className="text-center pt-6 mt-6 border-t border-gray-200">
             <p className="text-sm text-gray-600">
               {t('haveAccount')}{' '}
-              <a href="/login" className="text-[#99334C] hover:underline font-semibold">
+              <a href={PAGES.login} className="text-[#99334C] hover:underline font-semibold">
                 {ta('login')}
               </a>
             </p>

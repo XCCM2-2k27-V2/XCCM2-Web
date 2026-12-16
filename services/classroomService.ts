@@ -1,7 +1,7 @@
 // services/classroomService.ts
 import { authService } from './authService';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface Classroom {
     id: string;
@@ -61,7 +61,7 @@ class ClassroomService {
      * Récupère les classes (enseignées + inscrites)
      */
     async getMyClassrooms(): Promise<{ teaching: Classroom[]; enrolled: EnrolledClassroom[] }> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.list), {
             headers: this.getHeaders(),
         });
         const data = await response.json();
@@ -77,7 +77,7 @@ class ClassroomService {
      * Crée une nouvelle classe
      */
     async createClassroom(name: string, description?: string): Promise<Classroom> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.list), {
             method: 'POST',
             headers: this.getHeaders(),
             body: JSON.stringify({ name, description }),
@@ -91,7 +91,7 @@ class ClassroomService {
      * Récupère les détails complets d'une classe
      */
     async getClassroom(classId: string): Promise<ClassroomDetail> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.detail(classId)), {
             headers: this.getHeaders(),
         });
         const data = await response.json();
@@ -103,7 +103,7 @@ class ClassroomService {
      * Met à jour une classe
      */
     async updateClassroom(classId: string, updates: { name?: string; description?: string }): Promise<Classroom> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.detail(classId)), {
             method: 'PATCH',
             headers: this.getHeaders(),
             body: JSON.stringify(updates),
@@ -117,7 +117,7 @@ class ClassroomService {
      * Supprime une classe
      */
     async deleteClassroom(classId: string): Promise<void> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.detail(classId)), {
             method: 'DELETE',
             headers: this.getHeaders(),
         });
@@ -131,7 +131,7 @@ class ClassroomService {
      * Rejoindre une classe avec un code d'invitation
      */
     async joinClassroom(joinCode: string): Promise<any> {
-        const response = await fetch(`${API_BASE_URL}/api/enrollments`, {
+        const response = await fetch(apiUrl(API_ROUTES.enrollments), {
             method: 'POST',
             headers: this.getHeaders(),
             body: JSON.stringify({ join_code: joinCode }),
@@ -151,7 +151,7 @@ class ClassroomService {
      * Assigne un projet (cours) à une classe
      */
     async assignProject(classId: string, projectId: string): Promise<any> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/projects`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.projects(classId)), {
             method: 'POST',
             headers: this.getHeaders(),
             body: JSON.stringify({ project_id: projectId }),
@@ -165,7 +165,7 @@ class ClassroomService {
      * Retire un projet d'une classe
      */
     async unassignProject(classId: string, projectId: string): Promise<void> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/projects`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.projects(classId)), {
             method: 'DELETE',
             headers: this.getHeaders(),
             body: JSON.stringify({ project_id: projectId }),
@@ -177,7 +177,7 @@ class ClassroomService {
     }
 
     async syncProject(classId: string, projectId: string): Promise<{ doc_id: string; updated_at: string }> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/projects/${projectId}/sync`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.projectSync(classId, projectId)), {
             method: 'POST',
             headers: this.getHeaders()
         });
@@ -201,7 +201,7 @@ class ClassroomService {
         payload: ActivityPayload,
         options: { keepalive?: boolean } = {}
     ): Promise<boolean> {
-        const response = await fetch(`${API_BASE_URL}/api/classrooms/${classId}/activity`, {
+        const response = await fetch(apiUrl(API_ROUTES.classrooms.activity(classId)), {
             method: 'POST',
             headers: this.getHeaders(),
             body: JSON.stringify(payload),

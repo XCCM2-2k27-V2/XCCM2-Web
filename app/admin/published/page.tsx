@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, withQuery } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import {
     CheckCircle2,
@@ -39,7 +40,7 @@ export default function PublishedProjects() {
         if (!authLoading) {
             if (!isAdmin) {
                 toast.error(t('accessDenied'));
-                router.push('/edit-home');
+                router.push(PAGES.editHome);
                 return;
             }
             fetchPublishedItems();
@@ -218,7 +219,7 @@ export default function PublishedProjects() {
                                             {/* Visibles au survol de la ligne ET dès qu'un lien ou bouton reçoit le focus clavier */}
                                             <div className="flex items-center justify-end gap-3 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all duration-300">
                                                 <a
-                                                    href={`/book-reader/${doc.doc_id}`}
+                                                    href={withQuery(PAGES.bookReader, `docId=${encodeURIComponent(doc.doc_id)}`)}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="p-2.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all shadow-sm bg-white border border-gray-100 hover:border-blue-100"

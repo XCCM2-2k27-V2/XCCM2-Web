@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -42,13 +43,12 @@ const AuthCallbackContent = () => {
                     refreshUser().catch(() => {});
 
                     toast.success(isRegister ? t('registerSuccess') : ta('loginSuccess'));
-                    router.push('/edit-home');
+                    router.push(PAGES.editHome);
                     return;
                 }
 
                 // 2. Fallback: session-token endpoint (legacy flow)
-                const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
-                const response = await fetch(`${apiBase}/api/auth/session-token`, {
+                const response = await fetch(apiUrl(API_ROUTES.auth.sessionToken), {
                     method: 'GET',
                     credentials: 'include',
                 });
@@ -70,7 +70,7 @@ const AuthCallbackContent = () => {
                     refreshUser().catch(() => {});
 
                     toast.success(isRegister ? t('registerSuccess') : ta('loginSuccess'));
-                    router.push('/edit-home');
+                    router.push(PAGES.editHome);
                 } else {
                     throw new Error(result.message || t('tokenMissing'));
                 }
@@ -80,7 +80,7 @@ const AuthCallbackContent = () => {
                 console.error("[Callback] SSO error:", err);
                 setError(err.message || t('genericError'));
                 toast.error(t('failedToast'));
-                setTimeout(() => { router.push('/login'); }, 3000);
+                setTimeout(() => { router.push(PAGES.login); }, 3000);
             }
         };
 
@@ -108,7 +108,7 @@ const AuthCallbackContent = () => {
                         <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('errorTitle')}</h1>
                         <p className="text-red-500 mb-6">{error}</p>
                         <button
-                            onClick={() => router.push('/login')}
+                            onClick={() => router.push(PAGES.login)}
                             className="px-6 py-2 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all"
                         >
                             {t('backToLogin')}

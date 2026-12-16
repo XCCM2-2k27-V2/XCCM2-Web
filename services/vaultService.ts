@@ -1,6 +1,6 @@
 import { authenticatedFetch } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface VaultItem {
     id: string; // The ID in the Vault table 
@@ -25,7 +25,7 @@ class VaultService {
         content?: string;
     }): Promise<VaultItem> {
         try {
-            const response = await authenticatedFetch(`${API_BASE_URL}/api/vault`, {
+            const response = await authenticatedFetch(apiUrl(API_ROUTES.vault.list), {
                 method: 'POST',
                 body: JSON.stringify(item)
             });
@@ -45,7 +45,7 @@ class VaultService {
 
     async getVaultItems(): Promise<VaultItem[]> {
         try {
-            const response = await authenticatedFetch(`${API_BASE_URL}/api/vault`, {
+            const response = await authenticatedFetch(apiUrl(API_ROUTES.vault.list), {
                 method: 'GET'
             });
 
@@ -65,7 +65,7 @@ class VaultService {
 
     async removeFromVault(vaultItemId: string): Promise<void> {
         try {
-            const response = await authenticatedFetch(`${API_BASE_URL}/api/vault/${vaultItemId}`, {
+            const response = await authenticatedFetch(apiUrl(API_ROUTES.vault.item(vaultItemId)), {
                 method: 'DELETE'
             });
 

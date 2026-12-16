@@ -1,6 +1,8 @@
 import { authService } from './authService';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
+import { API_ROUTES, apiUrl } from '@/lib/routes';
+
+// Base locale conservée : port par défaut 3002 (différent de API_BASE_URL de '@/lib/routes', port 3001).
 
 export const chatbotService = {
     rephraseNotion: async (
@@ -16,7 +18,7 @@ export const chatbotService = {
         if (!token) throw new Error('Non authentifié');
 
         const res = await fetch(
-            `${API_URL}/api/projects/${encodeURIComponent(prName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs/${encodeURIComponent(paraName)}/notions/${encodeURIComponent(notionName)}/rephrase`,
+            apiUrl(API_ROUTES.projects.notionRephrase(prName, partTitle, chapterTitle, paraName, notionName)),
             {
                 method: 'POST',
                 headers: {

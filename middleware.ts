@@ -12,15 +12,16 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
+import { PAGES, PAGE_PREFIXES } from '@/lib/routes';
 
 // Routes qui nécessitent une authentification
-const protectedRoutes = ['/edit-home', '/edit', '/account', '/settings', '/admin', '/invitations', '/classrooms'];
+const protectedRoutes = [PAGES.editHome, PAGES.edit, PAGES.account, PAGES.settings, PAGES.admin, PAGE_PREFIXES.invitations, PAGES.classrooms];
 
 // Routes réservées aux administrateurs
-const adminRoutes = ['/admin'];
+const adminRoutes = [PAGES.admin];
 
 // Routes accessibles uniquement quand NON authentifié
-const authRoutes = ['/login', '/register'];
+const authRoutes = [PAGES.login, PAGES.register];
 
 /**
  * Contenus externes admis (bloc « Contenu externe »).
@@ -85,7 +86,7 @@ export async function middleware(request: NextRequest) {
   // Embed mode: token passed as URL param → set as JS-readable cookie before page renders.
   // httpOnly MUST be false: authService.getAuthToken() reads document.cookie (JS-land).
   // sameSite=none is required for cross-origin iframes (Moodle, Canvas, etc.).
-  if (pathname.startsWith('/embed')) {
+  if (pathname.startsWith(PAGE_PREFIXES.embed)) {
     const urlToken = request.nextUrl.searchParams.get('token');
     if (urlToken && !token) {
       const response = NextResponse.next();
@@ -107,14 +108,14 @@ export async function middleware(request: NextRequest) {
 
   if (isProtectedRoute && !token) {
     console.log('❌ Accès refusé (protégé) - Pas de token, redirection vers /login');
-    const loginUrl = new URL('/login', request.url);
+    const loginUrl = new URL(PAGES.login, request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);
   }
 
   if (isAuthRoute && token) {
     console.log('✅ Déjà connecté, redirection vers /edit-home');
-    return NextResponse.redirect(new URL('/edit-home', request.url));
+    return NextResponse.redirect(new URL(PAGES.editHome, request.url));
   }
 
   if (token) {
@@ -123,7 +124,7 @@ export async function middleware(request: NextRequest) {
       if (!process.env.JWT_SECRET) {
         console.error('❌ JWT_SECRET non défini dans les variables d\'environnement');
         // Supprimer le cookie corrompu + rediriger pour éviter la boucle infinie
-        const response = NextResponse.redirect(new URL('/login', request.url));
+        const response = NextResponse.redirect(new URL(PAGES.login, request.url));
         response.cookies.delete('auth_token');
         return response;
       }
@@ -142,7 +143,7 @@ export async function middleware(request: NextRequest) {
       if (isAdminRoute && userRole !== 'admin') {
         console.log(`❌ Accès refusé (admin) - Rôle: ${userRole}`);
         // Rediriger vers une page "non autorisé" ou la page d'accueil
-        return NextResponse.redirect(new URL('/edit-home', request.url));
+        return NextResponse.redirect(new URL(PAGES.editHome, request.url));
       }
 
       // Ajouter userId et userRole aux headers
@@ -164,7 +165,7 @@ export async function middleware(request: NextRequest) {
       console.error('❌ Token invalide:', error);
 
       const response = isProtectedRoute
-        ? NextResponse.redirect(new URL('/login', request.url))
+        ? NextResponse.redirect(new URL(PAGES.login, request.url))
         : applyEmbedCsp(NextResponse.next());
 
       // Supprimer le cookie corrompu

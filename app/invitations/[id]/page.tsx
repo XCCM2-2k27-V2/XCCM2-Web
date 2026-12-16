@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -94,7 +95,7 @@ export default function InvitationPage({ params }: Props) {
                 </h2>
                 <p className="text-gray-600 mb-4">{errorText}</p>
                 <button
-                  onClick={() => router.push('/edit-home')}
+                  onClick={() => router.push(PAGES.editHome)}
                   className="px-4 py-2 bg-[#99334C] text-white rounded-lg hover:bg-[#7a283d] transition-all font-medium"
                 >
                   {t('backHome')}

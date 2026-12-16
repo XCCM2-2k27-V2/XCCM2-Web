@@ -1,4 +1,5 @@
 "use client";
+import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 import React, { useState, useEffect } from 'react';
 import {
   Search, Filter, BookOpen, Download, Eye, Calendar, User, Tag, ChevronLeft, ChevronRight, Star, Clock, Bookmark, BookmarkCheck, TrendingUp, Grid3x3, List, Globe, Users, Loader2, AlertCircle, FileText, X, Heart
@@ -108,7 +109,7 @@ const LibraryPage = () => {
   const categories = ["all", ...Array.from(new Set([...PREDEFINED_CATEGORIES, ...dynamicCategories]))];
 
   const handleViewCourse = (docId: string) => {
-    router.push(`/book-reader?docId=${encodeURIComponent(docId)}`);
+    router.push(withQuery(PAGES.bookReader, `docId=${encodeURIComponent(docId)}`));
   };
 
   const toggleBookmark = (courseId: string) => {
@@ -150,7 +151,7 @@ const LibraryPage = () => {
     e.stopPropagation();
     if (!isAuthenticated) {
       toast.error(t('likeLoginRequired'));
-      router.push('/login');
+      router.push(PAGES.login);
       return;
     }
 
@@ -218,7 +219,7 @@ const LibraryPage = () => {
               <span>{t('freeAccess')}</span>
             </div>
             <Link
-              href="/community"
+              href={PAGES.community}
               className="flex items-center gap-2 bg-white text-[#99334C] px-4 py-2 rounded-full font-bold hover:bg-white/90 transition-all shadow-lg"
             >
               <Users className="w-5 h-5" />
@@ -581,7 +582,7 @@ const LibraryPage = () => {
               {t('topCreators')}
             </h2>
             <Link
-              href="/creators"
+              href={PAGES.creators}
               className="text-[#99334C] font-bold hover:underline flex items-center gap-2"
             >
               {t('seeAll')} <ArrowRight className="w-4 h-4" />
@@ -607,8 +608,7 @@ const TopCreatorsList = () => {
   React.useEffect(() => {
     const fetchCreators = async () => {
       try {
-        const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
-        const response = await fetch(`${API_BASE_URL}/api/creators/top`);
+        const response = await fetch(apiUrl(API_ROUTES.creatorsTop));
         const data = await response.json();
         if (data.success) {
           setCreators(Array.isArray(data.data) ? data.data : []);
@@ -644,7 +644,7 @@ const TopCreatorsList = () => {
         // Vrai lien (et non une <div> cliquable) : atteignable au clavier et annoncé comme lien par les lecteurs d'écran
         <Link
           key={creator.id}
-          href={`/profile/${creator.id}`}
+          href={PAGES.profile(creator.id)}
           className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 hover:shadow-md transition-all cursor-pointer flex items-center gap-4 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#99334C]"
         >
           <div className="relative">

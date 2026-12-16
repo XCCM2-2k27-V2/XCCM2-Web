@@ -2,7 +2,7 @@
 import { User, LoginResponse, RegisterData } from '@/types/auth';
 import { setCookie, getCookie, deleteCookie } from '@/lib/cookies';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 // Clé pour le stockage local de l'utilisateur
 const USER_STORAGE_KEY = 'xccm2_user';
@@ -10,7 +10,7 @@ const TOKEN_STORAGE_KEY = 'xccm2_auth_token';
 
 class AuthService {
   async login(email: string, password: string): Promise<User> {
-    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    const response = await fetch(apiUrl(API_ROUTES.auth.login), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -48,7 +48,7 @@ class AuthService {
       body = JSON.stringify(userData);
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+    const response = await fetch(apiUrl(API_ROUTES.auth.register), {
       method: 'POST',
       headers,
       body,
@@ -78,7 +78,7 @@ class AuthService {
     const cachedUser = this.getStoredUser();
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+      const response = await fetch(apiUrl(API_ROUTES.auth.me), {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -121,7 +121,7 @@ class AuthService {
     const token = this.getAuthToken();
     if (token) {
       try {
-        await fetch(`${API_BASE_URL}/api/auth/logout`, {
+        await fetch(apiUrl(API_ROUTES.auth.logout), {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
         });

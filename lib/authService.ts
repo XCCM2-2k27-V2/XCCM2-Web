@@ -1,6 +1,6 @@
 // lib/authService.ts
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface User {
   user_id: string;
@@ -61,7 +61,7 @@ class AuthService {
    */
   async login(email: string, password: string): Promise<LoginResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+      const response = await fetch(apiUrl(API_ROUTES.auth.login), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -103,7 +103,7 @@ class AuthService {
         org: userData.org,
       };
 
-      const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+      const response = await fetch(apiUrl(API_ROUTES.auth.register), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(apiData),
@@ -137,7 +137,7 @@ class AuthService {
       const token = this.getAuthToken();
       if (!token) throw new Error('Non authentifié');
 
-      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+      const response = await fetch(apiUrl(API_ROUTES.auth.me), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -165,7 +165,7 @@ class AuthService {
       const token = this.getAuthToken();
 
       if (token) {
-        await fetch(`${API_BASE_URL}/api/auth/logout`, {
+        await fetch(apiUrl(API_ROUTES.auth.logout), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

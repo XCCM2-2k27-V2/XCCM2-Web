@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -58,7 +59,7 @@ export default function InviteResponseCard({
         if (result.redirect_to) {
           router.push(result.redirect_to);
         } else {
-          router.push("/edit-home");
+          router.push(PAGES.editHome);
         }
       }, 1500);
     } catch (err: any) {
@@ -80,7 +81,7 @@ export default function InviteResponseCard({
 
       // Rediriger vers l'accueil après 1.5 secondes
       setTimeout(() => {
-        router.push("/edit-home");
+        router.push(PAGES.editHome);
       }, 1500);
     } catch (err: any) {
       console.error("Erreur refus:", err);

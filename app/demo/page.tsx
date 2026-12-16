@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Play, Check, ChevronRight, Laptop, Smartphone, Tablet, Monitor } from 'lucide-react';
@@ -34,8 +35,8 @@ const DemoPage = () => {
                 <div className="max-w-7xl mx-auto flex items-center justify-between">
                     <span className="font-bold text-xl text-[#99334C]">{t('brand')}</span>
                     <div className="flex gap-4">
-                        <Link href="/" className="px-4 py-2 text-gray-600 font-medium hover:text-[#99334C]">{t('back')}</Link>
-                        <Link href="/register" className="px-4 py-2 bg-[#99334C] text-white rounded-lg font-bold hover:bg-[#7a283d] transition-colors">{t('cta')}</Link>
+                        <Link href={PAGES.home} className="px-4 py-2 text-gray-600 font-medium hover:text-[#99334C]">{t('back')}</Link>
+                        <Link href={PAGES.register} className="px-4 py-2 bg-[#99334C] text-white rounded-lg font-bold hover:bg-[#7a283d] transition-colors">{t('cta')}</Link>
                     </div>
                 </div>
             </div>

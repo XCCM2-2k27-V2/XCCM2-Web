@@ -1,5 +1,6 @@
 "use client";
 
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { parseSourcesHeader, type ChatSource } from '@/services/socraticService';
@@ -8,8 +9,6 @@ import { executeAIAction, type AIAction } from '@/services/courseAgentExecutor';
 import { useCourseAgent, type PanelMode } from '@/hooks/useCourseAgent';
 import { formatCourseCreatedSummary } from '@/lib/agentUxHelpers';
 import type { AIPanelContext, ChatMessage } from './types';
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 const AUTHOR_WELCOME =
   "Bonjour ! Je suis votre assistant IA XCCM. **Mode Chat** : je propose des actions à valider. **Mode Agent** : je construis le cours automatiquement. Essayez : *« Construis un cours sur l'informatique quantique »*";
@@ -182,8 +181,8 @@ export function useAIPanelChat({
       }
 
       const endpoint = isEditorMode
-        ? `${API_BASE_URL}/api/ai/editor`
-        : `${API_BASE_URL}/api/ai/socratic`;
+        ? apiUrl(API_ROUTES.ai.editor)
+        : apiUrl(API_ROUTES.ai.socratic);
 
       const body: Record<string, unknown> = {
         messages: [...chatHistory, { role: 'user', content: userText.trim() }],

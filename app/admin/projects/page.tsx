@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, withQuery } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import {
     Layout,
@@ -34,7 +35,7 @@ export default function ProjectManagement() {
         if (!authLoading) {
             if (!isAdmin) {
                 toast.error(t('accessDenied'));
-                router.push('/edit-home');
+                router.push(PAGES.editHome);
                 return;
             }
             fetchProjects();
@@ -165,7 +166,7 @@ export default function ProjectManagement() {
                                                     toast.error(t('missingName'));
                                                     return;
                                                 }
-                                                router.push(`/edit?projectName=${encodeURIComponent(proj.name)}`);
+                                                router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(proj.name)}`));
                                             }}
                                         >
                                             <ExternalLink size={14} aria-hidden="true" />
