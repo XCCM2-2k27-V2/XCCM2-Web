@@ -87,7 +87,7 @@ function calculateRetryDelay(attempt: number, baseDelay: number): number {
  *
  * @example
  * ```typescript
- * const response = await fetchWithRetry('/api/projects', {
+ * const response = await fetchWithRetry(apiUrl(API_ROUTES.projects.list), {
  *   method: 'GET',
  *   headers: { Authorization: 'Bearer token' },
  *   timeout: 5000,

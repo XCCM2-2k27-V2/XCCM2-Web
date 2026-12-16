@@ -5,16 +5,16 @@
 #  À lancer APRÈS lancer-api.sh (dans un autre terminal). Ce script :
 #    1. vérifie les outils nécessaires (git, Node.js >= 20.9) et propose
 #       d'installer ceux qui manquent ;
-#    2. récupère le dépôt XCCM2-Web s'il n'est pas déjà sur le PC ;
+#    2. récupère le dépôt XCCM2-Web, ou le met à jour avec la version de GitHub ;
 #    3. crée le fichier .env.local (adresse de l'API, clé JWT identique à l'API) ;
-#    4. installe les dépendances npm ;
+#    4. installe les dépendances npm (à chaque changement de package-lock.json) ;
 #    5. vérifie que l'API répond, puis lance le front (http://localhost:3000).
 #
 #  Utilisation :   bash lancer-web.sh [options]
 #    --port N              port du front (3000 par défaut ; sinon le premier libre entre 3000 et 3005)
 #    --api URL             adresse de l'API (http://localhost:3001 par défaut)
-#    --branche NOM         branche à utiliser au premier clonage (main par défaut)
-#    --maj                 met à jour le dépôt (git pull) avant de lancer
+#    --branche NOM         branche à lancer (main par défaut)
+#    --sans-maj            ne met pas à jour le dépôt (par défaut : version de GitHub)
 #    --installer-seulement prépare tout mais ne lance pas le front
 #    -y, --oui             répond « oui » à toutes les questions
 #    -h, --aide            affiche cette aide
@@ -31,13 +31,14 @@ NODE_MIN="20.9.0"
 NODE_INSTALL_MAJOR="22"
 
 WEB_PORT=""; API_URL="http://localhost:3001"; BRANCH="main"
-DO_UPDATE=0; SETUP_ONLY=0; ASSUME_YES=0
+DO_UPDATE=1; SETUP_ONLY=0; ASSUME_YES=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --port) WEB_PORT="${2:?--port attend un numéro}"; shift ;;
     --api) API_URL="${2:?--api attend une adresse}"; shift ;;
     --branche) BRANCH="${2:?--branche attend un nom}"; shift ;;
-    --maj) DO_UPDATE=1 ;;
+    --maj) DO_UPDATE=1 ;;   # ancienne option, la mise à jour est maintenant faite par défaut
+    --sans-maj) DO_UPDATE=0 ;;
     --installer-seulement) SETUP_ONLY=1 ;;
     -y|--oui) ASSUME_YES=1 ;;
     -h|--aide) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -122,10 +123,38 @@ fi
 [ -f "$WEB_DIR/package.json" ] && [ -d "$WEB_DIR/app" ] || die "$WEB_DIR ne ressemble pas au dépôt du front."
 cd "$WEB_DIR"
 ok "Dossier : $WEB_DIR (branche $(git branch --show-current 2>/dev/null || echo '?'))"
-if [ "$DO_UPDATE" = 1 ]; then
-  if [ -n "$(git status --porcelain)" ]; then warn "Modifications locales présentes : mise à jour ignorée."
-  else git pull --ff-only && ok "Dépôt à jour"; fi
-fi
+# update_repo URL BRANCHE : aligne le dossier sur la version de GitHub, sans jamais
+# écraser un travail local (modifications non commitées, autre branche, commits locaux).
+update_repo() {
+  local url="$1" branch="$2" current
+  current="$(git branch --show-current 2>/dev/null || true)"
+  # package-lock.json modifié seul : c'est npm install qui l'a réécrit, pas un travail local.
+  if [ "$(git status --porcelain --untracked-files=no)" = " M package-lock.json" ]; then
+    git checkout --quiet -- package-lock.json
+  fi
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    warn "Modifications locales présentes : mise à jour ignorée (version locale lancée)."; return
+  fi
+  if [ "$current" != "$branch" ]; then
+    if git show-ref --verify --quiet "refs/heads/$branch" || git ls-remote --exit-code --heads "$url" "$branch" >/dev/null 2>&1; then
+      warn "Le dossier était sur la branche « ${current:-?} » : passage sur « $branch »."
+      git fetch --quiet "$url" "$branch" || { warn "GitHub injoignable : version locale lancée."; return; }
+      if git show-ref --verify --quiet "refs/heads/$branch"; then git switch --quiet "$branch" || { warn "Changement de branche impossible : version locale lancée."; return; }
+      else git switch --quiet -c "$branch" FETCH_HEAD || { warn "Changement de branche impossible : version locale lancée."; return; }; fi
+    else
+      warn "Branche « $branch » introuvable : version locale lancée."; return
+    fi
+  fi
+  local before; before="$(git rev-parse --short HEAD)"
+  if ! git fetch --quiet "$url" "$branch"; then warn "GitHub injoignable : version locale lancée ($before)."; return; fi
+  if git merge --ff-only --quiet FETCH_HEAD 2>/dev/null; then
+    local after; after="$(git rev-parse --short HEAD)"
+    if [ "$before" = "$after" ]; then ok "Déjà à jour avec GitHub ($after)"; else ok "Mis à jour avec GitHub : $before → $after"; fi
+  else
+    warn "Des commits locaux divergent de GitHub : mise à jour ignorée (version locale lancée)."
+  fi
+}
+if [ "$DO_UPDATE" = 1 ]; then update_repo "$REPO_URL" "$BRANCH"; else ok "Mise à jour ignorée (--sans-maj)"; fi
 
 # --- 3. Fichier .env.local --------------------------------------------------------
 step "3/5 Configuration (.env.local)"
@@ -153,6 +182,8 @@ if [ ! -f .env.local ]; then
 else
   ok ".env.local existant conservé"
 fi
+# Réglage ajouté depuis (blocs de contenu) : origine des vidéos/sons autorisée par la CSP.
+grep -q '^NEXT_PUBLIC_MEDIA_ORIGINS=' .env.local || { set_env .env.local NEXT_PUBLIC_MEDIA_ORIGINS "http://localhost:9000"; ok "NEXT_PUBLIC_MEDIA_ORIGINS ajouté au .env.local"; }
 WEB_SECRET="$(get_env .env.local JWT_SECRET)"
 if [ -n "$API_SECRET" ]; then
   if [ "$WEB_SECRET" != "$API_SECRET" ]; then
@@ -174,9 +205,14 @@ fi
 
 # --- 4. Dépendances --------------------------------------------------------------
 step "4/5 Dépendances npm"
-if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+# Empreinte de package.json + package-lock.json : toute dépendance ajoutée sur GitHub
+# (ex. après une fusion) déclenche une réinstallation, quelle que soit la date des fichiers.
+deps_hash() { cat package.json package-lock.json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(require("crypto").createHash("sha256").update(d).digest("hex")))'; }
+DEPS_STAMP="node_modules/.xccm-deps"
+if [ ! -d node_modules ] || [ "$(cat "$DEPS_STAMP" 2>/dev/null)" != "$(deps_hash)" ]; then
   echo "  Installation des dépendances (quelques minutes la première fois)…"
-  npm ci --no-audit --no-fund --loglevel=error || npm install --no-audit --no-fund --loglevel=error
+  npm ci --no-audit --no-fund --loglevel=error || npm install --no-audit --no-fund --loglevel=error || die "Échec de l'installation des dépendances (voir ci-dessus)."
+  deps_hash > "$DEPS_STAMP"
   ok "Dépendances installées"
 else
   ok "Dépendances déjà à jour"

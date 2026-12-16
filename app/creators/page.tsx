@@ -1,19 +1,19 @@
 "use client";
 
+import { API_ROUTES, API_BASE_URL, apiUrl } from '@/lib/routes';
 import React from 'react';
 import { Award, UserPlus, Users, BookOpen, Star, Trophy, Eye } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 const CreatorsPage = () => {
+    const t = useTranslations('creators');
     const [creators, setCreators] = React.useState<any[]>([]);
     const [isLoading, setIsLoading] = React.useState(true);
-
-    // Define API URL with fallback
-    const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
     React.useEffect(() => {
         const fetchCreators = async () => {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/creators/top`);
+                const response = await fetch(apiUrl(API_ROUTES.creatorsTop));
                 const data = await response.json();
                 if (data.success) {
                     setCreators(data.data);
@@ -29,10 +29,10 @@ const CreatorsPage = () => {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen flex items-center justify-center">
+            <div className="min-h-screen flex items-center justify-center" role="status">
                 <div className="text-center">
-                    <div className="w-16 h-16 border-4 border-[#99334C] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-gray-600 font-medium">Recherche des meilleurs créateurs...</p>
+                    <div className="w-16 h-16 border-4 border-[#99334C] border-t-transparent rounded-full animate-spin mx-auto mb-4" aria-hidden="true"></div>
+                    <p className="text-gray-600 font-medium">{t('loading')}</p>
                 </div>
             </div>
         );
@@ -45,13 +45,12 @@ const CreatorsPage = () => {
                 <div className="max-w-7xl mx-auto text-center">
                     <div className="flex justify-center mb-6">
                         <div className="w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center border border-yellow-500/50">
-                            <Trophy className="w-8 h-8 text-yellow-500" />
+                            <Trophy className="w-8 h-8 text-yellow-500" aria-hidden="true" />
                         </div>
                     </div>
-                    <h1 className="text-4xl md:text-5xl font-bold mb-4">Top Créateurs</h1>
+                    <h1 className="text-4xl md:text-5xl font-bold mb-4">{t('title')}</h1>
                     <p className="text-xl text-gray-300 max-w-2xl mx-auto">
-                        Découvrez les esprits brillants qui partagent leur savoir sur XCCM.
-                        Suivez-les pour ne rien manquer de leurs prochaines publications.
+                        {t('subtitle')}
                     </p>
                 </div>
             </div>
@@ -66,9 +65,10 @@ const CreatorsPage = () => {
 
                                 {/* Rank Badge */}
                                 <div className="absolute top-0 right-0 p-4">
-                                    <span className={`text-6xl font-black opacity-5 group-hover:opacity-10 transition-opacity ${rank <= 3 ? 'text-yellow-500' : 'text-gray-900'}`}>
+                                    <span aria-hidden="true" className={`text-6xl font-black opacity-5 group-hover:opacity-10 transition-opacity ${rank <= 3 ? 'text-yellow-500' : 'text-gray-900'}`}>
                                         #{rank}
                                     </span>
+                                    <span className="sr-only">{t('rank', { rank })}</span>
                                 </div>
 
                                 <div className="flex flex-col items-center text-center relative z-10">
@@ -90,37 +90,37 @@ const CreatorsPage = () => {
                                     <p className="text-[#99334C] font-medium text-sm mb-4">{creator.role}</p>
 
                                     <p className="text-gray-600 text-sm mb-6 line-clamp-2">
-                                        Passionné par la création de contenus pédagogiques de qualité sur XCCM.
+                                        {t('bio')}
                                     </p>
 
                                     {/* Stats */}
                                     <div className="flex items-center justify-center gap-6 w-full mb-6 pb-6 border-b border-gray-100">
                                         <div className="text-center">
                                             <p className="font-bold text-gray-900">{creator.stats?.likes || 0}</p>
-                                            <p className="text-xs text-gray-500">Likes</p>
+                                            <p className="text-xs text-gray-500">{t('likes')}</p>
                                         </div>
                                         <div className="text-center">
                                             <p className="font-bold text-gray-900">{creator.stats?.projects || 0}</p>
-                                            <p className="text-xs text-gray-500">Projets</p>
+                                            <p className="text-xs text-gray-500">{t('projects')}</p>
                                         </div>
                                         <div className="text-center">
                                             <div className="flex items-center gap-1 justify-center">
                                                 <span className="font-bold text-gray-900">{creator.stats?.views || 0}</span>
-                                                <Eye className="w-3 h-3 text-blue-500" />
+                                                <Eye className="w-3 h-3 text-blue-500" aria-hidden="true" />
                                             </div>
-                                            <p className="text-xs text-gray-500">Vues</p>
+                                            <p className="text-xs text-gray-500">{t('views')}</p>
                                         </div>
                                     </div>
 
                                     <div className="flex flex-wrap gap-2 justify-center mb-6">
                                         <span className="px-3 py-1 bg-gray-50 text-gray-600 rounded-full text-xs font-medium">
-                                            Créateur Actif
+                                            {t('badge')}
                                         </span>
                                     </div>
 
-                                    <button className="w-full py-3 bg-[#99334C] text-white rounded-xl font-bold hover:bg-[#7a283d] transition-colors flex items-center justify-center gap-2">
-                                        <UserPlus className="w-4 h-4" />
-                                        Suivre
+                                    <button type="button" aria-label={t('followLabel', { name: creator.name })} className="w-full py-3 bg-[#99334C] text-white rounded-xl font-bold hover:bg-[#7a283d] transition-colors flex items-center justify-center gap-2">
+                                        <UserPlus className="w-4 h-4" aria-hidden="true" />
+                                        {t('follow')}
                                     </button>
                                 </div>
                             </div>

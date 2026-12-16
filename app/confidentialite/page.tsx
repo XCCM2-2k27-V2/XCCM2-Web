@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES } from '@/lib/routes';
 import React from 'react';
 import { Shield, Lock, Eye, Database, Users, FileText, Mail, AlertCircle } from 'lucide-react';
 
@@ -215,7 +216,7 @@ const ConfidentialitePage = () => {
                 </p>
               </div>
               <a
-                href="/about#contact"
+                href={`${PAGES.about}#contact`}
                 className="bg-white text-[#99334C] px-6 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all hover:scale-105"
               >
                 Nous contacter

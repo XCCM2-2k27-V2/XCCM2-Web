@@ -1,4 +1,5 @@
 import { getAuthHeaders } from "@/lib/apiHelper";
+import { API_ROUTES } from "@/lib/routes";
 
 export interface RevisionAuthor {
     user_id: string;
@@ -22,12 +23,13 @@ export interface BlameEntry {
 
 export type BlameMap = Record<string, BlameEntry>;
 
+// Base locale conservée : chaîne vide par défaut (appel relatif), contrairement à API_BASE_URL de '@/lib/routes'.
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export const granuleRevisionService = {
     async getRevisions(prName: string, notionId: string): Promise<GranuleRevision[]> {
         const res = await fetch(
-            `${API_BASE}/api/projects/${encodeURIComponent(prName)}/granules/${notionId}/revisions`,
+            `${API_BASE}${API_ROUTES.projects.granuleRevisions(prName, notionId)}`,
             { headers: getAuthHeaders() }
         );
         if (!res.ok) throw new Error("Impossible de charger l'historique");
@@ -37,7 +39,7 @@ export const granuleRevisionService = {
 
     async getBlame(prName: string): Promise<BlameMap> {
         const res = await fetch(
-            `${API_BASE}/api/projects/${encodeURIComponent(prName)}/blame`,
+            `${API_BASE}${API_ROUTES.projects.blame(prName)}`,
             { headers: getAuthHeaders() }
         );
         if (!res.ok) return {};

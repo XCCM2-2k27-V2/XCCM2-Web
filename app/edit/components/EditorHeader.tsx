@@ -1,3 +1,4 @@
+import { PAGES } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -173,7 +174,7 @@ const EditorHeader: React.FC<EditorHeaderProps> = ({
                 {!isEmbedded && (
                     <RichTooltip title="Accueil" description="Retourner à la gestion de vos projets." shortcut="Alt+H">
                         <Link
-                            href="/edit-home"
+                            href={PAGES.editHome}
                             className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:text-[#99334C] dark:hover:text-[#ff9daf]"
                         >
                             <Home className="w-5 h-5" />

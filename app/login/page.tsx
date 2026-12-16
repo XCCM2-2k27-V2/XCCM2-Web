@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
 import React, { useState, useEffect, Suspense } from 'react';
 import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Facebook, Instagram, Twitter } from 'lucide-react';
@@ -63,7 +64,7 @@ const LoginPage = () => {
       if (redirectTo) {
         router.push(redirectTo);
       } else {
-        router.push('/edit-home');
+        router.push(PAGES.editHome);
       }
     } catch (err: any) {
       toast.error(err.message || t('loginFailed'));
@@ -76,16 +77,14 @@ const LoginPage = () => {
 
   const handleGoogleLogin = () => {
     setOauthLoading('google');
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
-    const callbackUrl = `${apiBase}/api/auth/bridge?mode=login&provider=google`;
-    window.location.href = `${apiBase}/api/auth/signin/google?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    const callbackUrl = withQuery(apiUrl(API_ROUTES.auth.bridge), 'mode=login&provider=google');
+    window.location.href = apiUrl(API_ROUTES.auth.signIn('google', callbackUrl));
   };
 
   const handleMicrosoftLogin = () => {
     setOauthLoading('microsoft');
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
-    const callbackUrl = `${apiBase}/api/auth/bridge?mode=login&provider=microsoft`;
-    window.location.href = `${apiBase}/api/auth/signin/azure-ad?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    const callbackUrl = withQuery(apiUrl(API_ROUTES.auth.bridge), 'mode=login&provider=microsoft');
+    window.location.href = apiUrl(API_ROUTES.auth.signIn('azure-ad', callbackUrl));
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -113,7 +112,7 @@ const LoginPage = () => {
         <div className={`relative z-10 flex flex-col justify-between p-12 text-white w-full transition-all duration-700 ease-out delay-300 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
           }`}>
           <button
-            onClick={() => router.push('/')}
+            onClick={() => router.push(PAGES.home)}
             className="flex items-center gap-2 text-white/90 hover:text-white transition-colors w-fit group"
           >
             <ArrowLeft className="w-5 h-5 transition-transform group-hover:-translate-x-1" />
@@ -154,7 +153,11 @@ const LoginPage = () => {
           </div>
 
           <p className="text-sm text-white/70">
-            {t('clickingAccept')} <a href="#" className="underline hover:text-white">{t('privacyPolicy')}</a> {tc('and')} <a href="#" className="underline hover:text-white">{t('termsOfUse')}</a>.
+            {/* Les liens pointent vers les vraies pages (ils étaient « # ») et s'ouvrent dans un nouvel onglet pour ne pas perdre la saisie */}
+            {t('clickingAccept')}{' '}
+            <a href={PAGES.privacy} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{t('privacyPolicy')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>
+            {' '}{tc('and')}{' '}
+            <a href={PAGES.terms} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{t('termsOfUse')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>.
           </p>
         </div>
       </div>
@@ -165,7 +168,7 @@ const LoginPage = () => {
           }`}>
           <div className="lg:hidden mb-8">
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push(PAGES.home)}
               className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors mb-6 group"
             >
               <ArrowLeft className="w-5 h-5 transition-transform group-hover:-translate-x-1" />
@@ -317,7 +320,7 @@ const LoginPage = () => {
 
             <div className="text-center">
               <Link
-                href="/forgot-password"
+                href={PAGES.forgotPassword}
                 className="text-sm text-[#99334C] dark:text-[#ff9daf] hover:underline font-medium"
               >
                 {t('forgotPassword')}
@@ -327,7 +330,7 @@ const LoginPage = () => {
             <div className="text-center pt-4 border-t border-gray-200 dark:border-gray-800">
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 {t('noAccount')}{' '}
-                <a href="/register" className="text-[#99334C] dark:text-[#ff9daf] hover:underline font-semibold">
+                <a href={PAGES.register} className="text-[#99334C] dark:text-[#ff9daf] hover:underline font-semibold">
                   {t('createAccount')}
                 </a>
               </p>
@@ -335,7 +338,10 @@ const LoginPage = () => {
           </form>
 
           <p className="lg:hidden mt-8 text-xs text-center text-gray-500 dark:text-gray-400">
-            {t('clickingAccept')} <a href="#" className="underline">{t('privacyPolicy')}</a> {t('and')} <a href="#" className="underline">{t('termsOfUse')}</a>.
+            {t('clickingAccept')}{' '}
+            <a href={PAGES.privacy} target="_blank" rel="noopener noreferrer" className="underline">{t('privacyPolicy')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>
+            {' '}{t('and')}{' '}
+            <a href={PAGES.terms} target="_blank" rel="noopener noreferrer" className="underline">{t('termsOfUse')}<span className="sr-only"> {tc('opensInNewTab')}</span></a>.
           </p>
         </div>
       </div>

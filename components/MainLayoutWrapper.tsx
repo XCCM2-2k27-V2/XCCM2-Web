@@ -1,15 +1,16 @@
 "use client";
 
+import { PAGES, PAGE_PREFIXES } from '@/lib/routes';
 import { usePathname } from "next/navigation";
 import React from "react";
 
 export default function MainLayoutWrapper({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
 
-    const shouldHidePadding = pathname?.startsWith('/book-reader') ||
-        pathname?.startsWith('/admin') ||
-        pathname?.startsWith('/embed') ||
-        (pathname?.startsWith('/edit') && !pathname?.startsWith('/edit-home'));
+    const shouldHidePadding = pathname?.startsWith(PAGES.bookReader) ||
+        pathname?.startsWith(PAGES.admin) ||
+        pathname?.startsWith(PAGE_PREFIXES.embed) ||
+        (pathname?.startsWith(PAGES.edit) && !pathname?.startsWith(PAGES.editHome));
 
     return (
         <div

@@ -1,6 +1,9 @@
 ﻿import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import fr from '@/messages/fr.json';
+import en from '@/messages/en.json';
 
 // Mock framer-motion to avoid animation issues in jsdom
 vi.mock('framer-motion', () => ({
@@ -13,6 +16,14 @@ vi.mock('framer-motion', () => ({
 }));
 
 import ConfirmationModal from '@/components/UI/ConfirmationModal';
+
+// Le composant lit ses textes par défaut (Confirmer / Annuler / Fermer) dans les traductions :
+// on l'affiche donc avec les vrais fichiers messages/fr.json et en.json.
+const renderIn = (ui: React.ReactElement, locale: 'fr' | 'en') =>
+  rtlRender(
+    <NextIntlClientProvider locale={locale} messages={locale === 'fr' ? fr : en}>{ui}</NextIntlClientProvider>,
+  );
+const render = (ui: React.ReactElement) => renderIn(ui, 'fr');
 
 const defaultProps = {
   isOpen: true,
@@ -94,5 +105,21 @@ describe('ConfirmationModal', () => {
   it('variante info utilise les styles par défaut', () => {
     const { container } = render(<ConfirmationModal {...defaultProps} variant="info" />);
     expect(container.querySelector('[class*="99334C"]')).toBeTruthy();
+  });
+
+  it('en anglais : boutons et bouton de fermeture par défaut traduits', () => {
+    renderIn(<ConfirmationModal {...defaultProps} />, 'en');
+    expect(screen.getByRole('button', { name: en.common.confirm })).toBeTruthy();
+    expect(screen.getByRole('button', { name: en.common.cancel })).toBeTruthy();
+    expect(screen.getByRole('button', { name: en.common.close })).toBeTruthy();
+    expect(screen.queryByText('Confirmer')).toBeNull();
+    expect(screen.queryByText('Annuler')).toBeNull();
+  });
+
+  it('les textes passés en propriétés priment sur les textes par défaut, dans toutes les langues', () => {
+    renderIn(<ConfirmationModal {...defaultProps} confirmText="Delete" cancelText="Keep" />, 'en');
+    expect(screen.getByText('Delete')).toBeTruthy();
+    expect(screen.getByText('Keep')).toBeTruthy();
+    expect(screen.queryByText(en.common.confirm)).toBeNull();
   });
 });
