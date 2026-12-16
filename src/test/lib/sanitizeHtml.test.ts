@@ -51,3 +51,21 @@ describe("escapeHtml et escapeRegExp", () => {
         expect("x a+b (c) y".replace(re, "#")).toBe("x # y");
     });
 });
+
+describe("sanitizeHtml et les mentions de notions", () => {
+    it("garde les attributs posés sur un lien de mention", () => {
+        const html =
+            '<a data-type="notion-mention" data-reference-id="n42" href="#n42" class="mention" ' +
+            'aria-disabled="true" title="Aller à « Algèbre »">Algèbre</a>';
+        const out = sanitizeHtml(html);
+        for (const attr of ['data-type="notion-mention"', 'data-reference-id="n42"', 'href="#n42"', 'class="mention"', 'aria-disabled="true"', 'title="Aller à « Algèbre »"']) {
+            expect(out).toContain(attr);
+        }
+    });
+
+    it("retire quand même un script glissé dans une mention", () => {
+        const out = sanitizeHtml('<a data-type="notion-mention" href="#n1" onclick="alert(1)">x<script>alert(2)</script></a>');
+        expect(out).not.toMatch(/onclick|<script/i);
+        expect(out).toContain('href="#n1"');
+    });
+});

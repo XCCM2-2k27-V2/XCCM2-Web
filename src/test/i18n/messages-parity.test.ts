@@ -23,8 +23,8 @@ function leaves(tree: Tree, prefix = ''): Record<string, string> {
 const tokens = (text: string) =>
   [...(text.match(/\{[A-Za-z0-9_]+\}|<\/?[a-z]+>/g) ?? [])].sort();
 
-const frLeaves = leaves(fr as Tree);
-const enLeaves = leaves(en as Tree);
+const frLeaves = leaves(fr as unknown as Tree);
+const enLeaves = leaves(en as unknown as Tree);
 
 describe('messages fr / en', () => {
   it('ont exactement les mêmes clés', () => {

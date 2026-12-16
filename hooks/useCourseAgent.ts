@@ -98,11 +98,12 @@ export function useCourseAgent(options: UseCourseAgentOptions) {
       const errorData = await response.json().catch(() => ({ error: 'Erreur serveur' }));
       if (response.status === 504) {
         throw new Error(
-          errorData.error
+          errorData.message || errorData.error
             || 'Délai dépassé (504). La génération Mistral est trop longue — essayez une structure plus petite.'
         );
       }
-      throw new Error(errorData.error || `Erreur ${response.status}`);
+      // Texte lisible dans `message` (429, 503…) ; `error` est l'ancien format.
+      throw new Error(errorData.message || errorData.error || `Erreur ${response.status}`);
     }
 
     const data = await response.json();

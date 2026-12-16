@@ -26,7 +26,15 @@ const ALLOWED: Record<string, { exprs: string[]; reason: string }> = {
         exprs: ["renderedHtml"],
         reason: "HTML produit par KaTeX (trust désactivé par défaut) ; formule échappée en cas d'erreur",
     },
-    "components/Editor/Panels/UnifiedAIPanel.tsx": {
+    "app/book-reader/components/ReaderContent.tsx": {
+        exprs: ["notionHtml"],
+        reason: "calculé par sanitizeHtml(annotate(...)) dans le useMemo",
+    },
+    "app/classrooms/[classId]/reader/components/ClassroomReaderContent.tsx": {
+        exprs: ["notionHtml"],
+        reason: "calculé par sanitizeHtml(annotate(...)) dans le useMemo",
+    },
+    "components/Editor/Panels/ai/ChatMessageItem.tsx": {
         exprs: ["html"],
         reason: "texte de l'IA passé par escapeHtml() avant la mise en forme (renderContent)",
     },

@@ -14,13 +14,20 @@ import {
     FileText,
     PlusCircle,
     Maximize,
-    Info,
     Sigma,
     HelpCircle,
     Eye,
     Code,
     Link,
-    GitFork
+    GitFork,
+    Table as TableIcon,
+    BookMarked,
+    Lightbulb,
+    AlertTriangle,
+    Target,
+    Video,
+    AudioLines,
+    Globe
 } from 'lucide-react';
 import GlassPanel from '../UI/GlassPanel';
 
@@ -49,6 +56,8 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
 }) => {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const menuRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
+    const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
     const commands: SlashCommand[] = [
         {
@@ -86,6 +95,42 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
             action: () => { },
             category: 'Formatage',
             aliases: ['ol', 'num', 'ordered']
+        },
+        {
+            id: 'video',
+            label: 'Vidéo',
+            description: 'Insérer une vidéo (MP4, WebM, Ogg)',
+            icon: <Video size={18} />,
+            action: () => { },
+            category: 'Média',
+            aliases: ['video', 'vidéo', 'film', 'mp4', 'clip']
+        },
+        {
+            id: 'audio',
+            label: 'Audio',
+            description: 'Insérer un fichier audio (MP3, WAV, Ogg, M4A)',
+            icon: <AudioLines size={18} />,
+            action: () => { },
+            category: 'Média',
+            aliases: ['audio', 'son', 'musique', 'mp3', 'wav', 'podcast']
+        },
+        {
+            id: 'embed',
+            label: 'Contenu externe',
+            description: 'Intégrer YouTube, Vimeo, Dailymotion, Loom, Google Slides',
+            icon: <Globe size={18} />,
+            action: () => { },
+            category: 'Média',
+            aliases: ['embed', 'iframe', 'youtube', 'vimeo', 'dailymotion', 'loom', 'slides', 'externe', 'integrer', 'intégrer']
+        },
+        {
+            id: 'table',
+            label: 'Tableau',
+            description: 'Insérer un tableau 3 × 3 éditable',
+            icon: <TableIcon size={18} />,
+            action: () => { },
+            category: 'Structure',
+            aliases: ['table', 'tableau', 'tab', 'grille', 'grid']
         },
         {
             id: 'image',
@@ -151,13 +196,40 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
             aliases: ['capt', 'capture', 'zone', 'screen']
         },
         {
-            id: 'note',
-            label: 'Bloc Note',
-            description: 'Encadré bleu pour remarques',
-            icon: <Info size={18} />,
+            id: 'note-definition',
+            label: 'Encadré : Définition',
+            description: 'Mettre en avant une définition',
+            icon: <BookMarked size={18} />,
             action: () => { },
-            category: 'Design',
-            aliases: ['note', 'info', 'remarque', 'bloc']
+            category: 'Encadrés',
+            aliases: ['note', 'definition', 'def', 'info', 'remarque', 'bloc']
+        },
+        {
+            id: 'note-exemple',
+            label: 'Encadré : Exemple',
+            description: 'Illustrer par un exemple',
+            icon: <Lightbulb size={18} />,
+            action: () => { },
+            category: 'Encadrés',
+            aliases: ['exemple', 'example', 'illustration', 'cas']
+        },
+        {
+            id: 'note-attention',
+            label: 'Encadré : Attention',
+            description: 'Signaler un piège ou une erreur fréquente',
+            icon: <AlertTriangle size={18} />,
+            action: () => { },
+            category: 'Encadrés',
+            aliases: ['attention', 'warning', 'erreur', 'piege', 'piège']
+        },
+        {
+            id: 'note-a-retenir',
+            label: 'Encadré : À retenir',
+            description: 'Résumer l’essentiel à mémoriser',
+            icon: <Target size={18} />,
+            action: () => { },
+            category: 'Encadrés',
+            aliases: ['a-retenir', 'retenir', 'essentiel', 'resume', 'résumé', 'key']
         },
         {
             id: 'math',
@@ -198,11 +270,11 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
         {
             id: 'refnotion',
             label: 'Référencer une Notion',
-            description: 'Lier vers une Notion existante du projet',
+            description: 'Mentionner une notion du projet (raccourci : @)',
             icon: <Link size={18} />,
             action: () => { },
             category: 'Graphe de Connaissances',
-            aliases: ['ref', 'lien', 'xref', 'refnotion', 'link', 'notion', 'renvoi']
+            aliases: ['ref', 'lien', 'xref', 'refnotion', 'link', 'notion', 'renvoi', 'mention', '@']
         },
         {
             id: 'diagram',
@@ -225,16 +297,44 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
         setSelectedIndex(0);
     }, [filter]);
 
+    // Le filtre peut réduire la liste : garder un index valide.
+    useEffect(() => {
+        setSelectedIndex((prev) =>
+            filteredCommands.length === 0 ? 0 : Math.min(prev, filteredCommands.length - 1)
+        );
+    }, [filteredCommands.length]);
+
+    // Garder l'élément actif visible dans la liste (et non déplacer le curseur
+    // dans l'éditeur, qui se trouve derrière le menu).
+    useEffect(() => {
+        const item = itemRefs.current[selectedIndex];
+        if (item && typeof item.scrollIntoView === 'function') {
+            item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+    }, [selectedIndex, filteredCommands.length]);
+
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+
+            const handledKeys = ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', 'Escape'];
+            if (!handledKeys.includes(e.key)) return;
+
+            // Capture : ProseMirror ne doit pas recevoir les flèches/Entrée et
+            // déplacer la sélection derrière le menu.
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+
             if (e.key === 'ArrowDown') {
-                e.preventDefault();
                 setSelectedIndex(prev => (prev + 1) % Math.max(1, filteredCommands.length));
             } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
                 setSelectedIndex(prev => (prev - 1 + filteredCommands.length) % Math.max(1, filteredCommands.length));
+            } else if (e.key === 'Home') {
+                setSelectedIndex(0);
+            } else if (e.key === 'End') {
+                setSelectedIndex(Math.max(0, filteredCommands.length - 1));
             } else if (e.key === 'Enter') {
-                e.preventDefault();
                 if (filteredCommands[selectedIndex]) {
                     onSelect(filteredCommands[selectedIndex]);
                 }
@@ -243,8 +343,8 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
             }
         };
 
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+        window.addEventListener('keydown', handleKeyDown, true);
+        return () => window.removeEventListener('keydown', handleKeyDown, true);
     }, [filteredCommands, selectedIndex, onSelect, onClose]);
 
     useEffect(() => {
@@ -279,10 +379,21 @@ export const SlashMenu: React.FC<SlashMenuProps> = ({
                         <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest px-2">Actions Rapides</span>
                     </div>
 
-                    <div className="overflow-y-auto py-1 custom-scrollbar">
+                    <div
+                        ref={listRef}
+                        className="overflow-y-auto py-1 custom-scrollbar"
+                        role="listbox"
+                        aria-label="Blocs à insérer"
+                        aria-activedescendant={filteredCommands[selectedIndex] ? `slash-option-${filteredCommands[selectedIndex].id}` : undefined}
+                    >
                         {filteredCommands.map((cmd, index) => (
                             <button
                                 key={cmd.id}
+                                id={`slash-option-${cmd.id}`}
+                                ref={(element) => { itemRefs.current[index] = element; }}
+                                type="button"
+                                role="option"
+                                aria-selected={index === selectedIndex}
                                 className={`w-full px-3 py-2.5 flex items-start gap-3 transition-colors text-left ${index === selectedIndex ? 'bg-[#99334C15] dark:bg-[#99334C20] border-l-2 border-[#99334C]' : 'border-l-2 border-transparent hover:bg-gray-50 dark:hover:bg-gray-800/50'
                                     }`}
                                 onClick={() => onSelect(cmd)}

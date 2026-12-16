@@ -8,6 +8,8 @@ import { stripHtml } from './toc/tocTree';
 
 export interface GranuleData {
   id: string;
+  /** Identifiant d'origine d'une notion importée, pour relier les mentions copiées avec elle. */
+  notion_id?: string;
   content: string; // Title / Label
   type: 'part' | 'chapter' | 'paragraph' | 'notion';
   icon?: string;

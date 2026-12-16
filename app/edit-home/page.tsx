@@ -111,7 +111,8 @@ const EditHomePage = () => {
     try {
       setIsLoading(true);
       const projectsData = await projectService.getAllProjects();
-      setProjects(projectsData);
+      // Un projet dont la suppression est en attente (délai d'annulation) reste masqué
+      setProjects(projectsData.filter(p => !pendingDeletions.current.has(p.pr_id)));
     } catch (err: any) {
       showApiError(err, { title: t('loadFailedTitle'), retry: loadProjects });
     } finally {
@@ -236,8 +237,22 @@ const EditHomePage = () => {
   };
 
   // Suppressions en attente (annulables pendant UNDO_DELAY_MS)
-  const pendingDeletions = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const pendingDeletions = useRef<Map<string, { timer: ReturnType<typeof setTimeout>; name: string }>>(new Map());
   const UNDO_DELAY_MS = 6000;
+
+  // Page fermée ou rechargée pendant le délai d'annulation : la suppression annoncée
+  // est envoyée tout de suite (keepalive), sinon le projet réapparaîtrait.
+  useEffect(() => {
+    const flushPendingDeletions = () => {
+      pendingDeletions.current.forEach(({ timer, name }) => {
+        clearTimeout(timer);
+        projectService.deleteProject(name, { keepalive: true }).catch(() => {});
+      });
+      pendingDeletions.current.clear();
+    };
+    window.addEventListener('pagehide', flushPendingDeletions);
+    return () => window.removeEventListener('pagehide', flushPendingDeletions);
+  }, []);
 
   // --- Logique de Suppression ---
   const clickDelete = (project: Project) => {
@@ -274,7 +289,7 @@ const EditHomePage = () => {
         loadProjects();
       }
     }, UNDO_DELAY_MS);
-    pendingDeletions.current.set(project.pr_id, timer);
+    pendingDeletions.current.set(project.pr_id, { timer, name: project.pr_name });
 
     showToast(t('deletedNamed', { name: project.pr_name }), 'success', {
       label: t('undo'),
@@ -736,15 +751,17 @@ const EditHomePage = () => {
                                     )}
                                   </button>
 
-                                  {/* Bouton Supprimer */}
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); clickDelete(project); }}
-                                    className="p-2 rounded-lg hover:bg-red-50 text-red-600 transition-all"
-                                    title={tc('delete')}
-                                    aria-label={t('deleteProject', { name: project.pr_name })}
-                                  >
-                                    <Trash2 className="w-5 h-5" aria-hidden="true" />
-                                  </button>
+                                  {/* Bouton Supprimer : réservé au propriétaire (l'API refuse aux invités) */}
+                                  {project.owner_id === user?.user_id && (
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); clickDelete(project); }}
+                                      className="p-2 rounded-lg hover:bg-red-50 text-red-600 transition-all"
+                                      title={tc('delete')}
+                                      aria-label={t('deleteProject', { name: project.pr_name })}
+                                    >
+                                      <Trash2 className="w-5 h-5" aria-hidden="true" />
+                                    </button>
+                                  )}
                                 </>
                               )}
                             </div>
