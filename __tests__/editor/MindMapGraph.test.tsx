@@ -16,7 +16,8 @@ vi.mock('@/services/exerciseService', () => ({
     exerciseService: { getExercises: vi.fn().mockResolvedValue([]) },
 }));
 
-import { MindMapWorkspace, buildMentionGraph, type MindMapViewState, type MindMapWorkspaceProps } from '@/components/Editor/MindMapWorkspace';
+import { buildMentionGraph } from '@/lib/mentionGraph';
+import { MindMapWorkspace, type MindMapViewState, type MindMapWorkspaceProps } from '@/components/Editor/MindMapWorkspace';
 
 const ID_A = '64b000000000000000000001';
 const ID_B = '64b000000000000000000002';
@@ -44,8 +45,11 @@ function courseWith(...notions: ReturnType<typeof notion>[]) {
 // ─── 1. buildMentionGraph ─────────────────────────────────────────────────────
 
 describe('buildMentionGraph', () => {
+    const graphOf = (parts: Parameters<typeof buildMentionGraph>[0], options?: Parameters<typeof buildMentionGraph>[2]) =>
+        buildMentionGraph(parts, 'Cible supprimée', options);
+
     it('crée un nœud par notion, dans l’ordre du cours, avec son contexte', () => {
-        const { nodes } = buildMentionGraph(courseWith(
+        const { nodes } = graphOf(courseWith(
             notion(ID_A, 'Alpha', '<p>a</p>', 1),
             notion(ID_B, 'Bêta', '<p>b</p>', 2),
         ));
@@ -60,7 +64,7 @@ describe('buildMentionGraph', () => {
     });
 
     it('crée une arête orientée par notion mentionnée', () => {
-        const { links } = buildMentionGraph(courseWith(
+        const { links } = graphOf(courseWith(
             notion(ID_A, 'Alpha', `<p>voir ${mention(ID_B)} et ${mention(ID_C)}</p>`, 1),
             notion(ID_B, 'Bêta', `<p>retour ${mention(ID_A)}</p>`, 2),
             notion(ID_C, 'Gamma', '<p>c</p>', 3),
@@ -75,7 +79,7 @@ describe('buildMentionGraph', () => {
     it('ajoute un granule dont l’introduction mentionne une notion, et lui seul', () => {
         const [part] = courseWith(notion(ID_A, 'Alpha', '<p>a</p>', 1));
         const intro = `<p>${mention(ID_A)}</p>`;
-        const { nodes, links } = buildMentionGraph([{
+        const { nodes, links } = graphOf([{
             ...part, part_intro: '<p>sans mention</p>', chapters: [{ ...part.chapters[0], chapter_intro: intro }],
         }]);
         expect(nodes.map(n => [n.id, n.type])).toEqual([['c1', 'chapter'], [ID_A, 'notion']]);
@@ -84,7 +88,7 @@ describe('buildMentionGraph', () => {
     });
 
     it('compte une seule arête quand une notion en mentionne une autre plusieurs fois', () => {
-        const { links } = buildMentionGraph(courseWith(
+        const { links } = graphOf(courseWith(
             notion(ID_A, 'Alpha', `<p>${mention(ID_B)} puis ${mention(ID_B)}</p>`, 1),
             notion(ID_B, 'Bêta', '<p>b</p>', 2),
         ));
@@ -92,26 +96,26 @@ describe('buildMentionGraph', () => {
     });
 
     it('ignore la mention d’une notion par elle-même', () => {
-        const { links } = buildMentionGraph(courseWith(
+        const { links } = graphOf(courseWith(
             notion(ID_A, 'Alpha', `<p>${mention(ID_A)}</p>`, 1),
         ));
         expect(links).toEqual([]);
     });
 
-    it('relie les mentions rompues à un seul nœud « Notion supprimée » par cible', () => {
-        const { nodes, links } = buildMentionGraph(courseWith(
+    it('relie les mentions rompues à un seul nœud par cible, nommé par l’appelant', () => {
+        const { nodes, links } = graphOf(courseWith(
             notion(ID_A, 'Alpha', `<p>${mention(ID_GONE)}</p>`, 1),
             notion(ID_B, 'Bêta', `<p>${mention(ID_GONE)}</p>`, 2),
         ));
         const ghosts = nodes.filter(n => n.type === 'missing');
         expect(ghosts).toHaveLength(1);
-        expect(ghosts[0]).toMatchObject({ label: 'Notion supprimée', editContent: null, editLevel: null });
+        expect(ghosts[0]).toMatchObject({ label: 'Cible supprimée', editContent: null, editLevel: null });
         expect(links.every(l => l.broken && l.target === ghosts[0].id)).toBe(true);
         expect(links).toHaveLength(2);
     });
 
     it('place les nœuds sur un cercle centré en (0, 0), le premier en haut', () => {
-        const { nodes, radius } = buildMentionGraph(courseWith(
+        const { nodes, radius } = graphOf(courseWith(
             notion(ID_A, 'Alpha', '', 1),
             notion(ID_B, 'Bêta', '', 2),
             notion(ID_C, 'Gamma', '', 3),
@@ -129,12 +133,25 @@ describe('buildMentionGraph', () => {
     it('agrandit le cercle quand il y a beaucoup de notions', () => {
         const many = Array.from({ length: 30 }, (_, i) =>
             notion(`64b0000000000000000001${String(i).padStart(2, '0')}`, `N${i}`, '', i));
-        expect(buildMentionGraph(courseWith(...many)).radius).toBeGreaterThan(220);
+        expect(graphOf(courseWith(...many)).radius).toBeGreaterThan(220);
+    });
+
+    it('pour les lecteurs, ne garde que les notions reliées, sans les introductions', () => {
+        const [part] = courseWith(
+            notion(ID_A, 'Alpha', `<p>${mention(ID_B)}</p>`, 1),
+            notion(ID_B, 'Bêta', '<p>b</p>', 2),
+            notion(ID_C, 'Gamma', '<p>citée par une introduction seulement</p>', 3),
+        );
+        const { nodes, links } = graphOf(
+            [{ ...part, part_intro: `<p>${mention(ID_C)}</p>` }], { linkedNotionsOnly: true },
+        );
+        expect(nodes.map(n => n.id)).toEqual([ID_A, ID_B]);
+        expect(links.map(l => l.id)).toEqual([`${ID_A}->${ID_B}`]);
     });
 
     it('accepte un cours vide ou incomplet', () => {
-        expect(buildMentionGraph([])).toEqual({ nodes: [], links: [], radius: 220 });
-        expect(buildMentionGraph([{ part_id: 'p', part_title: 'P', part_number: 1 } as never]).nodes).toEqual([]);
+        expect(graphOf([])).toEqual({ nodes: [], links: [], radius: 220 });
+        expect(graphOf([{ part_id: 'p', part_title: 'P', part_number: 1 } as never]).nodes).toEqual([]);
     });
 });
 

@@ -16,7 +16,8 @@ import EditorToolBar from './EditorToolBar';
 import { exerciseService, Exercise } from '@/services/exerciseService';
 import { NotionMentionPicker } from './NotionMentionPicker';
 import { useNotionMentions } from '@/hooks/useNotionMentions';
-import { extractMentionedNotionIds, type GranuleType } from '@/lib/notionMentions';
+import { buildMentionGraph, NODE_H, NODE_W } from '@/lib/mentionGraph';
+import { MentionEdges } from '@/components/MentionEdges';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -64,8 +65,6 @@ const NODE_THEME: Record<NodeType, { borderLight: string, borderDark: string, te
     missing:   { borderLight: '#fca5a5', borderDark: '#f87171', textLight: '#b91c1c', textDark: '#fca5a5', icon: <Unlink size={14} /> },
 };
 
-const NODE_W = 160;
-const NODE_H = 50;
 const H_GAP = 90;
 const V_GAP = 20;
 
@@ -233,143 +232,6 @@ export interface MindMapViewState {
 }
 
 const DEFAULT_SCALE = 0.9;
-
-// ─── Graphe des mentions ─────────────────────────────────────────────────────
-
-/** Mention d'une notion par une notion ou une introduction ; `broken` : la cible a été supprimée. */
-export interface MentionLink { id: string; source: string; target: string; broken: boolean; }
-
-const GRAPH_NODE_GAP = 40;
-const GRAPH_MIN_RADIUS = 220;
-const MISSING_NODE_PREFIX = 'missing-';
-
-/**
- * Graphe des mentions : chaque notion est un nœud, placé sur un cercle dans l'ordre
- * du cours ; chaque mention est une arête orientée. Une partie, un chapitre ou un
- * paragraphe n'y figure que si son introduction mentionne une notion. Une mention vers
- * une notion supprimée pointe vers un nœud « Notion supprimée ».
- * Coordonnées centrées sur (0, 0) ; `radius` sert à cadrer la vue.
- */
-export function buildMentionGraph(parts: Part[]): { nodes: NodeDef[]; links: MentionLink[]; radius: number } {
-    const texts: { type: GranuleType; id: string; label: string; html: string; mentioned: string[]; ctx: Pick<NodeDef, 'partTitle' | 'chapterTitle' | 'paraName'> }[] = [];
-    const addText = (type: GranuleType, id: string, label: string, html: string | null | undefined, ctx: typeof texts[number]['ctx']) => {
-        const mentioned = extractMentionedNotionIds(html).filter(targetId => targetId !== id);
-        if (type === 'notion' || mentioned.length > 0) texts.push({ type, id, label, html: html ?? '', mentioned, ctx });
-    };
-    for (const part of parts ?? []) {
-        const partCtx = { partTitle: part.part_title };
-        addText('part', part.part_id, part.part_title, part.part_intro, partCtx);
-        for (const chapter of part.chapters ?? []) {
-            const chapterCtx = { ...partCtx, chapterTitle: chapter.chapter_title };
-            addText('chapter', chapter.chapter_id, chapter.chapter_title, chapter.chapter_intro, chapterCtx);
-            for (const para of chapter.paragraphs ?? []) {
-                const paraCtx = { ...chapterCtx, paraName: para.para_name };
-                addText('paragraph', para.para_id, para.para_name, para.para_intro, paraCtx);
-                for (const notion of para.notions ?? []) {
-                    addText('notion', notion.notion_id, notion.notion_name, notion.notion_content, paraCtx);
-                }
-            }
-        }
-    }
-
-    const existing = new Set(texts.filter(({ type }) => type === 'notion').map(({ id }) => id));
-    const missingTargets: string[] = [];
-    const links: MentionLink[] = [];
-    for (const { id: source, mentioned } of texts) {
-        for (const targetId of mentioned) {
-            const broken = !existing.has(targetId);
-            const target = broken ? `${MISSING_NODE_PREFIX}${targetId}` : targetId;
-            if (broken && !missingTargets.includes(target)) missingTargets.push(target);
-            links.push({ id: `${source}->${target}`, source, target, broken });
-        }
-    }
-
-    const count = texts.length + missingTargets.length;
-    const radius = Math.max(GRAPH_MIN_RADIUS, (count * (NODE_W + GRAPH_NODE_GAP)) / (2 * Math.PI));
-    const position = (index: number) => {
-        const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(count, 1);
-        return { x: radius * Math.cos(angle) - NODE_W / 2, y: radius * Math.sin(angle) - NODE_H / 2 };
-    };
-    const baseNode = { width: NODE_W, height: NODE_H, hasChildren: false, isCollapsed: false, direction: 1 as const };
-
-    const nodes: NodeDef[] = [
-        ...texts.map(({ type, id, label, html, ctx }, i) => ({
-            ...baseNode, ...ctx, ...position(i),
-            id, label, type, editContent: html, granuleId: id,
-            editLevel: type === 'notion' ? 'notion' as const : 'intro' as const,
-        })),
-        ...missingTargets.map((id, i) => ({
-            ...baseNode, ...position(texts.length + i),
-            id, label: 'Notion supprimée', type: 'missing' as const,
-            editContent: null, editLevel: null, granuleId: id,
-        })),
-    ];
-    return { nodes, links, radius };
-}
-
-/** Point du bord d'un rectangle (centre, taille) sur la droite qui va vers `toward`. */
-function rectBorderPoint(cx: number, cy: number, w: number, h: number, toward: { x: number; y: number }) {
-    const dx = toward.x - cx;
-    const dy = toward.y - cy;
-    if (dx === 0 && dy === 0) return { x: cx, y: cy };
-    const t = Math.min(dx !== 0 ? (w / 2) / Math.abs(dx) : Infinity, dy !== 0 ? (h / 2) / Math.abs(dy) : Infinity);
-    return { x: cx + dx * t, y: cy + dy * t };
-}
-
-const MentionEdges: React.FC<{
-    nodes: NodeDef[];
-    links: MentionLink[];
-    transform: { x: number; y: number; scale: number };
-}> = React.memo(({ nodes, links, transform }) => {
-    const nodeMap = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
-    const linkIds = useMemo(() => new Set(links.map(l => l.id)), [links]);
-    const toScreen = (p: { x: number; y: number }) => ({ x: p.x * transform.scale + transform.x, y: p.y * transform.scale + transform.y });
-    const strokeWidth = Math.max(1, 1.5 * transform.scale);
-
-    return (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-0" aria-hidden="true">
-            <defs>
-                {[['mention-arrow', '#99334c'], ['mention-arrow-broken', '#ef4444']].map(([id, color]) => (
-                    <marker key={id} id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                        <path d="M 0 0 L 10 5 L 0 10 z" fill={color} />
-                    </marker>
-                ))}
-            </defs>
-            {links.map(link => {
-                const src = nodeMap.get(link.source);
-                const tgt = nodeMap.get(link.target);
-                if (!src || !tgt) return null;
-
-                const sc = { x: src.x + src.width / 2, y: src.y + src.height / 2 };
-                const tc = { x: tgt.x + tgt.width / 2, y: tgt.y + tgt.height / 2 };
-                // Mention réciproque : on courbe les deux arêtes de part et d'autre pour qu'elles ne se superposent pas
-                const bend = linkIds.has(`${link.target}->${link.source}`) ? 40 : 0;
-                const length = Math.hypot(tc.x - sc.x, tc.y - sc.y) || 1;
-                const control = {
-                    x: (sc.x + tc.x) / 2 + (-(tc.y - sc.y) / length) * bend,
-                    y: (sc.y + tc.y) / 2 + ((tc.x - sc.x) / length) * bend,
-                };
-                const start = toScreen(rectBorderPoint(sc.x, sc.y, src.width, src.height, control));
-                const end = toScreen(rectBorderPoint(tc.x, tc.y, tgt.width, tgt.height, control));
-                const c = toScreen(control);
-
-                return (
-                    <path
-                        key={link.id}
-                        d={`M ${start.x} ${start.y} Q ${c.x} ${c.y} ${end.x} ${end.y}`}
-                        fill="none"
-                        stroke={link.broken ? '#ef4444' : '#99334c'}
-                        strokeOpacity={0.75}
-                        strokeWidth={strokeWidth}
-                        strokeDasharray={link.broken ? `${6 * transform.scale} ${4 * transform.scale}` : undefined}
-                        markerEnd={`url(#${link.broken ? 'mention-arrow-broken' : 'mention-arrow'})`}
-                    />
-                );
-            })}
-        </svg>
-    );
-});
-MentionEdges.displayName = 'MentionEdges';
 
 // ─── Components ──────────────────────────────────────────────────────────────
 
@@ -673,7 +535,7 @@ export const MindMapWorkspace = forwardRef<MindMapWorkspaceHandle, MindMapWorksp
 
     // Vue graphe des mentions (retrouvée à la réouverture, comme le reste de la vue)
     const [viewMode, setViewMode] = useState<ViewMode>(initialView?.mode ?? 'tree');
-    const mentionGraph = useMemo(() => buildMentionGraph(parts), [parts]);
+    const mentionGraph = useMemo(() => buildMentionGraph(parts, 'Notion supprimée'), [parts]);
     const brokenMentionCount = mentionGraph.links.filter(l => l.broken).length;
     const visibleNodes = viewMode === 'graph' ? mentionGraph.nodes : nodes;
 
