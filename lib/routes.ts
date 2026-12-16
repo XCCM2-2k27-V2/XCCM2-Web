@@ -38,6 +38,19 @@ export const API_BASE_URL = getApiBaseUrl();
 /** Adresse complète d'une route de l'API : apiUrl(API_ROUTES.auth.login). */
 export const apiUrl = (path: string): string => `${getApiBaseUrl()}${path}`;
 
+/**
+ * Adresse affichable d'un fichier enregistré par l'API (photo de profil, couverture).
+ * Les fichiers sont désormais dans MinIO et l'API renvoie une adresse complète
+ * (http://localhost:9000/xccm-uploads/…), de même que les photos Google ou GitHub :
+ * elle est rendue telle quelle. Une adresse relative (« /uploads/… », ancien stockage
+ * sur le disque de l'API) est complétée par l'adresse de l'API.
+ */
+export const mediaUrl = (path: string | null | undefined): string | undefined => {
+    if (!path) return undefined;
+    if (/^(https?:|data:|blob:)/i.test(path)) return path;
+    return path.startsWith('/') ? apiUrl(path) : path;
+};
+
 // =============================================================================
 // Pages du front
 // =============================================================================

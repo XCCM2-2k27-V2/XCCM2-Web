@@ -1,6 +1,6 @@
 "use client";
 
-import { PAGES, withQuery } from '@/lib/routes';
+import { PAGES, withQuery, mediaUrl } from '@/lib/routes';
 import React, { useEffect, useState } from 'react';
 import {
     CheckCircle2,
@@ -164,7 +164,7 @@ export default function PublishedProjects() {
                                             <div className="flex items-center gap-5 min-w-[300px]">
                                                 <div className="w-14 h-14 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-center overflow-hidden shadow-inner group-hover:border-[#99334C]/30 transition-all duration-500 shrink-0">
                                                     {doc.cover_image ? (
-                                                        <img src={`${process.env.NEXT_PUBLIC_API_URL}${doc.cover_image}`} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                                        <img src={mediaUrl(doc.cover_image)} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
                                                         <FileText size={24} className="text-gray-200 group-hover:text-[#99334C]/30 transition-colors" aria-hidden="true" />
                                                     )}

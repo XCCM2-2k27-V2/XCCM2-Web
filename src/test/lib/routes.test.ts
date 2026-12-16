@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { PAGES, API_ROUTES, apiUrl, API_BASE_URL, withQuery } from '@/lib/routes';
+import { PAGES, API_ROUTES, apiUrl, API_BASE_URL, withQuery, mediaUrl } from '@/lib/routes';
 
 /**
  * Le fichier de routage doit rester fidèle au code : chaque page déclarée
@@ -64,5 +64,15 @@ describe('fichier de routage du front', () => {
             '/api/auth/signin/google?callbackUrl=http%3A%2F%2Fx%2Fy%3Fz%3D1'
         );
         expect(withQuery(PAGES.classroom('c1'), '?tab=assignments')).toBe('/classrooms/c1?tab=assignments');
+    });
+
+    it("mediaUrl : rend telles quelles les adresses complètes (MinIO, Google) et complète les anciennes", () => {
+        expect(mediaUrl('http://localhost:9000/xccm-uploads/profile_pictures/a.png')).toBe(
+            'http://localhost:9000/xccm-uploads/profile_pictures/a.png'
+        );
+        expect(mediaUrl('https://lh3.googleusercontent.com/a/x')).toBe('https://lh3.googleusercontent.com/a/x');
+        expect(mediaUrl('/uploads/profile_pictures/a.png')).toBe(apiUrl('/uploads/profile_pictures/a.png'));
+        expect(mediaUrl(null)).toBeUndefined();
+        expect(mediaUrl('')).toBeUndefined();
     });
 });
