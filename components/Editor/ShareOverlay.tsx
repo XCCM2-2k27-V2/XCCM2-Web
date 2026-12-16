@@ -6,6 +6,7 @@ import { Loader2, AlertCircle, X, Link2, Copy, Check, Users, Mail, Share2, Trash
 import { invitationService } from '@/services/invitationService';
 import { motion, AnimatePresence } from 'framer-motion';
 import GlassPanel from '../UI/GlassPanel';
+import { PAGES, withQuery } from '@/lib/routes';
 
 interface ShareOverlayProps {
     isOpen: boolean;
@@ -18,6 +19,7 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
     const [shareLink, setShareLink] = useState('');
     const [copied, setCopied] = useState(false);
     const [inviteEmail, setInviteEmail] = useState('');
+    const [inviteRole, setInviteRole] = useState<'EDITOR' | 'COMMENTATOR' | 'VIEWER'>('EDITOR');
     const [isSending, setIsSending] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
@@ -28,7 +30,7 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
     useEffect(() => {
         if (isOpen && projectName) {
             const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-            setShareLink(`${baseUrl}/edit?projectName=${encodeURIComponent(projectName)}`);
+            setShareLink(`${baseUrl}${withQuery(PAGES.edit, `projectName=${encodeURIComponent(projectName)}`)}`);
             fetchInvitations();
         }
     }, [isOpen, projectName]);
@@ -62,10 +64,12 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
 
             await invitationService.sendInvitation(projectName, {
                 guestEmail: inviteEmail,
+                role: inviteRole,
             });
 
-            setSuccess(`Invitation envoyée à ${inviteEmail}`);
+            setSuccess(`Invitation envoyée à ${inviteEmail} (${inviteRole.toLowerCase()})`);
             setInviteEmail('');
+            setInviteRole('EDITOR');
             fetchInvitations(); // Rafraîchir la liste
 
             // Fermer le message après 3 secondes
@@ -79,6 +83,27 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
     };
 
     const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+    const [changingRoleId, setChangingRoleId] = useState<string | null>(null);
+
+    const ROLE_LABEL = { EDITOR: 'éditeur', COMMENTATOR: 'commentateur', VIEWER: 'lecteur' } as const;
+
+    const handleRoleChange = async (id: string, role: 'EDITOR' | 'COMMENTATOR' | 'VIEWER') => {
+        if (!projectName) return;
+        const invitation = invitations.find(i => i.id === id);
+        if (!invitation || invitation.role === role) return;
+        try {
+            setChangingRoleId(id);
+            setError('');
+            await invitationService.updateInvitationRole(projectName, id, role);
+            setInvitations(prev => prev.map(i => (i.id === id ? { ...i, role } : i)));
+            setSuccess(`${invitation.guest_email} est maintenant ${ROLE_LABEL[role]}`);
+            setTimeout(() => setSuccess(''), 3000);
+        } catch (err: any) {
+            setError(err.message || 'Erreur lors du changement de rôle');
+        } finally {
+            setChangingRoleId(null);
+        }
+    };
 
     const handleRevokeClick = (id: string) => {
         setConfirmRevokeId(id);
@@ -209,6 +234,16 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
                                             className="w-full pl-12 pr-4 py-3.5 bg-white/50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-2xl text-gray-700 dark:text-gray-100 placeholder-gray-400 focus:ring-2 focus:ring-[#99334C] focus:border-transparent outline-none transition-all disabled:opacity-50 font-medium"
                                         />
                                     </div>
+                                    <select
+                                        value={inviteRole}
+                                        onChange={(e) => setInviteRole(e.target.value as 'EDITOR' | 'COMMENTATOR' | 'VIEWER')}
+                                        disabled={isSending}
+                                        className="px-3 py-3.5 bg-white/50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-2xl text-sm font-semibold text-gray-700 dark:text-gray-100"
+                                    >
+                                        <option value="EDITOR">Éditeur</option>
+                                        <option value="COMMENTATOR">Commentateur</option>
+                                        <option value="VIEWER">Lecteur</option>
+                                    </select>
 
                                     <button
                                         onClick={handleInvite}
@@ -284,7 +319,23 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
                                                     </div>
                                                     <div>
                                                         <p className="text-sm font-bold text-gray-900 dark:text-white">{inv.guest_email}</p>
-                                                        <p className="text-xs text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">{inv.role?.toLowerCase() || 'Editor'}</p>
+                                                        {inv.status === 'Rejected' ? (
+                                                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">
+                                                                {inv.role === 'COMMENTATOR' ? 'commentateur' : inv.role === 'VIEWER' ? 'lecteur' : 'éditeur'}
+                                                            </p>
+                                                        ) : (
+                                                            <select
+                                                                value={inv.role || 'EDITOR'}
+                                                                disabled={changingRoleId === inv.id}
+                                                                onChange={(e) => handleRoleChange(inv.id, e.target.value as 'EDITOR' | 'COMMENTATOR' | 'VIEWER')}
+                                                                title="Changer le rôle"
+                                                                className="mt-0.5 text-xs font-medium uppercase tracking-wider bg-transparent text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-lg px-1.5 py-0.5 cursor-pointer disabled:opacity-50"
+                                                            >
+                                                                <option value="EDITOR">éditeur</option>
+                                                                <option value="COMMENTATOR">commentateur</option>
+                                                                <option value="VIEWER">lecteur</option>
+                                                            </select>
+                                                        )}
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-4">
@@ -294,15 +345,15 @@ const ShareOverlay: React.FC<ShareOverlayProps> = ({ isOpen, onClose, projectNam
                                                         }`}>
                                                         {inv.status === 'Accepted' ? 'Actif' :
                                                             inv.status === 'Pending' ? 'En attente' :
-                                                                inv.status}
+                                                                inv.status === 'Rejected' ? 'Refusée' : inv.status}
                                                     </span>
 
-                                                    {(inv.status === 'Accepted' || inv.status === 'Pending') && (
+                                                    {(
                                                         <button
                                                             onClick={() => handleRevokeClick(inv.id)}
                                                             disabled={revokingId === inv.id}
-                                                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-xl transition-all opacity-0 group-hover:opacity-100"
-                                                            title={inv.status === 'Accepted' ? "Retirer ce collaborateur" : "Révoquer l'invitation"}
+                                                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-xl transition-all opacity-60 group-hover:opacity-100 focus:opacity-100"
+                                                            title={inv.status === 'Accepted' ? "Retirer ce collaborateur" : inv.status === 'Rejected' ? "Retirer de la liste" : "Révoquer l'invitation"}
                                                         >
                                                             {revokingId === inv.id ? (
                                                                 <Loader2 className="w-4 h-4 animate-spin" />

@@ -18,10 +18,11 @@ vi.mock('@/components/UI/RichTooltip', () => ({ default: ({ children }: any) => 
 import RightPanel, { PANEL_GROUPS, findPanel } from '@/components/Editor/RightPanel';
 
 describe('RightPanel : groupes thématiques', () => {
-  it('range les 9 panneaux, chacun une seule fois', () => {
+  it('range les 10 panneaux (dont Versions, module 8), chacun une seule fois', () => {
     const ids = PANEL_GROUPS.flatMap(g => g.panels.map(p => p.id));
-    expect(ids).toHaveLength(9);
-    expect(new Set(ids).size).toBe(9);
+    expect(ids).toHaveLength(10);
+    expect(new Set(ids).size).toBe(10);
+    expect(findPanel('versions')?.group.title).toBe('Projet & équipe');
     expect(findPanel('exercises')?.group.title).toBe('Pédagogie');
     expect(findPanel('inconnu')).toBeNull();
   });
@@ -50,13 +51,13 @@ describe('RightPanel : groupes thématiques', () => {
     expect(screen.getByText('Projet & équipe')).toBeTruthy();
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map(t => t.textContent)).toEqual(['Commentaires2', 'Informations', 'Paramètres']);
-    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs.map(t => t.textContent)).toEqual(['Commentaires2', 'Versions', 'Informations', 'Paramètres']);
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
 
-    fireEvent.click(tabs[2]);
+    fireEvent.click(tabs[3]);
     expect(onToggle).toHaveBeenCalledWith('settings');
     // Cliquer l'onglet déjà actif ne ferme pas le panneau
-    fireEvent.click(tabs[1]);
+    fireEvent.click(tabs[2]);
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 

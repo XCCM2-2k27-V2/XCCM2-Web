@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { focusCommentAnchor } from '@/extensions/CommentAnchorHighlight';
 
 // Hooks
 import { useAuth } from '@/context/AuthContext';
@@ -39,6 +40,7 @@ import { NotionHistoryPanel } from '@/components/Editor/NotionHistoryPanel';
 import EditorHeader from './components/EditorHeader';
 import EditorSidebar from './components/EditorSidebar';
 import BlameBadge from './components/BlameBadge';
+import CourseAuthorsBar from './components/CourseAuthorsBar';
 import NotionBacklinks from './components/NotionBacklinks';
 import CreationModals from './components/Modals/CreationModals';
 import DeleteModal from './components/Modals/DeleteModal';
@@ -46,7 +48,7 @@ import EditorSkeletonView from './components/EditorSkeletonView';
 
 // Services et utilitaires
 import { commentService } from '@/services/commentService';
-import { granuleRevisionService, type BlameMap } from '@/services/granuleRevisionService';
+import { granuleRevisionService, type BlameMap, type CourseAuthorship } from '@/services/granuleRevisionService';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { editorTour } from '@/data/tours/editor.tour';
 import { hasSubstantialHtml, isEmptyEditorHtml, lookupDbHtmlForContext } from '@/lib/editorContentUtils';
@@ -72,6 +74,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const {
     projectData,
     comments, setComments,
+    commentRole,
     structure, setStructure,
     isLoading,
     isSaving, setIsSaving,
@@ -88,8 +91,37 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     editorPositionRef, mindMapViewRef,
   } = useEditorState(projectName, guestMode, isEmbedded);
   const projectLabel = projectData?.pr_name || '';
-  /** Invité en lecture seule : l'éditeur n'accepte aucune modification. */
-  const isReadOnly = !guestMode && projectData?.user_role === 'VIEWER';
+  // Module 8 : rôle de collaboration (GET /projects/:name → collaboration_role, ou GET /comments → role).
+  const collaborationRole: 'OWNER' | 'EDITOR' | 'COMMENTATOR' | 'VIEWER' =
+    projectData?.collaboration_role || (projectData?.user_role === 'VIEWER' ? 'VIEWER' : '') || (commentRole as any) || 'OWNER';
+  /** Lecteur ou commentateur : l'éditeur n'accepte aucune modification. */
+  const isReadOnly = !guestMode && (collaborationRole === 'COMMENTATOR' || collaborationRole === 'VIEWER');
+
+  // Commentaires en fils (réponses imbriquées) : ajout, mise à jour et suppression dans l'arbre
+  const insertCommentInTree = useCallback((list: any[], incoming: any): any[] => {
+    if (list.some((item) => item.comment_id === incoming.comment_id)) return list;
+    if (!incoming.parent_comment_id) return [incoming, ...list];
+    return list.map((item) => {
+      if (item.comment_id === incoming.parent_comment_id) {
+        // Les réponses d'un fil sont affichées dans l'ordre chronologique
+        return { ...item, replies: [...(item.replies || []), incoming] };
+      }
+      if (item.replies?.length) return { ...item, replies: insertCommentInTree(item.replies, incoming) };
+      return item;
+    });
+  }, []);
+  const removeCommentFromTree = useCallback((list: any[], commentId: string): any[] => {
+    return list
+      .filter((item) => item.comment_id !== commentId)
+      .map((item) => ({ ...item, replies: item.replies?.length ? removeCommentFromTree(item.replies, commentId) : [] }));
+  }, []);
+  const updateCommentInTree = useCallback((list: any[], updated: any): any[] => {
+    return list.map((item) => {
+      if (item.comment_id === updated.comment_id) return { ...item, ...updated, replies: item.replies || [] };
+      if (item.replies?.length) return { ...item, replies: updateCommentInTree(item.replies, updated) };
+      return item;
+    });
+  }, []);
 
   // Historique des changements de structure (annuler / rétablir)
   const { addAction, undo, redo, canUndo, canRedo } = useEditorHistory(50);
@@ -106,6 +138,8 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   const [showMarketplaceModal, setShowMarketplaceModal] = useState(false);
   const [marketplaceGranule, setMarketplaceGranule] = useState<{ type: string; title: string; content?: string } | null>(null);
   const [blameMap, setBlameMap] = useState<BlameMap>({});
+  // Module 8 : auteur initial du cours et personnes qui l'ont modifié ensuite
+  const [courseAuthors, setCourseAuthors] = useState<CourseAuthorship | null>(null);
   const [tiptapEditor, setTiptapEditor] = useState<any>(null);
   /** Incrémenté pour recréer l'éditeur (nouvelle session collaborative). */
   const [collabSessionKey, setCollabSessionKey] = useState(0);
@@ -125,9 +159,60 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     onOpen: (id) => selectFromToc('notion', id),
   });
 
+  // ── Module 8 : ancrage des commentaires ────────────────────────────────────
+  const commentAnchor = useMemo(() => {
+    const ctx: any = currentContext;
+    if (!ctx) return null;
+    switch (ctx.type) {
+      case 'notion':
+        return ctx.notion?.notion_id ? { type: 'notion' as const, id: ctx.notion.notion_id, label: ctx.notion.notion_name || ctx.notionName || '' } : null;
+      case 'paragraph':
+        return ctx.paraId ? { type: 'paragraph' as const, id: ctx.paraId, label: ctx.paraName || '' } : null;
+      case 'chapter':
+        return ctx.chapterId ? { type: 'chapter' as const, id: ctx.chapterId, label: ctx.chapterTitle || '' } : null;
+      case 'part':
+        return ctx.part?.part_id ? { type: 'part' as const, id: ctx.part.part_id, label: ctx.partTitle || '' } : null;
+      default:
+        return null;
+    }
+  }, [currentContext]);
+
+  const getCommentSelection = useCallback(() => {
+    const state = tiptapEditor?.state;
+    if (!state || state.selection.empty) return null;
+    const { from, to } = state.selection;
+    return { text: state.doc.textBetween(from, to, ' '), from, to };
+  }, [tiptapEditor]);
+
+  // Clic sur un commentaire ancré : une fois le granule ouvert, on surligne le passage commenté.
+  // Le contenu peut arriver après l'ouverture (synchronisation temps réel) : on réessaie un court instant.
+  const [pendingAnchor, setPendingAnchor] = useState<{ text: string; start?: number | null; nonce: number } | null>(null);
+  useEffect(() => {
+    if (!pendingAnchor || !tiptapEditor) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts++;
+      if (focusCommentAnchor(tiptapEditor, pendingAnchor.text, pendingAnchor.start)) {
+        window.clearInterval(timer);
+        setPendingAnchor(null);
+      } else if (attempts >= 16) {
+        window.clearInterval(timer);
+        setPendingAnchor(null);
+        toast("Le passage commenté a été modifié depuis : il n'apparaît plus tel quel dans le texte.", { icon: 'ℹ️' });
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [pendingAnchor, tiptapEditor]);
+
   const refreshBlame = useCallback(() => {
     if (!projectName || guestMode) return;
-    granuleRevisionService.getBlame(projectName).then(setBlameMap).catch(() => {});
+    granuleRevisionService
+      .getAuthorship(projectName)
+      .then(({ blame, course }) => {
+        setBlameMap(blame);
+        setCourseAuthors(course);
+      })
+      .catch(() => {});
   }, [projectName, guestMode]);
 
   // ── Modales de création et de suppression ──────────────────────────────────
@@ -304,9 +389,9 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   // ── Raccourcis et commandes ────────────────────────────────────────────────
   useEditorCommands({
     onSave: () => saveShortcut(),
-    onPreview: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? '')}`)); },
+    onPreview: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? "")}`)); },
     onShare: () => { if (!isEmbedded) setShowShareOverlay(true); },
-    onExport: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? '')}`)); },
+    onExport: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? "")}`)); },
     onToggleZen: () => setIsZenMode((prev) => !prev),
     onToggleMindMap: () => toggleMindMap(),
     onShowShortcuts: () => setRightPanel('tutorial'),
@@ -376,14 +461,17 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
     } else if (event === 'COMMENT_ADDED') {
       const incoming = data?.comment;
       if (incoming) {
-        setComments((prev) => (prev.some((c) => c.comment_id === incoming.comment_id) ? prev : [incoming, ...prev]));
+        setComments((prev) => insertCommentInTree(prev, incoming));
         toast.success('💬 Nouveau commentaire', { icon: '💬' });
       }
+    } else if (event === 'COMMENT_UPDATED') {
+      const incoming = data?.comment;
+      if (incoming) setComments((prev) => updateCommentInTree(prev, incoming));
     } else if (event === 'COMMENT_DELETED') {
       const { commentId } = data ?? {};
-      if (commentId) setComments((prev) => prev.filter((c) => c.comment_id !== commentId));
+      if (commentId) setComments((prev) => removeCommentFromTree(prev, commentId));
     }
-  }, [loadProject, setComments]);
+  }, [insertCommentInTree, loadProject, removeCommentFromTree, setComments, updateCommentInTree]);
 
   const { projectMembers } = useRealtimeSync({
     projectName: projectData?.pr_name || projectName || '',
@@ -589,8 +677,19 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
             {/* L'éditeur reste monté sous la carte : un texte modifié dans la carte
                 est écrit dans le document collaboratif ouvert (voir saveGranuleHtml). */}
             <div className={`max-w-4xl mx-auto min-h-full w-full ${isMindMapOpen ? 'hidden' : ''}`} aria-hidden={isMindMapOpen || undefined}>
+              <CourseAuthorsBar
+                course={courseAuthors}
+                onOpenHistory={notionId ? () => setShowHistoryPanel(true) : undefined}
+              />
               {notionId && (
                 <BlameBadge entry={blameMap[notionId]} onOpenHistory={() => setShowHistoryPanel(true)} />
+              )}
+              {isReadOnly && (
+                <div className="mx-auto mb-3 max-w-3xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+                  {collaborationRole === 'COMMENTATOR'
+                    ? 'Mode commentateur : vous pouvez lire le cours et ajouter des commentaires, mais pas modifier le contenu.'
+                    : 'Mode lecture seule : vous pouvez consulter ce cours sans le modifier.'}
+                </div>
               )}
               <EditorArea
                 key={editorKey}
@@ -635,10 +734,10 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
             onAddComment={async (c: any) => {
               const newC = await commentService.addComment(projectName!, c);
               // Ably peut livrer le commentaire avant la réponse HTTP : pas de doublon
-              setComments((prev) => (prev.some((existing) => existing.comment_id === newC.comment_id) ? prev : [newC, ...prev]));
+              setComments((prev) => insertCommentInTree(prev, newC));
             }}
             onDeleteComment={async (id: string) => {
-              setComments((prev) => prev.filter((c) => c.comment_id !== id));
+              setComments((prev) => removeCommentFromTree(prev, id));
               try {
                 await commentService.deleteComment(projectName!, id);
               } catch (err) {
@@ -646,6 +745,14 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
                 throw err;
               }
             }}
+            onUpdateCommentStatus={async (id: string, status: 'OPEN' | 'RESOLVED') => {
+              const updated = await commentService.updateComment(projectName!, id, { status });
+              setComments((prev) => updateCommentInTree(prev, updated));
+            }}
+            canComment={collaborationRole !== 'VIEWER'}
+            commentAnchor={commentAnchor}
+            getCommentSelection={getCommentSelection}
+            onFocusCommentAnchor={(c: any) => setPendingAnchor({ text: c.anchor_text, start: c.anchor_start, nonce: Date.now() })}
             project={projectData}
             structure={structure}
             currentContext={currentContext}
@@ -686,6 +793,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
             projectName={projectName}
             notionId={currentContext.notion.notion_id}
             notionName={currentContext.notion.notion_name}
+            currentContent={editorContent}
             onClose={() => setShowHistoryPanel(false)}
             onRestore={restoreNotionVersion}
           />

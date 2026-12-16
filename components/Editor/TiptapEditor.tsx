@@ -33,6 +33,7 @@ import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import { SocraticExtension, SocraticHighlight } from '@/extensions/SocraticExtension';
 import { IndentationExtension } from '@/extensions/IndentationExtension';
+import { CommentAnchorHighlight } from '@/extensions/CommentAnchorHighlight';
 import 'katex/dist/katex.min.css';
 import '@/styles/socratic-highlights.css';
 
@@ -301,6 +302,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
         },
       }),
       IndentationExtension,
+      CommentAnchorHighlight,
       // Add Collaboration as soon as yDoc exists (even before WebSocket connects)
       // so the editor initializes only ONCE instead of twice (without collab → with collab)
       ...(hasYDoc ? [

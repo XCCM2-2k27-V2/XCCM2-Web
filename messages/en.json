@@ -616,6 +616,12 @@
                 "24/7 support"
             ]
         },
+        "tabs": {
+            "organizations": "Organizations",
+            "home": "Individual",
+            "education": "Education"
+        },
+        "preview": "Preview",
         "resume": {
             "cta": "Resume “{name}”"
         }
@@ -863,14 +869,14 @@
         }
     },
     "toc": {
+        "objectives": "Learning objectives",
         "title": "Table of Contents",
         "addPart": "Add part",
         "addChapter": "Add chapter",
         "addParagraph": "Add paragraph",
         "addNotion": "Add notion",
         "rename": "Rename",
-        "delete": "Delete",
-        "objectives": "Learning objectives"
+        "delete": "Delete"
     },
     "shared": {
         "header": {
@@ -924,7 +930,8 @@
             "Intermediaire": "Intermediate",
             "Intermédiaire": "Intermediate",
             "Avance": "Advanced",
-            "NA": "N/A"
+            "NA": "N/A",
+            "Intermédiaire": "Intermediate"
         },
         "searchLabel": "Search the library",
         "clearSearch": "Clear search",
@@ -1620,6 +1627,22 @@
         "acceptedTitle": "All set!",
         "acceptedBody": "You have joined the project. Preparing your workspace…",
         "declined": "Invitation declined. Redirecting…"
+    },
+    "lmsLink": {
+        "loading": "Checking the request…",
+        "title": "Link your account to {platform}",
+        "intro": "The learning platform {platform} wants to open XCCM2 with the account {email}. This account already exists: confirm it is yours to link it.",
+        "loggedAs": "You are signed in as {email}.",
+        "confirm": "Link my account",
+        "linking": "Linking…",
+        "cancel": "Cancel",
+        "doneTitle": "Account linked",
+        "doneBody": "Your XCCM2 account is now linked to {platform}. Go back to the platform and reopen the activity: it will open directly.",
+        "errorTitle": "Linking failed",
+        "missing": "The link contains no linking request. Reopen the activity from the platform.",
+        "wrongAccount": "This request is for the account {email}. Sign out, then sign in with that account.",
+        "logout": "Switch account",
+        "backHome": "Back to home"
     },
     "learningPath": {
         "objectives": {

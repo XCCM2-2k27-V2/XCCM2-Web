@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { X, Clock, ChevronRight, RotateCcw } from "lucide-react";
-import { granuleRevisionService, GranuleRevision } from "@/services/granuleRevisionService";
+import { X, Clock, ChevronRight, RotateCcw, Users, ListOrdered } from "lucide-react";
+import { granuleRevisionService, GranuleRevision, RevisionAuthor } from "@/services/granuleRevisionService";
+import { AuthorshipView } from "@/components/Editor/AuthorshipView";
+import { htmlToTokens, matchTokens, BLOCK_BREAK } from "@/lib/authorship";
 import { wordDiff } from "@/lib/editorContentUtils";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
-function DiffView({ before, after }: { before: string; after: string }) {
+export function DiffView({ before, after }: { before: string; after: string }) {
     const tokens = wordDiff(before, after);
 
     if (tokens.every((t) => t.type === "equal")) {
@@ -27,6 +29,15 @@ function DiffView({ before, after }: { before: string; after: string }) {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Nombre de mots ajoutés / supprimés par une modification. */
+function countChanges(before: string, after: string) {
+    const a = htmlToTokens(before).filter((t) => t !== BLOCK_BREAK);
+    const b = htmlToTokens(after).filter((t) => t !== BLOCK_BREAK);
+    const match = matchTokens(a, b);
+    const kept = match.filter((i) => i >= 0).length;
+    return { added: b.length - kept, removed: a.length - kept };
+}
 
 function formatRelative(isoDate: string): string {
     const diff = Date.now() - new Date(isoDate).getTime();
@@ -64,6 +75,8 @@ interface NotionHistoryPanelProps {
     notionName: string;
     onClose: () => void;
     onRestore?: (content: string) => void;
+    /** Contenu actuel de la notion dans l'éditeur (attribution des derniers mots). */
+    currentContent?: string | null;
 }
 
 export function NotionHistoryPanel({
@@ -72,8 +85,11 @@ export function NotionHistoryPanel({
     notionName,
     onClose,
     onRestore,
+    currentContent,
 }: NotionHistoryPanelProps) {
     const [revisions, setRevisions] = useState<GranuleRevision[]>([]);
+    const [creator, setCreator] = useState<RevisionAuthor | null>(null);
+    const [tab, setTab] = useState<"authorship" | "changes">("authorship");
     const [isLoading, setIsLoading] = useState(true);
     const [selected, setSelected] = useState<GranuleRevision | null>(null);
 
@@ -83,9 +99,10 @@ export function NotionHistoryPanel({
         setIsLoading(true);
         setLoadError(null);
         try {
-            const data = await granuleRevisionService.getRevisions(projectName, notionId);
-            setRevisions(data);
-            if (data.length > 0) setSelected(data[0]);
+            const data = await granuleRevisionService.getHistory(projectName, notionId);
+            setRevisions(data.revisions);
+            setCreator(data.creator);
+            if (data.revisions.length > 0) setSelected(data.revisions[0]);
         } catch (err: any) {
             setLoadError(err?.message || "Impossible de charger l'historique");
         } finally {
@@ -108,12 +125,33 @@ export function NotionHistoryPanel({
                             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{notionName}</p>
                         </div>
                     </div>
-                    <button
-                        onClick={onClose}
-                        className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <div role="tablist" className="flex rounded-lg bg-gray-100 dark:bg-white/5 p-0.5 text-xs font-medium">
+                            <button
+                                role="tab"
+                                aria-selected={tab === "authorship"}
+                                onClick={() => setTab("authorship")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${tab === "authorship" ? "bg-white dark:bg-white/15 shadow-sm text-[#99334C] dark:text-white" : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"}`}
+                            >
+                                <Users className="w-3.5 h-3.5" /> Qui a fait quoi
+                            </button>
+                            <button
+                                role="tab"
+                                aria-selected={tab === "changes"}
+                                onClick={() => setTab("changes")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${tab === "changes" ? "bg-white dark:bg-white/15 shadow-sm text-[#99334C] dark:text-white" : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"}`}
+                            >
+                                <ListOrdered className="w-3.5 h-3.5" /> Modifications une par une
+                            </button>
+                        </div>
+                        <button
+                            onClick={onClose}
+                            aria-label="Fermer"
+                            className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
                 </div>
 
                 {isLoading ? (
@@ -125,6 +163,10 @@ export function NotionHistoryPanel({
                         <p className="font-medium">Erreur de chargement</p>
                         <p className="text-xs text-center">{loadError}</p>
                         <button onClick={load} className="mt-2 text-xs underline text-[#99334C]">Réessayer</button>
+                    </div>
+                ) : tab === "authorship" ? (
+                    <div className="flex-1 overflow-y-auto p-5">
+                        <AuthorshipView revisions={revisions} creator={creator} currentHtml={currentContent} />
                     </div>
                 ) : revisions.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-gray-500 dark:text-gray-400 text-sm gap-2">
@@ -153,6 +195,16 @@ export function NotionHistoryPanel({
                                         </p>
                                         <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                                             {formatRelative(rev.created_at)}
+                                            {(() => {
+                                                const c = countChanges(rev.content_before, rev.content_after);
+                                                return (
+                                                    <>
+                                                        {" · "}
+                                                        <span className="text-green-600 dark:text-green-400">+{c.added}</span>{" "}
+                                                        <span className="text-red-500 dark:text-red-400">−{c.removed}</span>
+                                                    </>
+                                                );
+                                            })()}
                                         </p>
                                         <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
                                             {new Date(rev.created_at).toLocaleString("fr-FR", {

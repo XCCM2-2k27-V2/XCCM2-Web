@@ -96,7 +96,11 @@ export function useSynapseSync(options: SynapseSyncOptions): SynapseSyncResult {
     // provider exposed as React state so parent re-renders when it becomes available
     const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
     const [isConnected, setIsConnected] = useState(false);
-    const [isSynced, setIsSynced] = useState(false);
+    // Document dont la 1ère synchro est faite, et non un simple booléen : au changement de
+    // granule, un booléen resterait vrai le temps d'un rendu, avec le nouveau yDoc encore
+    // vide. L'éditeur y recopierait le HTML, qui s'ajouterait au contenu reçu du serveur.
+    const [syncedDoc, setSyncedDoc] = useState<Y.Doc | null>(null);
+    const isSynced = yDoc !== null && syncedDoc === yDoc;
     const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
     const [connectedUsers, setConnectedUsers] = useState<UserPresence[]>([]);
     const [localClientId, setLocalClientId] = useState<number | null>(null);
@@ -132,7 +136,7 @@ export function useSynapseSync(options: SynapseSyncOptions): SynapseSyncResult {
                 onDisconnect?.();
             },
             onSynced: ({ state }) => {
-                setIsSynced(state);
+                setSyncedDoc(state ? yDoc : null);
                 if (state) {
                     onSynced?.();
                 }
@@ -184,7 +188,7 @@ export function useSynapseSync(options: SynapseSyncOptions): SynapseSyncResult {
             providerRef.current = null;
             setProvider(null);
             setIsConnected(false);
-            setIsSynced(false);
+            setSyncedDoc(null);
             setConnectionStatus('disconnected');
         };
     }, [documentId, userId, userName, userColor, serverUrl, enabled, yDoc]);

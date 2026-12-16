@@ -26,9 +26,18 @@ describe('commentService.getComments', () => {
   ];
 
   it('retourne les commentaires', async () => {
-    mockFetch.mockReturnValue(makeRes({ data: { comments } }));
+    mockFetch.mockReturnValue(makeRes({ data: { comments, role: 'EDITOR' } }));
     const result = await commentService.getComments('mon-projet');
-    expect(result).toEqual(comments);
+    expect(result).toEqual({ comments, role: 'EDITOR' });
+  });
+
+  it('ajoute les filtres statut et granule dans la query', async () => {
+    mockFetch.mockReturnValue(makeRes({ data: { comments: [] } }));
+    await commentService.getComments('p', { status: 'open', granule_type: 'notion', granule_id: 'n1' });
+    const url = mockFetch.mock.calls[0][0] as string;
+    expect(url).toContain('status=open');
+    expect(url).toContain('granule_type=notion');
+    expect(url).toContain('granule_id=n1');
   });
 
   it('encode le nom de projet dans l URL', async () => {
@@ -61,26 +70,44 @@ describe('commentService.addComment', () => {
   it('retourne le commentaire créé', async () => {
     const comment = { comment_id: 'c2', content: 'Nouveau', created_at: '2026-01-02', author_id: 'u2', author: { user_id: 'u2', firstname: 'A', lastname: 'B', email: 'a@b.com' } };
     mockFetch.mockReturnValue(makeRes({ data: { comment } }));
-    const result = await commentService.addComment('mon-projet', 'Nouveau');
+    const result = await commentService.addComment('mon-projet', { content: 'Nouveau' });
     expect(result).toEqual(comment);
   });
 
   it('envoie POST avec content dans le body', async () => {
     mockFetch.mockReturnValue(makeRes({ data: { comment: {} } }));
-    await commentService.addComment('p', 'Hello world');
+    await commentService.addComment('p', { content: 'Hello world', granule_type: 'notion', granule_id: 'n1' });
     const [, opts] = mockFetch.mock.calls[0];
     expect(opts.method).toBe('POST');
-    expect(JSON.parse(opts.body)).toEqual({ content: 'Hello world' });
+    expect(JSON.parse(opts.body)).toEqual({ content: 'Hello world', granule_type: 'notion', granule_id: 'n1' });
   });
 
   it('lève "Non authentifié" si pas de token', async () => {
     setCookie('');
-    await expect(commentService.addComment('p', 'x')).rejects.toThrow('Non authentifié');
+    await expect(commentService.addComment('p', { content: 'x' })).rejects.toThrow('Non authentifié');
   });
 
   it('lève une erreur si response not ok', async () => {
     mockFetch.mockReturnValue(makeRes({}, 500));
-    await expect(commentService.addComment('p', 'x')).rejects.toThrow('Erreur ajout commentaire');
+    await expect(commentService.addComment('p', { content: 'x' })).rejects.toThrow('Erreur ajout commentaire');
+  });
+});
+
+describe('commentService.updateComment', () => {
+  it('envoie PATCH avec le statut', async () => {
+    const comment = { comment_id: 'c1', status: 'RESOLVED' };
+    mockFetch.mockReturnValue(makeRes({ data: { comment } }));
+    const result = await commentService.updateComment('p', 'c1', { status: 'RESOLVED' });
+    const [url, opts] = mockFetch.mock.calls[0];
+    expect(url).toContain('/comments/c1');
+    expect(opts.method).toBe('PATCH');
+    expect(JSON.parse(opts.body)).toEqual({ status: 'RESOLVED' });
+    expect(result).toEqual(comment);
+  });
+
+  it('lève une erreur si response not ok', async () => {
+    mockFetch.mockReturnValue(makeRes({}, 403));
+    await expect(commentService.updateComment('p', 'c1', { status: 'OPEN' })).rejects.toThrow('Erreur mise à jour commentaire');
   });
 });
 
