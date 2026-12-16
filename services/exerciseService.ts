@@ -325,7 +325,10 @@ class ExerciseService {
         /** Absent : l'API garde le commentaire de l'enseignant et retire un commentaire automatique. */
         feedback?: string | null;
         reason?: string;
-    }): Promise<{ submission: ReviewSubmission; revision: boolean }> {
+        /** État de la copie vu par l'enseignant : 409 s'il a changé (autre onglet, double clic). */
+        expected_status?: ReviewSubmission['status'];
+        expected_score?: number | null;
+    }): Promise<{ submission: ReviewSubmission; revision: boolean; unchanged?: boolean }> {
         const response = await authenticatedFetch(apiUrl(API_ROUTES.submissions), {
             method: 'PATCH',
             body: JSON.stringify(input),

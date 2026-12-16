@@ -140,7 +140,7 @@ describe("correction des copies (enseignant)", () => {
         render(<SubmissionReview classId="cls" />);
         expect(await screen.findByText("Proposition de l'IA : 7/10")).toBeInTheDocument();
         fireEvent.click(screen.getByText("Valider la proposition"));
-        await waitFor(() => expect(mockReview).toHaveBeenCalledWith({ submission_id: "s1", classroom_id: "cls", accept_ai: true }));
+        await waitFor(() => expect(mockReview).toHaveBeenCalledWith({ submission_id: "s1", classroom_id: "cls", accept_ai: true, expected_status: "PENDING_REVIEW", expected_score: null }));
         await waitFor(() => expect(screen.getByText("Aucune copie à corriger.")).toBeInTheDocument());
     });
 
@@ -230,7 +230,7 @@ describe("commentaire de l'IA (correction)", () => {
         expect(screen.getByLabelText("Votre commentaire pour l'étudiant (facultatif)")).toHaveValue("");
         fireEvent.change(screen.getByLabelText("Note :"), { target: { value: "5" } });
         fireEvent.click(screen.getByText("Enregistrer la note"));
-        await waitFor(() => expect(mockReview).toHaveBeenCalledWith({ submission_id: "s1", classroom_id: "cls", score: 5 }));
+        await waitFor(() => expect(mockReview).toHaveBeenCalledWith({ submission_id: "s1", classroom_id: "cls", score: 5, expected_status: "PENDING_REVIEW", expected_score: null }));
     });
 
     it("copie déjà corrigée ailleurs (409) : message et liste rechargée", async () => {

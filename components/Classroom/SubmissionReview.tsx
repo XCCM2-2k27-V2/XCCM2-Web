@@ -65,6 +65,9 @@ function ReviewCard({ submission, classId, onDone, onStale }: {
             const res = await exerciseService.reviewSubmission({
                 submission_id: submission.id,
                 classroom_id: classId,
+                // État vu à l'écran : l'API refuse (409) si la copie a changé entre-temps
+                expected_status: submission.status,
+                expected_score: submission.score,
                 // Sans commentaire saisi, rien n'est envoyé : l'API garde l'éventuel commentaire
                 // de l'enseignant et retire un commentaire automatique devenu faux.
                 ...(acceptAi ? { accept_ai: true } : { score: value, ...(feedback.trim() && { feedback: feedback.trim() }) }),
