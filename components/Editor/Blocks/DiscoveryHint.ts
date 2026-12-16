@@ -26,6 +26,8 @@ export const DiscoveryHint = Node.create({
         return [
             {
                 tag: 'div[data-type="discovery-hint"]',
+                contentElement: (element: HTMLElement) =>
+                    element.querySelector('.discovery-hint-content') || element,
                 getAttrs: (element) => ({
                     title: (element as HTMLElement).getAttribute('data-title'),
                     isOpen: (element as HTMLElement).getAttribute('data-open') === 'true',

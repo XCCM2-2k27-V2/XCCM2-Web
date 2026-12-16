@@ -614,12 +614,74 @@ const PreviewPage = () => {
                     margin: 1.5rem 0;
                     border-radius: 0 8px 8px 0;
                 }
-                .note-block-header {
+                .note-header, .note-block-header {
                     font-weight: bold;
                     color: #99334C;
                     font-size: 0.8rem;
                     text-transform: uppercase;
                     margin-bottom: 0.5rem;
+                }
+                .note-block--definition {
+                    background: #eff6ff;
+                    border-left-color: #2563eb;
+                }
+                .note-block--definition .note-header, .note-block--definition .note-block-header {
+                    color: #1d4ed8;
+                }
+                .note-block--exemple {
+                    background: #ecfdf5;
+                    border-left-color: #059669;
+                }
+                .note-block--exemple .note-header, .note-block--exemple .note-block-header {
+                    color: #047857;
+                }
+                .note-block--attention {
+                    background: #fffbeb;
+                    border-left-color: #d97706;
+                }
+                .note-block--attention .note-header, .note-block--attention .note-block-header {
+                    color: #b45309;
+                }
+                .note-block--a-retenir {
+                    background: #f5f3ff;
+                    border-left-color: #7c3aed;
+                }
+                .note-block--a-retenir .note-header, .note-block--a-retenir .note-block-header {
+                    color: #6d28d9;
+                }
+                .prose-content table {
+                    border-collapse: collapse;
+                    table-layout: fixed;
+                    width: 100%;
+                    margin: 1.5rem 0;
+                }
+                .prose-content table td,
+                .prose-content table th {
+                    border: 1px solid #d1d5db;
+                    padding: 0.5rem 0.75rem;
+                    vertical-align: top;
+                }
+                .prose-content table th {
+                    background: #f9fafb;
+                    font-weight: 700;
+                    text-align: left;
+                }
+                .prose-content figure[data-type="image"] {
+                    margin: 1.5rem 0;
+                    text-align: center;
+                }
+                .prose-content figure[data-type="image"] img {
+                    max-width: 100%;
+                    height: auto;
+                    margin-left: auto;
+                    margin-right: auto;
+                }
+                .prose-content figcaption {
+                    margin-top: 0.5rem;
+                    font-size: 0.85rem;
+                    color: #6b7280;
+                    text-align: center;
+                    font-style: italic;
                 }
                 .math-block {
                     display: flex;

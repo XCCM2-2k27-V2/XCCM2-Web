@@ -130,7 +130,7 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <button aria-label="Centrer" className="p-2 hover:bg-gray-100 rounded text-gray-700 transition-colors" onClick={() => onFormatChange('justifyCenter')}><AlignCenter size={18} aria-hidden="true" /></button>
       </RichTooltip>
 
-      <RichTooltip title="Droite" description="Aligner le texte sur la marge droite." shortcut="Ctrl+Maj+R">
+      <RichTooltip title="Droite" description="Aligner le texte sur la marge droite." shortcut="Ctrl+Alt+R">
         <button aria-label="Aligner à droite" className="p-2 hover:bg-gray-100 rounded text-gray-700 transition-colors" onClick={() => onFormatChange('justifyRight')}><AlignRight size={18} aria-hidden="true" /></button>
       </RichTooltip>
 
