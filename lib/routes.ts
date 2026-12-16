@@ -23,6 +23,16 @@
 const seg = (value: string | number): string => encodeURIComponent(String(value));
 
 /** Ajoute une chaîne de requête si elle n'est pas vide (accepte « a=1 » ou « ?a=1 »). */
+/**
+ * Adresse de retour sûre (paramètre ?redirect=) : seulement un chemin interne au site.
+ * Refuse « //site », « /\site » et les adresses absolues (redirection ouverte sinon).
+ */
+export const safeRedirectPath = (value: string | null | undefined): string | null => {
+    if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
+    if (/[\u0000-\u001f\\]/.test(value)) return null;
+    return value;
+};
+
 export const withQuery = (path: string, query?: string | URLSearchParams | null): string => {
     const q = query ? String(query).replace(/^\?/, '') : '';
     return q ? `${path}?${q}` : path;
@@ -78,6 +88,8 @@ export const PAGES = {
     account: '/account',
     settings: '/settings',
     invitation: (id: string) => `/invitations/${seg(id)}`,
+    /** Module 9 : liaison d'un compte existant à une plateforme d'apprentissage (Moodle, Canvas…). */
+    lmsLink: '/lms-link',
 
     // Édition et lecture
     editHome: '/edit-home',
@@ -85,6 +97,8 @@ export const PAGES = {
     preview: '/preview',
     bookReader: '/book-reader',
     embedEditor: '/embed/editor',
+    /** Module 9 : lecteur intégré dans un LMS (étudiants en lecture seule). */
+    embedReader: '/embed/reader',
     sandboxPlugin: '/sandbox/plugin',
 
     // Analyses de l'auteur
@@ -151,6 +165,8 @@ export const API_ROUTES = {
     submissions: '/api/submissions',
     upload: '/api/upload',
     realtimeAuth: '/api/realtime/auth',
+    /** Module 9 : liaison d'un compte existant à une plateforme d'apprentissage. */
+    lmsLink: '/api/lms/link',
 
     auth: {
         login: '/api/auth/login',
@@ -266,6 +282,10 @@ export const API_ROUTES = {
         granuleRevisions: (prName: string, id: string) => `${project(prName)}/granules/${seg(id)}/revisions`,
         invitations: (prName: string) => `${project(prName)}/invitations`,
         invitationsEmail: (prName: string) => `${project(prName)}/invitations/email`,
+        /** Module 8 : modifier le rôle d'un collaborateur ou le retirer du projet. */
+        invitation: (prName: string, invitationId: string) => `${project(prName)}/invitations/${seg(invitationId)}`,
+        /** Module 8 : journal d'activité du projet. */
+        activity: (prName: string) => `${project(prName)}/activity`,
         like: (prName: string) => `${project(prName)}/like`,
         move: (prName: string) => `${project(prName)}/move`,
         publish: (prName: string) => `${project(prName)}/publish`,

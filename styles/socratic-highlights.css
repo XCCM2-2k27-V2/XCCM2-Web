@@ -49,3 +49,15 @@
     transform: translateX(0);
     transition: opacity 300ms, transform 300ms;
 }
+/* Module 8 — passage d'un commentaire ancré, affiché depuis le panneau Commentaires */
+.comment-anchor-active {
+    background-color: rgba(253, 224, 71, 0.55);
+    box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.55);
+    border-radius: 2px;
+    animation: comment-anchor-pulse 1.2s ease-out 2;
+}
+
+@keyframes comment-anchor-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(153, 51, 76, 0.6); }
+    100% { box-shadow: 0 0 0 6px rgba(153, 51, 76, 0); }
+}

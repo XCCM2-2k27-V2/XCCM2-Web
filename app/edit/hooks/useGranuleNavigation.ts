@@ -66,9 +66,17 @@ export function useGranuleNavigation(o: Options) {
       if (opts.remountEditor) cur.onRemountEditor?.();
       cur.onNavigated?.();
     };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (opts.animate && doc.startViewTransition) doc.startViewTransition(apply);
-    else apply();
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> };
+    };
+    if (opts.animate && doc.startViewTransition) {
+      // Rendu lent (première compilation en dev) : le navigateur abandonne l'animation
+      // (« DOM update timed out ») mais applique quand même la mise à jour → rejet ignoré.
+      const transition = doc.startViewTransition(apply);
+      transition.ready?.catch(() => {});
+      transition.finished?.catch(() => {});
+      transition.updateCallbackDone?.catch((err) => console.error('Erreur pendant la mise à jour du granule :', err));
+    } else apply();
     return true;
   }, []);
 

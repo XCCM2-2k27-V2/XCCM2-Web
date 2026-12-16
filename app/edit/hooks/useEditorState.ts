@@ -4,6 +4,7 @@ import { commentService } from '@/services/commentService';
 import { structureService, Part, Notion } from '@/services/structureService';
 import { useTranslations } from 'next-intl';
 import toast from 'react-hot-toast';
+import { PAGES, withQuery } from '@/lib/routes';
 
 export type GranuleType = 'part' | 'chapter' | 'paragraph' | 'notion';
 
@@ -143,6 +144,7 @@ export const useEditorState = (
 
     const [projectData, setProjectData] = useState<any | null>(null);
     const [comments, setComments] = useState<any[]>([]);
+    const [commentRole, setCommentRole] = useState<string>(''); // '' tant que non chargé
     const [isFetchingComments, setIsFetchingComments] = useState(false);
     const [structure, setStructure] = useState<Part[]>([]);
     const [isLoading, setIsLoading] = useState(!guestMode);
@@ -186,8 +188,9 @@ export const useEditorState = (
         if (!projectName) return;
         try {
             setIsFetchingComments(true);
-            const data = await commentService.getComments(projectName);
-            setComments(data);
+            const result = await commentService.getComments(projectName);
+            setComments(result.comments);
+            setCommentRole(result.role || '');
         } catch (err: any) {
             console.error('[fetchComments]', err?.message ?? err);
             // Ne pas vider les commentaires déjà affichés si le re-fetch échoue
@@ -228,7 +231,7 @@ export const useEditorState = (
                     return null;
                 }
                 toast.error('⚠️ Votre session a expiré. Veuillez vous reconnecter.');
-                window.location.href = '/login';
+                window.location.href = PAGES.login;
                 return null;
             }
             setError(err.message || 'Erreur lors du chargement du projet');
@@ -253,7 +256,7 @@ export const useEditorState = (
                 window.history.replaceState(null, '', url.toString());
                 // Hors embed uniquement : naviguer vers /edit
                 if (!autoCreateIfMissing) {
-                    router.replace(`/edit?projectName=${encodeURIComponent(data.pr_name)}`);
+                    router.replace(withQuery(PAGES.edit, `projectName=${encodeURIComponent(data.pr_name)}`));
                 }
                 toast.success("Projet renommé avec succès");
             } else {
@@ -287,6 +290,7 @@ export const useEditorState = (
     return {
         projectData, setProjectData,
         comments, setComments,
+        commentRole,
         isFetchingComments,
         structure, setStructure,
         isLoading, setIsLoading,

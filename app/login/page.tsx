@@ -1,6 +1,6 @@
 "use client";
 
-import { PAGES, API_ROUTES, apiUrl, withQuery } from '@/lib/routes';
+import { PAGES, API_ROUTES, apiUrl, withQuery, safeRedirectPath } from '@/lib/routes';
 import React, { useState, useEffect, Suspense } from 'react';
 import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Facebook, Instagram, Twitter } from 'lucide-react';
@@ -25,7 +25,8 @@ const LoginPage = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login } = useAuth();
-  const redirectTo = searchParams.get('redirect');
+  // Chemin interne uniquement : jamais vers un autre site (redirection ouverte)
+  const redirectTo = safeRedirectPath(searchParams.get('redirect'));
 
   useEffect(() => {
     setMounted(true);

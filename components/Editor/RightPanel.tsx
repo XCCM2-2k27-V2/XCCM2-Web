@@ -14,7 +14,8 @@ import {
   ClipboardList,
   Sparkles,
   Maximize2,
-  Minimize2
+  Minimize2,
+  History
 } from 'lucide-react';
 import RichTooltip from '@/components/UI/RichTooltip';
 import { DiscoveryTooltip } from '@/components/Onboarding/DiscoveryTooltip';
@@ -29,11 +30,12 @@ import SettingsPanel from './Panels/SettingsPanel';
 import TutorialPanel from './Panels/TutorialPanel';
 import UnifiedAIPanel from './Panels/UnifiedAIPanel';
 import ExercisePanel from './Panels/ExercisePanel';
+import VersionsPanel from './Panels/VersionsPanel';
 
 export type RightPanelId =
   | 'import' | 'marketplace' | 'vault'
   | 'ai' | 'exercises'
-  | 'comments' | 'info' | 'settings'
+  | 'comments' | 'versions' | 'info' | 'settings'
   | 'tutorial';
 
 interface PanelDef {
@@ -53,7 +55,7 @@ export interface PanelGroup {
 }
 
 /**
- * Les 9 panneaux, rangés en groupes thématiques.
+ * Les 10 panneaux, rangés en groupes thématiques.
  * L'ordre ici est l'ordre d'affichage dans la barre d'icônes.
  */
 export const PANEL_GROUPS: PanelGroup[] = [
@@ -79,6 +81,7 @@ export const PANEL_GROUPS: PanelGroup[] = [
     title: 'Projet & équipe',
     panels: [
       { id: 'comments', icon: MessageSquare, title: 'Commentaires', description: 'Collaborez et discutez des modifications avec votre équipe.' },
+      { id: 'versions', icon: History, title: 'Versions', description: 'Ouvrez, comparez et restaurez les versions du projet ; voyez qui a fait quoi.' },
       { id: 'info', icon: Info, title: 'Informations', description: 'Détails techniques et métadonnées du projet actuel.' },
       { id: 'settings', icon: Settings, title: 'Paramètres', description: 'Configurez les options d\'export et de publication du projet.' },
     ],
@@ -111,6 +114,10 @@ const RightPanel = ({
   comments,
   onAddComment,
   onDeleteComment,
+  onUpdateCommentStatus,
+  canComment,
+  commentAnchor,
+  getCommentSelection,
   isFetchingComments,
   onImportFile,
   granules,
@@ -123,8 +130,50 @@ const RightPanel = ({
   onAgentRunningChange,
   exerciseRefreshKey,
   authorProjectName,
+  onFocusCommentAnchor,
 }: any) => {
   const [isExpanded, setIsExpanded] = useState(false);
+
+  // Module 8 : retrouve le chemin d'un granule (par type + identifiant) pour y naviguer
+  const openGranuleById = (granuleType: string, granuleId: string) => {
+    if (!onNavigateToGranule || !granuleId) return false;
+    const comment = { granule_type: granuleType, granule_id: granuleId };
+    for (const part of structure || []) {
+      if (comment.granule_type === 'part' && part.part_id === comment.granule_id) {
+        return onNavigateToGranule({ type: 'part', partTitle: part.part_title });
+      }
+      for (const chapter of part.chapters || []) {
+        if (comment.granule_type === 'chapter' && chapter.chapter_id === comment.granule_id) {
+          return onNavigateToGranule({ type: 'chapter', partTitle: part.part_title, chapterTitle: chapter.chapter_title });
+        }
+        for (const para of chapter.paragraphs || []) {
+          if (comment.granule_type === 'paragraph' && para.para_id === comment.granule_id) {
+            return onNavigateToGranule({ type: 'paragraph', partTitle: part.part_title, chapterTitle: chapter.chapter_title, paraName: para.para_name });
+          }
+          for (const notion of para.notions || []) {
+            if (comment.granule_type === 'notion' && notion.notion_id === comment.granule_id) {
+              return onNavigateToGranule({
+                type: 'notion',
+                partTitle: part.part_title,
+                chapterTitle: chapter.chapter_title,
+                paraName: para.para_name,
+                notionName: notion.notion_name,
+              });
+            }
+          }
+        }
+      }
+    }
+    return false;
+  };
+
+  const openCommentAnchor = (comment: any) => {
+    if (!comment?.granule_id) return;
+    const found = openGranuleById(comment.granule_type, comment.granule_id);
+    if (found === false) return;
+    // Surligne ensuite le passage commenté une fois le granule chargé dans l'éditeur
+    if (comment.anchor_text) onFocusCommentAnchor?.(comment);
+  };
 
   const active = findPanel(activePanel);
   const hasComments = comments?.length > 0;
@@ -298,7 +347,19 @@ const RightPanel = ({
                   comments={comments}
                   onAddComment={onAddComment}
                   onDeleteComment={onDeleteComment}
+                  onUpdateCommentStatus={onUpdateCommentStatus}
+                  canComment={canComment}
+                  anchor={commentAnchor}
+                  getSelection={getCommentSelection}
+                  onOpenAnchor={onNavigateToGranule ? openCommentAnchor : undefined}
                   isFetching={isFetchingComments}
+                />
+              )}
+              {activePanel === 'versions' && (
+                <VersionsPanel
+                  projectName={project?.pr_name || authorProjectName || ''}
+                  onRestored={onStructureChanged}
+                  onOpenGranule={onNavigateToGranule ? (g: { type: string; id: string }) => openGranuleById(g.type, g.id) : undefined}
                 />
               )}
               {activePanel === 'info' && <InfoPanel project={project} structure={structure} />}

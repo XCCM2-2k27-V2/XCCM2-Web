@@ -4,7 +4,7 @@
 
 import { authenticatedFetch } from '@/lib/apiHelper';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
+import { API_ROUTES, apiUrl } from '@/lib/routes';
 
 export interface InvitationEmailData {
     guestEmail: string;
@@ -39,6 +39,7 @@ export interface InvitationResponse {
 
 export interface SendInvitationData {
     guestEmail: string;
+    role?: 'EDITOR' | 'COMMENTATOR' | 'VIEWER';
 }
 
 export interface InvitationDetails {
@@ -46,6 +47,7 @@ export interface InvitationDetails {
     projectName: string;
     projectId: string;
     status: 'Pending' | 'Accepted' | 'Rejected';
+    role?: 'EDITOR' | 'COMMENTATOR' | 'VIEWER';
     inviterName: string;
     inviterEmail: string;
     recipientName: string;
@@ -60,7 +62,7 @@ class InvitationService {
      */
     async sendInvitation(projectName: string, data: SendInvitationData) {
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/invitations/email`,
+            apiUrl(API_ROUTES.projects.invitationsEmail(projectName)),
             {
                 method: 'POST',
                 body: JSON.stringify(data),
@@ -81,7 +83,7 @@ class InvitationService {
      */
     async getInvitationByToken(token: string): Promise<InvitationDetails> {
         const response = await fetch(
-            `${API_BASE_URL}/api/invitations/${token}`,
+            apiUrl(API_ROUTES.invitations.detail(token)),
             {
                 method: 'GET',
                 headers: {
@@ -104,7 +106,7 @@ class InvitationService {
      */
     async acceptInvitation(token: string) {
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/invitations/${token}/accept`,
+            apiUrl(API_ROUTES.invitations.accept(token)),
             {
                 method: 'PATCH',
             }
@@ -124,7 +126,7 @@ class InvitationService {
      */
     async declineInvitation(token: string) {
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/invitations/${token}/decline`,
+            apiUrl(API_ROUTES.invitations.decline(token)),
             {
                 method: 'PATCH',
             }
@@ -144,7 +146,7 @@ class InvitationService {
      */
     async revokeInvitation(token: string) {
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/invitations/${token}/revoke`,
+            apiUrl(API_ROUTES.invitations.revoke(token)),
             {
                 method: 'DELETE',
             }
@@ -160,11 +162,32 @@ class InvitationService {
     }
 
     /**
+     * Changer le rôle d'un invité (propriétaire du projet uniquement)
+     */
+    async updateInvitationRole(projectName: string, invitationId: string, role: 'EDITOR' | 'COMMENTATOR' | 'VIEWER') {
+        const response = await authenticatedFetch(
+            apiUrl(API_ROUTES.projects.invitation(projectName, invitationId)),
+            {
+                method: 'PATCH',
+                body: JSON.stringify({ role }),
+            }
+        );
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || 'Erreur lors du changement de rôle');
+        }
+
+        const result = await response.json();
+        return result.data;
+    }
+
+    /**
      * Récupérer toutes les invitations pour un projet
      */
     async getProjectInvitations(projectName: string) {
         const response = await authenticatedFetch(
-            `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/invitations`,
+            apiUrl(API_ROUTES.projects.invitations(projectName)),
             {
                 method: 'GET',
             }

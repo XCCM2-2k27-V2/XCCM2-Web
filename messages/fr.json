@@ -1618,5 +1618,21 @@
         "acceptedTitle": "C'est fait !",
         "acceptedBody": "Vous avez rejoint le projet. Préparation de votre espace…",
         "declined": "Invitation déclinée. Redirection…"
+    },
+    "lmsLink": {
+        "loading": "Vérification de la demande…",
+        "title": "Lier votre compte à {platform}",
+        "intro": "La plateforme d'apprentissage {platform} veut ouvrir XCCM2 avec le compte {email}. Ce compte existe déjà : confirmez que c'est bien le vôtre pour le lier.",
+        "loggedAs": "Vous êtes connecté avec {email}.",
+        "confirm": "Lier mon compte",
+        "linking": "Liaison…",
+        "cancel": "Annuler",
+        "doneTitle": "Compte lié",
+        "doneBody": "Votre compte XCCM2 est maintenant lié à {platform}. Retournez dans la plateforme et rouvrez l'activité : elle s'ouvrira directement.",
+        "errorTitle": "Liaison impossible",
+        "missing": "Aucune demande de liaison dans le lien. Rouvrez l'activité depuis la plateforme.",
+        "wrongAccount": "Cette demande concerne le compte {email}. Déconnectez-vous puis connectez-vous avec ce compte.",
+        "logout": "Changer de compte",
+        "backHome": "Retour à l'accueil"
     }
 }
