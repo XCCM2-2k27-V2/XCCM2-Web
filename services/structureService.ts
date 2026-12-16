@@ -563,6 +563,34 @@ class StructureService {
       throw new Error(error.message || 'Erreur lors de la suppression');
     }
   }
+
+  /**
+   * Restaure un granule supprimé (annulation) avec ses identifiants d'origine et sa
+   * descendance : les mentions qui le visaient redeviennent valides.
+   * `granule` est l'objet de la structure gardé avant la suppression.
+   */
+  async restoreGranuleById(
+    projectName: string,
+    type: 'part' | 'chapter' | 'paragraph' | 'notion',
+    granule: Record<string, any>
+  ): Promise<void> {
+    const id = granule[GRANULE_ID_FIELD[type]];
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/granules/${encodeURIComponent(id)}`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ type, granule }),
+      }
+    );
+
+    if (!response.ok) {
+      if (response.status === 401) throw new Error('Token invalide ou expiré.');
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.message || 'Erreur lors de la restauration');
+    }
+  }
 }
+
+const GRANULE_ID_FIELD = { part: 'part_id', chapter: 'chapter_id', paragraph: 'para_id', notion: 'notion_id' } as const;
 
 export const structureService = new StructureService();

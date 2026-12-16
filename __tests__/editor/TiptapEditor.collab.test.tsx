@@ -34,7 +34,7 @@ const captured = vi.hoisted(() => ({
         editable:   boolean;
         deps:       any[];
         onCreate?:  (arg: { editor: any }) => void;
-        onUpdate?:  (arg: { editor: any }) => void;
+        onUpdate?:  (arg: { editor: any; transaction?: any }) => void;
     },
 }));
 
@@ -410,7 +410,7 @@ describe('Callbacks cycle de vie et readOnly', () => {
     it('readOnly=true → setEditable(false)', () => {
         render(<TiptapEditor content="" onChange={vi.fn()} readOnly={true} />);
 
-        expect(mockEditor.setEditable).toHaveBeenCalledWith(false);
+        expect(mockEditor.setEditable).toHaveBeenCalledWith(false, false);
     });
 
     it('readOnly passe de false à true → setEditable(false)', () => {
@@ -419,7 +419,7 @@ describe('Callbacks cycle de vie et readOnly', () => {
 
         rerender(<TiptapEditor content="" onChange={vi.fn()} readOnly={true} />);
 
-        expect(mockEditor.setEditable).toHaveBeenCalledWith(false);
+        expect(mockEditor.setEditable).toHaveBeenCalledWith(false, false);
     });
 });
 

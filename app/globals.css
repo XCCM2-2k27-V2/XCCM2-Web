@@ -327,3 +327,61 @@ header {
   text-align: center;
   font-style: italic;
 }
+
+/* ── Mentions de notions (graphe de connaissances) ──
+   Même rendu dans l'éditeur, les lecteurs et l'aperçu : la classe est portée par le HTML enregistré. */
+.notion-mention-link {
+  --mention-color: #99334c;
+  --mention-bg: rgb(153 51 76 / 0.08);
+  color: var(--mention-color);
+  background: var(--mention-bg);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0.25rem;
+  padding: 0 0.2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: pointer;
+}
+.dark .notion-mention-link {
+  --mention-color: #f0a3b6;
+  --mention-bg: rgb(153 51 76 / 0.25);
+}
+.notion-mention-link:hover {
+  text-decoration: underline;
+}
+.notion-mention-link:focus-visible,
+.ProseMirror .notion-mention-link.ProseMirror-selectednode {
+  outline: 2px solid var(--mention-color);
+  outline-offset: 1px;
+}
+/* Mention vers une notion supprimée : texte barré, non activable */
+.notion-mention-link.notion-mention-broken {
+  --mention-color: #6b7280;
+  --mention-bg: rgb(107 114 128 / 0.1);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.notion-mention-link.notion-mention-broken::after {
+  content: " (supprimée)";
+  font-size: 0.8em;
+  font-weight: 400;
+  text-decoration: none;
+  display: inline-block;
+}
+/* Mention vers une notion pas encore accessible (point d'étape) */
+.notion-mention-link.notion-mention-locked {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* Notion atteinte depuis une mention (aperçu) */
+.notion-mention-target {
+  animation: notion-mention-target-flash 1.6s ease-out;
+}
+@keyframes notion-mention-target-flash {
+  from { background-color: rgb(153 51 76 / 0.15); }
+  to { background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notion-mention-target { animation: none; outline: 2px solid #99334c; }
+}

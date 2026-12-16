@@ -112,3 +112,20 @@ describe("projectService.createProject", () => {
         await expect(projectService.createProject({ pr_name: "50%" })).rejects.toThrow("Nom invalide");
     });
 });
+
+describe("projectService.deleteProject — envoi au départ de la page", () => {
+    it("transmet keepalive pour que la suppression survive à la fermeture de l'onglet", async () => {
+        mockFetch.mockResolvedValue(makeResponse({ success: true }));
+        await projectService.deleteProject("Projet Alpha", { keepalive: true });
+        const [url, init] = mockFetch.mock.calls[0];
+        expect(url).toContain("/api/projects/Projet%20Alpha");
+        expect(init.method).toBe("DELETE");
+        expect(init.keepalive).toBe(true);
+    });
+
+    it("n'ajoute pas keepalive par défaut", async () => {
+        mockFetch.mockResolvedValue(makeResponse({ success: true }));
+        await projectService.deleteProject("Projet Alpha");
+        expect(mockFetch.mock.calls[0][1].keepalive).toBeUndefined();
+    });
+});

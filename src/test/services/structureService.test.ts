@@ -296,6 +296,25 @@ describe("deleteGranuleById", () => {
   });
 });
 
+describe("restoreGranuleById", () => {
+  it("POST du granule sauvegardé, sur son identifiant d'origine", async () => {
+    mf.mockResolvedValue(ok({}));
+    await structureService.restoreGranuleById(proj, "notion", mockNotion);
+    const [url, init] = mf.mock.calls[0];
+    expect(url).toContain(`/api/projects/${encodeURIComponent(proj)}/granules/n1`);
+    expect(init).toMatchObject({ method: "POST" });
+    expect(JSON.parse(String(init?.body))).toEqual({ type: "notion", granule: mockNotion });
+  });
+  it("throw avec le message de l'API (ex. nom déjà pris)", async () => {
+    mf.mockResolvedValue(err("Un élément portant ce nom existe déjà à cet endroit", 409));
+    await expect(structureService.restoreGranuleById(proj, "chapter", mockChapter)).rejects.toThrow("existe déjà");
+  });
+  it("throw sur 401", async () => {
+    mf.mockResolvedValue(u401());
+    await expect(structureService.restoreGranuleById(proj, "part", mockPart)).rejects.toThrow("Token invalide ou expiré.");
+  });
+});
+
 // ── moveGranule / reorderGranules ────────────────────────────────────────────
 describe("moveGranule", () => {
   it("retourne result.data", async () => {
