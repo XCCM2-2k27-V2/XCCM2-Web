@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authenticatedFetch } from '@/lib/apiHelper';
 import type { PlaylistItem } from './useLinearNavigation';
+import { apiUrl, API_ROUTES, withQuery } from '@/lib/routes';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 const storageKey = (docId: string) => `xccm:reader-position:${docId}`;
 
 interface UseResumePositionProps {
@@ -20,7 +20,7 @@ interface UseResumePositionProps {
 async function fetchClassroomPosition(classId: string, docId: string): Promise<string | null> {
     try {
         const res = await authenticatedFetch(
-            `${API_BASE_URL}/api/classrooms/${encodeURIComponent(classId)}/reading-position?doc_id=${encodeURIComponent(docId)}`
+            apiUrl(withQuery(API_ROUTES.classrooms.readingPosition(classId), `doc_id=${encodeURIComponent(docId)}`))
         );
         if (!res.ok) return null;
         const json = await res.json();

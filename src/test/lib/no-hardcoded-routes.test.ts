@@ -11,21 +11,14 @@ import path from 'path';
  * liste dès qu'il est migré : le test vérifie alors qu'il reste propre.
  */
 const EN_ATTENTE = new Set([
-    'app/book-reader/page.tsx',
-    'app/classrooms/[classId]/page.tsx',
     'app/edit/hooks/useEditorState.ts',
-    'app/edit/XCCM2Editor.tsx',
     'app/preview/page.tsx',
-    'components/Editor/Panels/ExercisePanel.tsx',
     'components/Editor/ShareOverlay.tsx',
     'hooks/useCourseAgent.ts',
     'hooks/useRealtimeSync.ts',
     'services/commentService.ts',
-    'services/documentService.ts',
-    'services/exerciseService.ts',
     'services/exportService.ts',
     'services/invitationService.ts',
-    'services/structureService.ts',
 ]);
 
 const ROOT = path.join(__dirname, '../../..');

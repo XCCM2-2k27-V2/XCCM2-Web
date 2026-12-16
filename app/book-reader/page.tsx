@@ -20,6 +20,7 @@ import CollectionModal from './components/CollectionModal';
 import ReaderSkeleton from './components/ReaderSkeleton';
 import ProgressBar from './components/ProgressBar';
 import StudentAIPanel from './components/StudentAIPanel';
+import { PAGES } from '@/lib/routes';
 
 const BookReaderPageContent = () => {
     const searchParams = useSearchParams();
@@ -173,7 +174,7 @@ const BookReaderPageContent = () => {
                         <button onClick={() => router.back()} className="px-6 py-3 border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all flex items-center gap-2">
                             <ArrowLeft className="w-4 h-4" /> Retour
                         </button>
-                        <button onClick={() => router.push('/library')} className="px-6 py-3 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all">Bibliothèque</button>
+                        <button onClick={() => router.push(PAGES.library)} className="px-6 py-3 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all">Bibliothèque</button>
                     </div>
                 </div>
             </div>

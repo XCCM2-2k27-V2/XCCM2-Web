@@ -53,6 +53,7 @@ import { hasSubstantialHtml, isEmptyEditorHtml, lookupDbHtmlForContext } from '@
 import { contextGranuleId, findGranuleTitle, flattenNotions, resolveGranuleById } from './lib/granuleLookup';
 import { applyFormatCommand, editorCan, editorPlaceholder, pickAndInsertImage } from './lib/editorCommands';
 import '../../styles/view-transitions.css';
+import { PAGES, withQuery } from '@/lib/routes';
 
 export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbedded?: boolean; guestMode?: boolean }) {
   const searchParams = useSearchParams();
@@ -303,9 +304,9 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
   // ── Raccourcis et commandes ────────────────────────────────────────────────
   useEditorCommands({
     onSave: () => saveShortcut(),
-    onPreview: () => { if (!isEmbedded) router.push(`/preview?projectName=${projectName}`); },
+    onPreview: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? '')}`)); },
     onShare: () => { if (!isEmbedded) setShowShareOverlay(true); },
-    onExport: () => { if (!isEmbedded) router.push(`/preview?projectName=${projectName}`); },
+    onExport: () => { if (!isEmbedded) router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectName ?? '')}`)); },
     onToggleZen: () => setIsZenMode((prev) => !prev),
     onToggleMindMap: () => toggleMindMap(),
     onShowShortcuts: () => setRightPanel('tutorial'),
@@ -416,7 +417,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Erreur</h2>
           <p className="text-gray-600 mb-4">{error}</p>
           <button
-            onClick={() => (isEmbedded ? loadProject() : router.push('/edit-home'))}
+            onClick={() => (isEmbedded ? loadProject() : router.push(PAGES.editHome))}
             className="px-6 py-3 bg-[#99334C] text-white rounded-xl hover:bg-[#7a283d] transition-all"
           >
             {isEmbedded ? 'Réessayer' : 'Retour'}
@@ -507,7 +508,7 @@ export function XCCM2Editor({ isEmbedded = false, guestMode = false }: { isEmbed
               hasUnsavedChanges={hasUnsavedChanges}
               onSave={handleSave}
               onShare={() => setShowShareOverlay(true)}
-              onPreview={() => router.push(`/preview?projectName=${encodeURIComponent(projectLabel)}`)}
+              onPreview={() => router.push(withQuery(PAGES.preview, `projectName=${encodeURIComponent(projectLabel)}`))}
               isSaving={isSaving}
               connectedUsers={collab.connectedUsers}
               localClientId={collab.localClientId}

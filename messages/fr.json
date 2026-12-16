@@ -1300,6 +1300,7 @@
             "analyticsTitle": "Suivi et analyse des apprentissages",
             "analyticsText": "Progression, lecture, maîtrise par notion, devoirs et alertes de décrochage de vos étudiants.",
             "openDashboard": "Ouvrir le tableau de bord",
+            "submissionsToReview": "Copies à corriger",
             "deleteTitle": "Supprimer la classe ?",
             "deleteText": "Cette action est irréversible. Tous les élèves seront désinscrits et les liens de cours supprimés.",
             "removeTitle": "Retirer le cours ?",

@@ -209,6 +209,8 @@ export const API_ROUTES = {
 
     documents: {
         list: '/api/documents',
+        /** Documents publiés par l'utilisateur connecté */
+        me: '/api/documents/me',
         detail: doc,
         download: (id: string) => `${doc(id)}/download`,
         like: (id: string) => `${doc(id)}/like`,

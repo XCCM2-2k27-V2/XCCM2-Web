@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Bot, Check, ClipboardCheck, History, Loader2, Pencil, RefreshCw, Inbox } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { exerciseService, ReviewSubmission } from '@/services/exerciseService';
+import { PAGES } from '@/lib/routes';
 
 type Filter = 'pending' | 'graded';
 
@@ -222,7 +223,7 @@ export default function SubmissionReview({ classId }: { classId: string }) {
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
             <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-                <button onClick={() => router.push(`/classrooms/${classId}`)}
+                <button onClick={() => router.push(PAGES.classroom(classId))}
                     className="flex items-center gap-2 text-sm text-gray-500 hover:text-[#99334C]">
                     <ArrowLeft className="w-4 h-4" /> Retour à la classe
                 </button>

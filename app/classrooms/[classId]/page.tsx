@@ -20,7 +20,7 @@ import AssignmentsTab from '@/components/Classroom/AssignmentsTab';
 import AddCourseModal from '@/components/Classroom/AddCourseModal';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/context/AuthContext';
-import { PAGES } from '@/lib/routes';
+import { PAGES, withQuery } from '@/lib/routes';
 
 // ─── Tabs ────────────────────────────────────────────────────────────────────
 
@@ -124,7 +124,7 @@ const ClassroomDetailPage = () => {
         try {
             await classroomService.deleteClassroom(classroom.id);
             toast.success(t('deleted'));
-            router.push('/classrooms');
+            router.push(PAGES.classrooms);
         } catch (err: any) {
             toast.error(err.message || t('deleteFailed'));
         } finally {
@@ -169,9 +169,9 @@ const ClassroomDetailPage = () => {
     // Ouvre un cours : l'éditeur pour le professeur, le lecteur pour l'étudiant (si le cours est publié).
     const openCourse = (cp: ClassroomDetail['projects'][number]) => {
         if (isTeacher) {
-            router.push(`/edit/${encodeURIComponent(cp.project.pr_name)}`);
+            router.push(withQuery(PAGES.edit, `projectName=${encodeURIComponent(cp.project.pr_name)}`));
         } else if (cp.doc_id) {
-            router.push(`/classrooms/${classId}/reader/${cp.doc_id}`);
+            router.push(PAGES.classroomReader(classId, cp.doc_id));
         } else {
             toast.error(t('notPublished'));
         }
@@ -230,7 +230,7 @@ const ClassroomDetailPage = () => {
                     <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" aria-hidden="true" />
                     <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{t('notFoundTitle')}</h2>
                     <p className="text-gray-500 mb-6">{error || t('notFoundText')}</p>
-                    <TactileButton variant="primary" onClick={() => router.push('/classrooms')}>
+                    <TactileButton variant="primary" onClick={() => router.push(PAGES.classrooms)}>
                         {t('backToClasses')}
                     </TactileButton>
                 </div>
@@ -254,7 +254,7 @@ const ClassroomDetailPage = () => {
                 </div>
                 <div className="relative max-w-7xl mx-auto px-6">
                     <button
-                        onClick={() => router.push('/classrooms')}
+                        onClick={() => router.push(PAGES.classrooms)}
                         className="flex items-center gap-2 text-white/70 hover:text-white mb-5 transition-colors text-sm"
                     >
                         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -292,7 +292,7 @@ const ClassroomDetailPage = () => {
                                     leftIcon={<ClipboardCheck className="w-4 h-4" aria-hidden="true" />}
                                     onClick={() => router.push(PAGES.classroomSubmissions(classId))}
                                 >
-                                    Copies à corriger
+                                    {t('submissionsToReview')}
                                 </TactileButton>
                                 <TactileButton
                                     variant="ghost"
@@ -310,7 +310,7 @@ const ClassroomDetailPage = () => {
                                 variant="ghost"
                                 className="!text-white !border-white/30 border hover:!bg-white/10"
                                 leftIcon={<TrendingUp className="w-4 h-4" aria-hidden="true" />}
-                                onClick={() => router.push(`/classrooms/${classId}/progress`)}
+                                onClick={() => router.push(PAGES.classroomProgress(classId))}
                             >
                                 {t('myProgress')}
                             </TactileButton>
@@ -444,7 +444,7 @@ const ClassroomDetailPage = () => {
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
                                                                     if (cp.doc_id) {
-                                                                        router.push(`/classrooms/${classId}/reader/${cp.doc_id}`);
+                                                                        router.push(PAGES.classroomReader(classId, cp.doc_id));
                                                                     } else {
                                                                         toast.error(t('syncFirst'));
                                                                     }
@@ -586,7 +586,7 @@ const ClassroomDetailPage = () => {
                                     <TactileButton
                                         variant="secondary"
                                         className="mt-4"
-                                        onClick={() => router.push(`/classrooms/${classId}/analytics`)}
+                                        onClick={() => router.push(PAGES.classroomAnalytics(classId))}
                                     >
                                         {t('openDashboard')}
                                     </TactileButton>

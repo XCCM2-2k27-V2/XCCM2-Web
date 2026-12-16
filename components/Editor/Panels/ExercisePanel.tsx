@@ -12,8 +12,8 @@ import { exerciseService, Exercise, ExerciseType, QCMOption } from '@/services/e
 import { TactileButton } from '@/components/UI/TactileButton';
 import { authService } from '@/services/authService';
 import toast from 'react-hot-toast';
+import { apiUrl, API_ROUTES, withQuery } from '@/lib/routes';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
 // ─────────────────────────────────────────
 // EXERCISE TYPE CONFIG
@@ -473,7 +473,7 @@ const ExercisePanel = ({ currentContext, structure, project, onNavigateToGranule
             const formData = new FormData();
             formData.append('file', file);
 
-            const response = await fetch(`${API_BASE_URL}/api/upload?type=exercise`, {
+            const response = await fetch(apiUrl(withQuery(API_ROUTES.upload, `type=exercise`)), {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${authService.getAuthToken() || ''}`,

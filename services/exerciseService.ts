@@ -1,8 +1,8 @@
 // services/exerciseService.ts
 import { authService } from './authService';
 import { authenticatedFetch } from '@/lib/apiHelper';
+import { apiUrl, API_ROUTES, withQuery } from '@/lib/routes';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
 export type ExerciseType = 'QCU' | 'QCM' | 'QRO' | 'QROA' | 'CODE' | 'FILL_BLANKS';
 
@@ -182,7 +182,7 @@ class ExerciseService {
         if (filters?.notion_id) params.set('notion_id', filters.notion_id);
 
         const queryString = params.toString();
-        const url = `${API_BASE_URL}/api/exercises${queryString ? `?${queryString}` : ''}`;
+        const url = apiUrl(withQuery(API_ROUTES.exercises.list, queryString));
 
         const response = await authenticatedFetch(url);
         const data = await response.json();
@@ -195,7 +195,7 @@ class ExerciseService {
      * Récupère tous les exercices d'un projet (mode étudiant, sans réponses)
      */
     async getProjectExercises(projectId: string): Promise<Exercise[]> {
-        const url = `${API_BASE_URL}/api/exercises?project_id=${projectId}&mode=student`;
+        const url = apiUrl(withQuery(API_ROUTES.exercises.list, `project_id=${projectId}&mode=student`));
         const response = await authenticatedFetch(url);
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Erreur');
@@ -209,7 +209,7 @@ class ExerciseService {
     async createExercise(exerciseData: {
         // ...
     }): Promise<Exercise> {
-        const response = await authenticatedFetch(`${API_BASE_URL}/api/exercises`, {
+        const response = await authenticatedFetch(apiUrl(API_ROUTES.exercises.list), {
             method: 'POST',
             body: JSON.stringify(exerciseData),
         });
@@ -226,7 +226,7 @@ class ExerciseService {
         parameters?: any;
         settings?: any;
     }): Promise<Exercise> {
-        const url = `${API_BASE_URL}/api/exercises/${id}`;
+        const url = apiUrl(API_ROUTES.exercises.detail(id));
         const response = await authenticatedFetch(url, {
             method: 'PUT',
             body: JSON.stringify(updates),
@@ -240,7 +240,7 @@ class ExerciseService {
      * Supprime un exercice
      */
     async deleteExercise(exerciseId: string): Promise<void> {
-        const response = await authenticatedFetch(`${API_BASE_URL}/api/exercises/${exerciseId}`, {
+        const response = await authenticatedFetch(apiUrl(API_ROUTES.exercises.detail(exerciseId)), {
             method: 'DELETE',
         });
         if (!response.ok) {
@@ -253,7 +253,7 @@ class ExerciseService {
      * Soumettre une réponse à un exercice
      */
     async submitAnswer(exerciseId: string, answers: any, classroomId?: string): Promise<SubmissionResult> {
-        const response = await authenticatedFetch(`${API_BASE_URL}/api/submissions`, {
+        const response = await authenticatedFetch(apiUrl(API_ROUTES.submissions), {
             method: 'POST',
             body: JSON.stringify({ exercise_id: exerciseId, answers, ...(classroomId && { classroom_id: classroomId }) }),
         });
@@ -288,7 +288,7 @@ class ExerciseService {
         if (filters?.classroom_id) params.set('classroom_id', filters.classroom_id);
 
         const queryString = params.toString();
-        const url = `${API_BASE_URL}/api/submissions${queryString ? `?${queryString}` : ''}`;
+        const url = apiUrl(withQuery(API_ROUTES.submissions, queryString));
 
         const response = await authenticatedFetch(url);
         const data = await response.json();
@@ -306,7 +306,7 @@ class ExerciseService {
      */
     async getReviewQueue(classroomId: string, review: 'pending' | 'graded' | 'all' = 'pending'): Promise<ReviewSubmission[]> {
         const params = new URLSearchParams({ classroom_id: classroomId, review });
-        const response = await authenticatedFetch(`${API_BASE_URL}/api/submissions?${params}`);
+        const response = await authenticatedFetch(apiUrl(withQuery(API_ROUTES.submissions, params)));
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Erreur lors du chargement des copies');
         const raw = data.data?.submissions ?? [];
@@ -325,7 +325,7 @@ class ExerciseService {
         feedback?: string | null;
         reason?: string;
     }): Promise<{ submission: ReviewSubmission; revision: boolean }> {
-        const response = await authenticatedFetch(`${API_BASE_URL}/api/submissions`, {
+        const response = await authenticatedFetch(apiUrl(API_ROUTES.submissions), {
             method: 'PATCH',
             body: JSON.stringify(input),
         });
@@ -338,7 +338,7 @@ class ExerciseService {
      * Met à jour l'ordre des exercices
      */
     async reorderExercises(exerciseIds: string[]): Promise<void> {
-        const response = await authenticatedFetch(`${API_BASE_URL}/api/exercises`, {
+        const response = await authenticatedFetch(apiUrl(API_ROUTES.exercises.list), {
             method: 'PATCH',
             body: JSON.stringify({ exerciseIds }),
         });

@@ -1,8 +1,8 @@
 // services/structureService.ts
 import { authenticatedFetch } from '@/lib/apiHelper';
 import pLimit from 'p-limit';
+import { apiUrl, API_ROUTES } from '@/lib/routes';
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').trim();
 
 /** Objectif d'apprentissage d'une partie ou d'un chapitre (parcours étudiant, P6). */
 export interface LearningObjective {
@@ -59,7 +59,7 @@ class StructureService {
    */
   async getProjectStructureOptimized(projectName: string): Promise<Part[]> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/structure`
+      apiUrl(API_ROUTES.projects.structure(projectName))
     );
 
     if (!response.ok) {
@@ -75,7 +75,7 @@ class StructureService {
   // ============= PARTS =============
   async createPart(projectName: string, data: { part_title: string; part_intro?: string; part_number: number }): Promise<Part> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts`,
+      apiUrl(API_ROUTES.projects.parts(projectName)),
       {
         method: 'POST',
         body: JSON.stringify(data),
@@ -93,7 +93,7 @@ class StructureService {
 
   async getParts(projectName: string): Promise<Part[]> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts`,
+      apiUrl(API_ROUTES.projects.parts(projectName)),
       {
         method: 'GET'
       }
@@ -115,7 +115,7 @@ class StructureService {
     data: { part_title?: string; part_intro?: string; part_number?: number }
   ): Promise<Part> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}`,
+      apiUrl(API_ROUTES.projects.part(projectName, partTitle)),
       {
         method: 'PATCH', // ou PUT selon l'API
         body: JSON.stringify(data),
@@ -135,7 +135,7 @@ class StructureService {
   // ============= CHAPTERS =============
   async createChapter(projectName: string, partTitle: string, data: { chapter_title: string; chapter_number: number; chapter_intro?: string }): Promise<Chapter> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters`,
+      apiUrl(API_ROUTES.projects.chapters(projectName, partTitle)),
       {
         method: 'POST',
         body: JSON.stringify(data),
@@ -153,7 +153,7 @@ class StructureService {
 
   async getChapters(projectName: string, partTitle: string): Promise<Chapter[]> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters`,
+      apiUrl(API_ROUTES.projects.chapters(projectName, partTitle)),
       {
         method: 'GET'
       }
@@ -176,7 +176,7 @@ class StructureService {
     data: { chapter_title?: string; chapter_number?: number; chapter_intro?: string }
   ): Promise<Chapter> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}`,
+      apiUrl(API_ROUTES.projects.chapter(projectName, partTitle, chapterTitle)),
       {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -201,7 +201,7 @@ class StructureService {
     data: { para_name: string; para_number: number; para_intro?: string }
   ): Promise<Paragraph> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs`,
+      apiUrl(API_ROUTES.projects.paragraphs(projectName, partTitle, chapterTitle)),
       {
         method: 'POST',
         body: JSON.stringify(data),
@@ -219,7 +219,7 @@ class StructureService {
 
   async getParagraphs(projectName: string, partTitle: string, chapterTitle: string): Promise<Paragraph[]> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs`,
+      apiUrl(API_ROUTES.projects.paragraphs(projectName, partTitle, chapterTitle)),
       {
         method: 'GET'
       }
@@ -243,7 +243,7 @@ class StructureService {
     data: { para_name?: string; para_number?: number; para_intro?: string }
   ): Promise<Paragraph> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs/${encodeURIComponent(paraName)}`,
+      apiUrl(API_ROUTES.projects.paragraph(projectName, partTitle, chapterTitle, paraName)),
       {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -269,7 +269,7 @@ class StructureService {
     data: { notion_name: string; notion_content: string; notion_number: number }
   ): Promise<Notion> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs/${encodeURIComponent(paraName)}/notions`,
+      apiUrl(API_ROUTES.projects.notions(projectName, partTitle, chapterTitle, paraName)),
       {
         method: 'POST',
         body: JSON.stringify(data),
@@ -292,7 +292,7 @@ class StructureService {
     paraName: string
   ): Promise<Notion[]> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs/${encodeURIComponent(paraName)}/notions`,
+      apiUrl(API_ROUTES.projects.notions(projectName, partTitle, chapterTitle, paraName)),
       {
         method: 'GET'
       }
@@ -317,7 +317,7 @@ class StructureService {
     data: { notion_name?: string, notion_content?: string, notion_number?: number }
   ): Promise<Notion> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs/${encodeURIComponent(paraName)}/notions/${encodeURIComponent(notionName)}`,
+      apiUrl(API_ROUTES.projects.notion(projectName, partTitle, chapterTitle, paraName, notionName)),
       {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -367,7 +367,7 @@ class StructureService {
 
   async deletePart(projectName: string, partTitle: string): Promise<void> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}`,
+      apiUrl(API_ROUTES.projects.part(projectName, partTitle)),
       {
         method: 'DELETE'
       }
@@ -381,7 +381,7 @@ class StructureService {
 
   async deleteChapter(projectName: string, partTitle: string, chapterTitle: string): Promise<void> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}`,
+      apiUrl(API_ROUTES.projects.chapter(projectName, partTitle, chapterTitle)),
       {
         method: 'DELETE'
       }
@@ -400,7 +400,7 @@ class StructureService {
     paraName: string
   ): Promise<void> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs/${encodeURIComponent(paraName)}`,
+      apiUrl(API_ROUTES.projects.paragraph(projectName, partTitle, chapterTitle, paraName)),
       {
         method: 'DELETE'
       }
@@ -420,7 +420,7 @@ class StructureService {
     notionName: string
   ): Promise<void> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/parts/${encodeURIComponent(partTitle)}/chapters/${encodeURIComponent(chapterTitle)}/paragraphs/${encodeURIComponent(paraName)}/notions/${encodeURIComponent(notionName)}`,
+      apiUrl(API_ROUTES.projects.notion(projectName, partTitle, chapterTitle, paraName, notionName)),
       {
         method: 'DELETE'
       }
@@ -441,7 +441,7 @@ class StructureService {
     newNumber?: number
   ): Promise<any> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/move`,
+      apiUrl(API_ROUTES.projects.move(projectName)),
       {
         method: 'PATCH',
         body: JSON.stringify({ type, itemId, newParentId, newNumber }),
@@ -466,7 +466,7 @@ class StructureService {
     items: { id: string; number: number }[]
   ): Promise<void> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/reorder`,
+      apiUrl(API_ROUTES.projects.reorder(projectName)),
       {
         method: 'POST',
         body: JSON.stringify({ type, items }),
@@ -492,7 +492,7 @@ class StructureService {
     data: Record<string, any>
   ): Promise<any> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/granules/${encodeURIComponent(id)}`,
+      apiUrl(API_ROUTES.projects.granule(projectName, id)),
       {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -529,7 +529,7 @@ class StructureService {
     }>
   ): Promise<{ parts: number; chapters: number; paragraphs: number; notions: number; skipped: number }> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/structure/bulk`,
+      apiUrl(API_ROUTES.projects.structureBulk(projectName)),
       {
         method: 'POST',
         body: JSON.stringify({ parts }),
@@ -559,7 +559,7 @@ class StructureService {
     id: string
   ): Promise<void> {
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/granules/${encodeURIComponent(id)}`,
+      apiUrl(API_ROUTES.projects.granule(projectName, id)),
       {
         method: 'DELETE'
       }
@@ -584,7 +584,7 @@ class StructureService {
   ): Promise<void> {
     const id = granule[GRANULE_ID_FIELD[type]];
     const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/projects/${encodeURIComponent(projectName)}/granules/${encodeURIComponent(id)}`,
+      apiUrl(API_ROUTES.projects.granule(projectName, id)),
       {
         method: 'POST',
         body: JSON.stringify({ type, granule }),

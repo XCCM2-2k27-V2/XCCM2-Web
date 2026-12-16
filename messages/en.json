@@ -1300,6 +1300,7 @@
             "analyticsTitle": "Learning tracking and analysis",
             "analyticsText": "Progress, reading, mastery by notion, assignments and dropout alerts for your students.",
             "openDashboard": "Open the dashboard",
+            "submissionsToReview": "Submissions to grade",
             "deleteTitle": "Delete the class?",
             "deleteText": "This action cannot be undone. All students will be unenrolled and the course links removed.",
             "removeTitle": "Remove the course?",
