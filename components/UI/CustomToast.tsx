@@ -26,6 +26,9 @@ export const CustomToast: React.FC<CustomToastProps> = ({ t, message, type, acti
 
     return (
         <motion.div
+            // Annoncé par les lecteurs d'écran (react-hot-toast n'ajoute rien aux toasts personnalisés)
+            role={type === 'error' ? 'alert' : 'status'}
+            aria-live={type === 'error' ? 'assertive' : 'polite'}
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: -20 }}
@@ -80,10 +83,15 @@ export const CustomToast: React.FC<CustomToastProps> = ({ t, message, type, acti
 };
 
 // Helper function to trigger custom toasts
-export const showToast = (message: string, type: CustomToastProps['type'] = 'info', action?: CustomToastProps['action']) => {
-    toast.custom((t) => (
+export const showToast = (
+    message: string,
+    type: CustomToastProps['type'] = 'info',
+    action?: CustomToastProps['action'],
+    duration?: number
+) => {
+    return toast.custom((t) => (
         <CustomToast t={t} message={message} type={type} action={action} />
     ), {
-        duration: type === 'loading' ? Infinity : 4000,
+        duration: duration ?? (type === 'loading' ? Infinity : 4000),
     });
 };

@@ -23,6 +23,7 @@ export interface Project {
   invitation_status?: 'Pending' | 'Accepted' | 'Declined' | null;
   invitation_token?: string | null;
   cover_image?: string | null;
+  collaborators?: { user_id: string; firstname: string; lastname: string; role: 'EDITOR' | 'VIEWER' }[];
 }
 
 // ... (autres interfaces)
@@ -269,7 +270,11 @@ class ProjectService {
     }
   }
 
-  async deleteProject(projectName: string): Promise<void> {
+  /**
+   * Supprime un projet (définitif côté serveur).
+   * @param options.keepalive la requête survit à la fermeture de la page (envoi au départ)
+   */
+  async deleteProject(projectName: string, options: { keepalive?: boolean } = {}): Promise<void> {
     try {
       const token = this.getAuthToken();
 
@@ -283,6 +288,7 @@ class ProjectService {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
+        ...(options.keepalive && { keepalive: true }),
       });
 
       if (!response.ok) {

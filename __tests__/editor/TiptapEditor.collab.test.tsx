@@ -34,7 +34,7 @@ const captured = vi.hoisted(() => ({
         editable:   boolean;
         deps:       any[];
         onCreate?:  (arg: { editor: any }) => void;
-        onUpdate?:  (arg: { editor: any }) => void;
+        onUpdate?:  (arg: { editor: any; transaction?: any }) => void;
     },
 }));
 
@@ -107,10 +107,17 @@ vi.mock('@tiptap/extension-collaboration-cursor', () => ({
 vi.mock('@tiptap/extension-placeholder', () => ({
     default: { configure: (o: any) => ({ _mockName: 'placeholder',  _opts: o }) },
 }));
-vi.mock('@tiptap/extension-text-align', () => ({
-    // TextAlign est un export nommé (pas default) dans ce package
-    TextAlign: { configure: (o: any) => ({ _mockName: 'textAlign', _opts: o }) },
-}));
+vi.mock('@tiptap/extension-text-align', () => {
+    // TextAlign est un export nommé (pas default) dans ce package.
+    // TiptapEditor étend l'extension pour retirer Mod-Shift-r : le mock doit
+    // donc exposer extend() en plus de configure().
+    const configured = (o: any) => ({ _mockName: 'textAlign', _opts: o });
+    const TextAlign = {
+        configure: configured,
+        extend: () => ({ configure: configured }),
+    };
+    return { TextAlign, default: TextAlign };
+});
 vi.mock('@tiptap/extension-highlight', () => ({
     default: { configure: (o: any) => ({ _mockName: 'highlight', _opts: o }) },
 }));
@@ -367,13 +374,43 @@ describe('Callbacks cycle de vie et readOnly', () => {
             captured.lastOptions?.onUpdate?.({ editor: mockEditor });
         });
 
-        expect(onChange).toHaveBeenCalledWith('<p>nouveau contenu</p>');
+        expect(onChange).toHaveBeenCalledWith('<p>nouveau contenu</p>', { isRemote: false });
+    });
+
+    // Transaction factice dont getMeta renvoie la méta Yjs fournie
+    const txWithYSync = (meta: unknown) => ({ getMeta: () => meta });
+
+    it('signale comme distant un changement venu de Yjs (chargement, autre auteur)', () => {
+        const onChange = vi.fn();
+        render(<TiptapEditor content="" onChange={onChange} />);
+        mockEditor.getHTML.mockReturnValue('<p>texte partagé</p>');
+
+        act(() => {
+            captured.lastOptions?.onUpdate?.({ editor: mockEditor, transaction: txWithYSync({ isChangeOrigin: true }) });
+        });
+
+        expect(onChange).toHaveBeenCalledWith('<p>texte partagé</p>', { isRemote: true });
+    });
+
+    it('traite une annulation Yjs (Ctrl+Z) comme une modification locale', () => {
+        const onChange = vi.fn();
+        render(<TiptapEditor content="" onChange={onChange} />);
+        mockEditor.getHTML.mockReturnValue('<p>annulé</p>');
+
+        act(() => {
+            captured.lastOptions?.onUpdate?.({
+                editor: mockEditor,
+                transaction: txWithYSync({ isChangeOrigin: true, isUndoRedoOperation: true }),
+            });
+        });
+
+        expect(onChange).toHaveBeenCalledWith('<p>annulé</p>', { isRemote: false });
     });
 
     it('readOnly=true → setEditable(false)', () => {
         render(<TiptapEditor content="" onChange={vi.fn()} readOnly={true} />);
 
-        expect(mockEditor.setEditable).toHaveBeenCalledWith(false);
+        expect(mockEditor.setEditable).toHaveBeenCalledWith(false, false);
     });
 
     it('readOnly passe de false à true → setEditable(false)', () => {
@@ -382,7 +419,7 @@ describe('Callbacks cycle de vie et readOnly', () => {
 
         rerender(<TiptapEditor content="" onChange={vi.fn()} readOnly={true} />);
 
-        expect(mockEditor.setEditable).toHaveBeenCalledWith(false);
+        expect(mockEditor.setEditable).toHaveBeenCalledWith(false, false);
     });
 });
 

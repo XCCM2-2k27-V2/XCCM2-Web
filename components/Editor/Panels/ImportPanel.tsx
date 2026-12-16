@@ -2,7 +2,10 @@
 
 import React, { useState } from 'react';
 import { Cloud, Search, Folder, Book, FileText, File } from 'lucide-react';
+import toast from 'react-hot-toast';
 import Granule, { GranuleData } from '../Granule';
+
+const GRANULE_TYPES = ['part', 'chapter', 'paragraph', 'notion'];
 
 // ============= COMPOSANT: ImportPanel =============
 
@@ -33,6 +36,7 @@ const ImportPanel: React.FC<ImportPanelProps> = ({ granules, onDragStart, onImpo
           // Mapping to GranuleData format
           const granule: GranuleData = {
             id: Math.random().toString(36).substr(2, 9),
+            notion_id: item.notion_id,
             content: item.content || item.part_title || item.chapter_title || item.para_name || item.notion_name || "Sans titre",
             type: item.type,
             icon: item.type === 'part' ? 'Folder' : item.type === 'chapter' ? 'Book' : item.type === 'notion' ? 'File' : 'FileText',
@@ -52,6 +56,7 @@ const ImportPanel: React.FC<ImportPanelProps> = ({ granules, onDragStart, onImpo
         const processChild = (item: any): GranuleData => {
           return {
             id: Math.random().toString(36).substr(2, 9),
+            notion_id: item.notion_id,
             content: item.content || item.chapter_title || item.para_name || item.notion_name || "Sans titre",
             type: item.type,
             icon: item.type === 'chapter' ? 'Book' : item.type === 'paragraph' ? 'FileText' : 'File',
@@ -62,6 +67,13 @@ const ImportPanel: React.FC<ImportPanelProps> = ({ granules, onDragStart, onImpo
 
         // Handle root as array or single object
         const rootItems = Array.isArray(json) ? json : [json];
+        // Chaque granule doit avoir un type connu (sinon il ne pourrait pas être inséré)
+        const isValid = (item: any): boolean => !!item && GRANULE_TYPES.includes(item.type)
+          && (!item.children || (Array.isArray(item.children) && item.children.every(isValid)));
+        if (rootItems.length === 0 || !rootItems.every(isValid)) {
+          toast.error('Fichier invalide : chaque granule doit avoir un type (part, chapter, paragraph ou notion).');
+          return;
+        }
         const formattedItems = rootItems.map(item => processItem(item));
 
         if (onImportFile) {
@@ -72,7 +84,7 @@ const ImportPanel: React.FC<ImportPanelProps> = ({ granules, onDragStart, onImpo
         }
       } catch (err) {
         console.error("Erreur lecture JSON:", err);
-        alert("Fichier invalide. Structure non reconnue.");
+        toast.error('Fichier invalide : ce n\u2019est pas un JSON lisible.');
       }
     };
     reader.readAsText(file);
