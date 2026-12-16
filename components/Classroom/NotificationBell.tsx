@@ -5,10 +5,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, BookOpen, FileText, Megaphone, CheckCheck, Mail, AlertTriangle, Clock } from 'lucide-react';
 import { classroomStreamService, Notification } from '@/services/classroomStreamService';
 import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
 
 const POLL_INTERVAL_MS = 30_000; // Poll every 30s
 
 const NotificationBell: React.FC = () => {
+  const t = useTranslations('classroom.notifications');
+  // Langue de l'interface : sert à écrire les dates comme le lecteur les attend.
+  const locale = useLocale();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -68,24 +72,24 @@ const NotificationBell: React.FC = () => {
 
   const getIcon = (type: Notification['type']) => {
     switch (type) {
-      case 'NEW_ASSIGNMENT': return <FileText className="w-4 h-4 text-amber-500" />;
-      case 'NEW_ANNOUNCEMENT': return <Megaphone className="w-4 h-4 text-[#99334C]" />;
-      case 'COURSE_UPDATE': return <BookOpen className="w-4 h-4 text-green-500" />;
-      case 'PROJECT_INVITATION': return <Mail className="w-4 h-4 text-purple-500" />;
-      case 'DROPOUT_ALERT': return <AlertTriangle className="w-4 h-4 text-red-500" />;
-      case 'DROPOUT_REMINDER': return <Clock className="w-4 h-4 text-sky-500" />;
-      default: return <Bell className="w-4 h-4 text-gray-400" />;
+      case 'NEW_ASSIGNMENT': return <FileText className="w-4 h-4 text-amber-500" aria-hidden="true" />;
+      case 'NEW_ANNOUNCEMENT': return <Megaphone className="w-4 h-4 text-[#99334C]" aria-hidden="true" />;
+      case 'COURSE_UPDATE': return <BookOpen className="w-4 h-4 text-green-500" aria-hidden="true" />;
+      case 'PROJECT_INVITATION': return <Mail className="w-4 h-4 text-purple-500" aria-hidden="true" />;
+      case 'DROPOUT_ALERT': return <AlertTriangle className="w-4 h-4 text-red-500" aria-hidden="true" />;
+      case 'DROPOUT_REMINDER': return <Clock className="w-4 h-4 text-sky-500" aria-hidden="true" />;
+      default: return <Bell className="w-4 h-4 text-gray-400" aria-hidden="true" />;
     }
   };
 
   const formatTime = (d: string) => {
     const diff = Date.now() - new Date(d).getTime();
     const mins = Math.floor(diff / 60_000);
-    if (mins < 1) return 'À l\'instant';
-    if (mins < 60) return `Il y a ${mins}m`;
+    if (mins < 1) return t('justNow');
+    if (mins < 60) return t('minutesAgo', { count: mins });
     const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `Il y a ${hrs}h`;
-    return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' }).format(new Date(d));
+    if (hrs < 24) return t('hoursAgo', { count: hrs });
+    return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short' }).format(new Date(d));
   };
 
   return (
@@ -95,9 +99,11 @@ const NotificationBell: React.FC = () => {
         id="notification-bell-btn"
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-        aria-label="Notifications"
+        aria-label={unreadCount > 0 ? `${t('title')} (${t('unreadBadge', { count: unreadCount })})` : t('title')}
+        aria-expanded={isOpen}
+        aria-haspopup="true"
       >
-        <Bell className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+        <Bell className="w-5 h-5 text-gray-600 dark:text-gray-300" aria-hidden="true" />
         {unreadCount > 0 && (
           <motion.span
             initial={{ scale: 0 }}
@@ -122,11 +128,11 @@ const NotificationBell: React.FC = () => {
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-800">
               <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#99334C]" />
-                <span className="font-bold text-sm text-gray-900 dark:text-white">Notifications</span>
+                <Bell className="w-4 h-4 text-[#99334C]" aria-hidden="true" />
+                <span className="font-bold text-sm text-gray-900 dark:text-white">{t('title')}</span>
                 {unreadCount > 0 && (
                   <span className="px-1.5 py-0.5 bg-[#99334C]/10 text-[#99334C] text-[10px] font-bold rounded-full">
-                    {unreadCount} nouveau{unreadCount > 1 ? 'x' : ''}
+                    {t('unreadBadge', { count: unreadCount })}
                   </span>
                 )}
               </div>
@@ -135,8 +141,8 @@ const NotificationBell: React.FC = () => {
                   onClick={handleMarkAllRead}
                   className="flex items-center gap-1 text-xs text-gray-400 hover:text-[#99334C] transition-colors"
                 >
-                  <CheckCheck className="w-3.5 h-3.5" />
-                  Tout lire
+                  <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                  {t('markAllRead')}
                 </button>
               )}
             </div>
@@ -145,8 +151,8 @@ const NotificationBell: React.FC = () => {
             <div className="max-h-96 overflow-y-auto divide-y divide-gray-50 dark:divide-gray-800">
               {notifications.length === 0 ? (
                 <div className="py-10 text-center">
-                  <Bell className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                  <p className="text-sm text-gray-400">Aucune notification</p>
+                  <Bell className="w-8 h-8 text-gray-300 mx-auto mb-2" aria-hidden="true" />
+                  <p className="text-sm text-gray-400">{t('empty')}</p>
                 </div>
               ) : (
                 notifications.map((notif) => (

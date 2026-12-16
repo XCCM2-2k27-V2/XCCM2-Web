@@ -9,8 +9,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Providers from "./providers";
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
-import { cookies } from "next/headers";
+import { getLocale, getMessages } from "next-intl/server";
 import MainLayoutWrapper from "@/components/MainLayoutWrapper";
 
 export const metadata: Metadata = {
@@ -28,9 +27,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const messages = await getMessages();
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "fr";
+  // Même langue que les textes (voir i18n/request.ts) : à la première visite, sans
+  // cookie, elle vient du navigateur. Relire le cookie ici donnerait "fr" sur une page en anglais.
+  const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
 
   return (
     <html lang={locale} suppressHydrationWarning>

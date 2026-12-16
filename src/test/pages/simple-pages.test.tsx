@@ -18,6 +18,18 @@ vi.mock('framer-motion', () => ({
   useAnimation: () => ({ start: vi.fn() }),
 }));
 
+// Les pages sont maintenant traduites : on les rend avec les VRAIS textes français (messages/fr.json),
+// comme en production, au lieu d'exiger un fournisseur de contexte next-intl dans chaque test.
+vi.mock('next-intl', async () => {
+  const actual = await vi.importActual<typeof import('next-intl')>('next-intl');
+  const { default: fr } = await import('@/messages/fr.json');
+  return {
+    ...actual,
+    useTranslations: (namespace?: string) => actual.createTranslator({ locale: 'fr', messages: fr as any, namespace } as any),
+    useLocale: () => 'fr',
+  };
+});
+
 // ─── DemoPage ──────────────────────────────────────────────────────────────────
 
 import DemoPage from '@/app/demo/page';

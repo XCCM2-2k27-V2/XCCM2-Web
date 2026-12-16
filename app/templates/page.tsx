@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
 import { projectService } from '@/services/projectService';
 import { structureService } from '@/services/structureService';
 import { useAuth } from '@/context/AuthContext';
-import { TEMPLATE_DATA, GENERIC_TEMPLATE } from './TemplateData';
+import { getTemplateStructure } from './TemplateData';
 import {
   BookTemplate,
   Search,
@@ -29,15 +30,20 @@ import {
   Loader2
 } from 'lucide-react';
 
+// Les textes d'un template (nom, description) et les libellés de catégorie / niveau ne sont plus écrits ici :
+// ils viennent du catalogue « templateCatalog » (messages/fr.json et en.json) grâce au « slug ».
+// « category » et « difficulty » sont des identifiants stables (pas des mots français), ce qui permet
+// de filtrer correctement quelle que soit la langue affichée.
+type Difficulty = 'beginner' | 'intermediate' | 'advanced';
+
 interface Template {
   id: number;
-  name: string;
-  description: string;
+  slug: string;
   category: string;
   icon: any;
   parts: number;
   chapters: number;
-  difficulty: 'Débutant' | 'Intermédiaire' | 'Avancé';
+  difficulty: Difficulty;
   rating: number;
   downloads: number;
   author: string;
@@ -48,10 +54,14 @@ import toast from 'react-hot-toast';
 
 const TemplatesPage = () => {
   const router = useRouter();
+  const t = useTranslations('templatesPage');
+  const locale = useLocale();
+  const tCatalog = useTranslations('templateCatalog');
+  const tc = useTranslations('common');
   const { user, isAuthenticated, isLoading: authLoading } = useAuth(); // Auth protection
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('Tous');
-  const [selectedDifficulty, setSelectedDifficulty] = useState<string>('Tous');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
   const [creatingTemplateId, setCreatingTemplateId] = useState<number | null>(null);
 
   // Redirect if not authenticated
@@ -62,153 +72,53 @@ const TemplatesPage = () => {
   }, [authLoading, isAuthenticated, router]);
 
   const categories = [
-    { name: 'Tous', icon: BookOpen, color: 'gray' },
-    { name: 'Informatique', icon: Code, color: 'blue' },
-    { name: 'Sciences', icon: Microscope, color: 'green' },
-    { name: 'Mathématiques', icon: Calculator, color: 'purple' },
-    { name: 'Langues', icon: Globe, color: 'orange' },
-    { name: 'Arts', icon: Palette, color: 'pink' },
-    { name: 'Musique', icon: Music, color: 'indigo' },
-    { name: 'Médecine', icon: Heart, color: 'red' },
-    { name: 'Business', icon: Briefcase, color: 'amber' }
+    { slug: 'all', icon: BookOpen, color: 'gray' },
+    { slug: 'computing', icon: Code, color: 'blue' },
+    { slug: 'science', icon: Microscope, color: 'green' },
+    { slug: 'math', icon: Calculator, color: 'purple' },
+    { slug: 'languages', icon: Globe, color: 'orange' },
+    { slug: 'arts', icon: Palette, color: 'pink' },
+    { slug: 'music', icon: Music, color: 'indigo' },
+    { slug: 'medicine', icon: Heart, color: 'red' },
+    { slug: 'business', icon: Briefcase, color: 'amber' }
   ];
 
+  const difficultyLevels: Array<'all' | Difficulty> = ['all', 'beginner', 'intermediate', 'advanced'];
+
+  // « id » reste inchangé : il sert à retrouver la structure du cours (getTemplateStructure).
   const templates: Template[] = [
-    {
-      id: 1,
-      name: "Cours Universitaire Standard",
-      description: "Structure complète pour un cours universitaire avec introduction, chapitres théoriques, exercices et conclusion.",
-      category: "Informatique",
-      icon: GraduationCap,
-      parts: 5,
-      chapters: 12,
-      difficulty: "Intermédiaire",
-      rating: 4.8,
-      downloads: 1240,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 2,
-      name: "Tutoriel Pratique",
-      description: "Template pour créer des tutoriels step-by-step avec exercices pratiques et projets.",
-      category: "Informatique",
-      icon: Code,
-      parts: 3,
-      chapters: 8,
-      difficulty: "Débutant",
-      rating: 4.9,
-      downloads: 2100,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 3,
-      name: "Formation Professionnelle",
-      description: "Structure adaptée pour des formations professionnelles avec études de cas et mises en situation.",
-      category: "Business",
-      icon: Briefcase,
-      parts: 4,
-      chapters: 10,
-      difficulty: "Intermédiaire",
-      rating: 4.7,
-      downloads: 890,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 4,
-      name: "Cours de Mathématiques",
-      description: "Template spécialisé pour cours de maths avec théorèmes, démonstrations et exercices corrigés.",
-      category: "Mathématiques",
-      icon: Calculator,
-      parts: 6,
-      chapters: 15,
-      difficulty: "Avancé",
-      rating: 4.6,
-      downloads: 750,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 5,
-      name: "Apprentissage des Langues",
-      description: "Structure pour cours de langue avec vocabulaire, grammaire, dialogues et exercices.",
-      category: "Langues",
-      icon: Globe,
-      parts: 4,
-      chapters: 12,
-      difficulty: "Débutant",
-      rating: 4.8,
-      downloads: 1560,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 6,
-      name: "Cours de Sciences",
-      description: "Template pour sciences expérimentales avec hypothèses, protocoles et analyses de résultats.",
-      category: "Sciences",
-      icon: Microscope,
-      parts: 5,
-      chapters: 10,
-      difficulty: "Intermédiaire",
-      rating: 4.5,
-      downloads: 620,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 7,
-      name: "Atelier Créatif",
-      description: "Structure pour ateliers artistiques avec projets créatifs et galerie de réalisations.",
-      category: "Arts",
-      icon: Palette,
-      parts: 3,
-      chapters: 6,
-      difficulty: "Débutant",
-      rating: 4.9,
-      downloads: 980,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 8,
-      name: "Cours de Médecine",
-      description: "Template pour cours médicaux avec anatomie, pathologies, diagnostics et traitements.",
-      category: "Médecine",
-      icon: Heart,
-      parts: 7,
-      chapters: 18,
-      difficulty: "Avancé",
-      rating: 4.7,
-      downloads: 1120,
-      author: "XCCM2 Team"
-    },
-    {
-      id: 9,
-      name: "Mini-Cours Express",
-      description: "Structure condensée pour cours rapides et introductions de 1-2 heures.",
-      category: "Informatique",
-      icon: TrendingUp,
-      parts: 2,
-      chapters: 4,
-      difficulty: "Débutant",
-      rating: 4.6,
-      downloads: 1850,
-      author: "XCCM2 Team"
-    }
+    { id: 1, slug: 'university', category: 'computing', icon: GraduationCap, parts: 5, chapters: 12, difficulty: 'intermediate', rating: 4.8, downloads: 1240, author: "XCCM2 Team" },
+    { id: 2, slug: 'tutorial', category: 'computing', icon: Code, parts: 3, chapters: 8, difficulty: 'beginner', rating: 4.9, downloads: 2100, author: "XCCM2 Team" },
+    { id: 3, slug: 'professional', category: 'business', icon: Briefcase, parts: 4, chapters: 10, difficulty: 'intermediate', rating: 4.7, downloads: 890, author: "XCCM2 Team" },
+    { id: 4, slug: 'math', category: 'math', icon: Calculator, parts: 6, chapters: 15, difficulty: 'advanced', rating: 4.6, downloads: 750, author: "XCCM2 Team" },
+    { id: 5, slug: 'language', category: 'languages', icon: Globe, parts: 4, chapters: 12, difficulty: 'beginner', rating: 4.8, downloads: 1560, author: "XCCM2 Team" },
+    { id: 6, slug: 'science', category: 'science', icon: Microscope, parts: 5, chapters: 10, difficulty: 'intermediate', rating: 4.5, downloads: 620, author: "XCCM2 Team" },
+    { id: 7, slug: 'creative', category: 'arts', icon: Palette, parts: 3, chapters: 6, difficulty: 'beginner', rating: 4.9, downloads: 980, author: "XCCM2 Team" },
+    { id: 8, slug: 'medicine', category: 'medicine', icon: Heart, parts: 7, chapters: 18, difficulty: 'advanced', rating: 4.7, downloads: 1120, author: "XCCM2 Team" },
+    { id: 9, slug: 'express', category: 'computing', icon: TrendingUp, parts: 2, chapters: 4, difficulty: 'beginner', rating: 4.6, downloads: 1850, author: "XCCM2 Team" }
   ];
+
+  // La recherche porte sur le texte affiché dans la langue courante.
+  const templateName = (template: Template) => tCatalog(`items.${template.slug}.name`);
+  const templateDescription = (template: Template) => tCatalog(`items.${template.slug}.description`);
 
   const filteredTemplates = templates.filter((template) => {
-    const matchesSearch = template.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      template.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'Tous' || template.category === selectedCategory;
-    const matchesDifficulty = selectedDifficulty === 'Tous' || template.difficulty === selectedDifficulty;
+    const query = searchQuery.toLowerCase();
+    const matchesSearch = templateName(template).toLowerCase().includes(query) ||
+      templateDescription(template).toLowerCase().includes(query);
+    const matchesCategory = selectedCategory === 'all' || template.category === selectedCategory;
+    const matchesDifficulty = selectedDifficulty === 'all' || template.difficulty === selectedDifficulty;
 
     return matchesSearch && matchesCategory && matchesDifficulty;
   });
 
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty) {
-      case 'Débutant':
+      case 'beginner':
         return 'bg-green-100 text-green-700';
-      case 'Intermédiaire':
+      case 'intermediate':
         return 'bg-amber-100 text-amber-700';
-      case 'Avancé':
+      case 'advanced':
         return 'bg-red-100 text-red-700';
       default:
         return 'bg-gray-100 text-gray-700';
@@ -228,7 +138,7 @@ const TemplatesPage = () => {
       const newProject = await projectService.createProject({ pr_name: newProjectName });
 
       // 2. Get Structure Data
-      const structure = TEMPLATE_DATA[templateId] || GENERIC_TEMPLATE;
+      const structure = getTemplateStructure(templateId, locale);
 
       // 3. Create Structure (Parts -> Chapters -> Paragraphs)
       // We do this sequentially to respect order and dependency, though Promise.all could be used for parallel sibling creation.
@@ -266,21 +176,28 @@ const TemplatesPage = () => {
         }
       }
 
-      toast.success('Projet créé avec succès !');
+      toast.success(t('created'));
 
       // 4. Redirect to Editor
       router.push(`/edit?projectName=${encodeURIComponent(newProject.pr_name)}`);
 
     } catch (error: any) {
       console.error("Error creating template project:", error);
-      toast.error("Erreur lors de la création du projet : " + (error.message || "Erreur inconnue"));
+      toast.error(t('failed', { message: error.message || t('unknownError') }));
     } finally {
       setCreatingTemplateId(null);
     }
   };
 
 
-  if (authLoading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin w-8 h-8 text-[#99334C]" /></div>;
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" role="status">
+        <Loader2 className="animate-spin w-8 h-8 text-[#99334C]" aria-hidden="true" />
+        <span className="sr-only">{tc('loading')}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white">
@@ -295,10 +212,10 @@ const TemplatesPage = () => {
 
         <div className="relative max-w-7xl mx-auto px-6">
           <div className="flex items-center justify-center gap-4 mb-6">
-            <BookTemplate className="w-16 h-16" />
+            <BookTemplate className="w-16 h-16" aria-hidden="true" />
           </div>
           <h1 className="text-5xl md:text-6xl font-bold mb-6 text-center">
-            Bibliothèque de Templates
+            {t('heroTitle')}
           </h1>
           <div className="flex justify-center mb-8">
             <div className="h-1 w-32 bg-white/50 rounded-full relative">
@@ -306,8 +223,7 @@ const TemplatesPage = () => {
             </div>
           </div>
           <p className="text-xl text-white/90 max-w-3xl mx-auto leading-relaxed text-center">
-            Gagnez du temps avec nos templates prêts à l'emploi.
-            Structures professionnelles pour tous types de cours.
+            {t('heroSubtitle')}
           </p>
         </div>
       </section>
@@ -318,12 +234,13 @@ const TemplatesPage = () => {
           {/* Search Bar */}
           <div className="mb-6">
             <div className="relative max-w-2xl mx-auto">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" aria-hidden="true" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher un template..."
+                placeholder={t('searchPlaceholder')}
+                aria-label={t('searchLabel')}
                 className="w-full pl-12 pr-4 py-4 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#99334C]/20 focus:border-[#99334C] transition-all text-gray-900"
               />
             </div>
@@ -332,24 +249,25 @@ const TemplatesPage = () => {
           {/* Category Pills */}
           <div className="mb-6">
             <div className="flex items-center gap-2 mb-3">
-              <Filter className="w-5 h-5 text-gray-600" />
-              <span className="font-semibold text-gray-700">Catégories</span>
+              <Filter className="w-5 h-5 text-gray-600" aria-hidden="true" />
+              <span className="font-semibold text-gray-700">{t('categoriesTitle')}</span>
             </div>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3" role="group" aria-label={t('categoriesLabel')}>
               {categories.map((category) => {
                 const IconComponent = category.icon;
-                const isActive = selectedCategory === category.name;
+                const isActive = selectedCategory === category.slug;
                 return (
                   <button
-                    key={category.name}
-                    onClick={() => setSelectedCategory(category.name)}
+                    key={category.slug}
+                    onClick={() => setSelectedCategory(category.slug)}
+                    aria-pressed={isActive}
                     className={`flex items-center gap-2 px-4 py-2 rounded-xl font-semibold transition-all ${isActive
                       ? 'bg-[#99334C] text-white shadow-lg'
                       : 'bg-white text-gray-700 border border-gray-300 hover:border-[#99334C] hover:text-[#99334C]'
                       }`}
                   >
-                    <IconComponent className="w-5 h-5" />
-                    <span>{category.name}</span>
+                    <IconComponent className="w-5 h-5" aria-hidden="true" />
+                    <span>{tCatalog(`category.${category.slug}`)}</span>
                   </button>
                 );
               })}
@@ -359,20 +277,21 @@ const TemplatesPage = () => {
           {/* Difficulty Filter */}
           <div>
             <div className="flex items-center gap-2 mb-3">
-              <TrendingUp className="w-5 h-5 text-gray-600" />
-              <span className="font-semibold text-gray-700">Niveau de difficulté</span>
+              <TrendingUp className="w-5 h-5 text-gray-600" aria-hidden="true" />
+              <span className="font-semibold text-gray-700">{t('difficultyTitle')}</span>
             </div>
-            <div className="flex flex-wrap gap-3">
-              {['Tous', 'Débutant', 'Intermédiaire', 'Avancé'].map((level) => (
+            <div className="flex flex-wrap gap-3" role="group" aria-label={t('difficultyLabel')}>
+              {difficultyLevels.map((level) => (
                 <button
                   key={level}
                   onClick={() => setSelectedDifficulty(level)}
+                  aria-pressed={selectedDifficulty === level}
                   className={`px-4 py-2 rounded-xl font-semibold transition-all ${selectedDifficulty === level
                     ? 'bg-[#99334C] text-white shadow-lg'
                     : 'bg-white text-gray-700 border border-gray-300 hover:border-[#99334C] hover:text-[#99334C]'
                     }`}
                 >
-                  {level}
+                  {level === 'all' ? tCatalog('category.all') : tCatalog(`difficulty.${level}`)}
                 </button>
               ))}
             </div>
@@ -383,24 +302,26 @@ const TemplatesPage = () => {
       {/* Templates Grid */}
       <section className="py-12 px-6">
         <div className="max-w-7xl mx-auto">
-          {/* Results Count */}
+          {/* Results Count : annoncé aux lecteurs d'écran à chaque changement de filtre */}
           <div className="mb-8 flex items-center justify-between">
-            <p className="text-gray-600">
-              <span className="font-bold text-gray-900">{filteredTemplates.length}</span> template{filteredTemplates.length > 1 ? 's' : ''} trouvé{filteredTemplates.length > 1 ? 's' : ''}
+            <p className="text-gray-600" role="status">
+              <span className="font-bold text-gray-900">{filteredTemplates.length}</span>{' '}
+              {t('resultCount', { count: filteredTemplates.length })}
             </p>
           </div>
 
           {/* Templates Grid */}
           {filteredTemplates.length === 0 ? (
             <div className="text-center py-20">
-              <BookTemplate className="w-20 h-20 text-gray-300 mx-auto mb-4" />
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">Aucun template trouvé</h3>
-              <p className="text-gray-600">Essayez de modifier vos filtres de recherche</p>
+              <BookTemplate className="w-20 h-20 text-gray-300 mx-auto mb-4" aria-hidden="true" />
+              <h3 className="text-2xl font-bold text-gray-900 mb-2">{t('noResultsTitle')}</h3>
+              <p className="text-gray-600">{t('noResultsHint')}</p>
             </div>
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredTemplates.map((template) => {
                 const IconComponent = template.icon;
+                const name = templateName(template);
                 return (
                   <div
                     key={template.id}
@@ -410,70 +331,77 @@ const TemplatesPage = () => {
                     <div className="bg-gradient-to-r from-[#99334C]/10 to-[#99334C]/5 p-6 border-b border-gray-100">
                       <div className="flex items-start justify-between mb-4">
                         <div className="w-14 h-14 bg-[#99334C] rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <IconComponent className="w-7 h-7 text-white" />
+                          <IconComponent className="w-7 h-7 text-white" aria-hidden="true" />
                         </div>
                         <div className="flex items-center gap-1">
-                          <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-                          <span className="text-sm font-semibold text-gray-700">{template.rating}</span>
+                          <Star className="w-4 h-4 text-amber-500 fill-amber-500" aria-hidden="true" />
+                          <span className="text-sm font-semibold text-gray-700" aria-hidden="true">{template.rating}</span>
+                          <span className="sr-only">{t('ratingLabel', { rating: template.rating })}</span>
                         </div>
                       </div>
 
-                      <h3 className="text-xl font-bold text-gray-900 mb-2">{template.name}</h3>
+                      <h3 className="text-xl font-bold text-gray-900 mb-2">{name}</h3>
                       <div className="flex items-center gap-2">
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getDifficultyColor(template.difficulty)}`}>
-                          {template.difficulty}
+                          {tCatalog(`difficulty.${template.difficulty}`)}
                         </span>
                         <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-semibold">
-                          {template.category}
+                          {tCatalog(`category.${template.category}`)}
                         </span>
                       </div>
                     </div>
 
                     {/* Body */}
                     <div className="p-6">
-                      <p className="text-gray-700 mb-6 line-clamp-3">{template.description}</p>
+                      <p className="text-gray-700 mb-6 line-clamp-3">{templateDescription(template)}</p>
 
                       {/* Stats */}
                       <div className="grid grid-cols-3 gap-4 mb-6">
                         <div className="text-center p-3 bg-gray-50 rounded-xl">
                           <p className="text-2xl font-bold text-[#99334C] mb-1">{template.parts}</p>
-                          <p className="text-xs text-gray-600">Parties</p>
+                          <p className="text-xs text-gray-600">{t('statParts')}</p>
                         </div>
                         <div className="text-center p-3 bg-gray-50 rounded-xl">
                           <p className="text-2xl font-bold text-[#99334C] mb-1">{template.chapters}</p>
-                          <p className="text-xs text-gray-600">Chapitres</p>
+                          <p className="text-xs text-gray-600">{t('statChapters')}</p>
                         </div>
                         <div className="text-center p-3 bg-gray-50 rounded-xl">
                           <p className="text-2xl font-bold text-[#99334C] mb-1">{template.downloads}</p>
-                          <p className="text-xs text-gray-600">Utilisé</p>
+                          <p className="text-xs text-gray-600">{t('statUsed')}</p>
                         </div>
                       </div>
 
                       {/* Actions */}
                       <div className="flex gap-3">
                         <button
-                          onClick={() => handleUseTemplate(template.id, template.name)}
+                          onClick={() => handleUseTemplate(template.id, name)}
                           disabled={creatingTemplateId !== null}
+                          aria-busy={creatingTemplateId === template.id}
+                          aria-label={creatingTemplateId === template.id ? t('creating') : t('useTemplate', { name })}
                           className="flex-1 bg-[#99334C] text-white py-3 rounded-xl font-semibold hover:bg-[#7a283d] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {creatingTemplateId === template.id ? (
-                            <Loader2 className="w-5 h-5 animate-spin" />
+                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                           ) : (
-                            <CheckCircle className="w-5 h-5" />
+                            <CheckCircle className="w-5 h-5" aria-hidden="true" />
                           )}
-                          {creatingTemplateId === template.id ? 'Création...' : 'Utiliser'}
+                          {creatingTemplateId === template.id ? t('creating') : t('use')}
                         </button>
+                        {/* NB : ce bouton « Aperçu » n'a pas de gestionnaire dans le code d'origine (inchangé ici) :
+                            on lui donne seulement un nom accessible. À brancher ou à retirer par le groupe. */}
                         <button
+                          aria-label={t('preview', { name })}
+                          title={t('preview', { name })}
                           className="px-4 py-3 border-2 border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition-all"
                         >
-                          <Eye className="w-5 h-5" />
+                          <Eye className="w-5 h-5" aria-hidden="true" />
                         </button>
                       </div>
 
                       {/* Author */}
                       <div className="mt-4 pt-4 border-t border-gray-100 flex items-center gap-2 text-sm text-gray-500">
-                        <Users className="w-4 h-4" />
-                        <span>Par {template.author}</span>
+                        <Users className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('by', { author: template.author })}</span>
                       </div>
                     </div>
                   </div>
@@ -497,16 +425,16 @@ const TemplatesPage = () => {
 
             <div className="relative z-10">
               <h3 className="text-3xl md:text-4xl font-bold mb-4">
-                Vous ne trouvez pas le template idéal ?
+                {t('ctaTitle')}
               </h3>
               <p className="text-xl text-white/90 mb-8">
-                Créez votre propre structure de cours à partir de zéro
+                {t('ctaText')}
               </p>
               <button
                 onClick={() => router.push('/edit-home')}
                 className="bg-white text-[#99334C] px-8 py-4 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all hover:scale-105"
               >
-                Créer un cours personnalisé
+                {t('ctaButton')}
               </button>
             </div>
           </div>
