@@ -4,6 +4,7 @@ import { PAGES, API_ROUTES, apiUrl } from '@/lib/routes';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { normalizeTheme, type ThemeChoice } from '@/lib/theme';
 import { useLanguage } from '@/context/LanguageContext';
 import { Language, SUPPORTED_LANGUAGES, isSupportedLanguage } from '@/services/locales';
 import {
@@ -15,6 +16,7 @@ import {
   Globe,
   Moon,
   Sun,
+  Monitor,
   Trash2,
   Save,
   AlertTriangle,
@@ -51,6 +53,9 @@ const SettingsPage = () => {
   // quand la réponse de l'API arrive).
   const languageRef = useRef<Language>(language);
   languageRef.current = language;
+  // Thème actuel de l'interface, pour un profil sans thème valide enregistré.
+  const themeRef = useRef<ThemeChoice>(theme);
+  themeRef.current = theme;
 
   // Chargement des paramètres initiaux
   useEffect(() => {
@@ -72,6 +77,9 @@ const SettingsPage = () => {
               // sauvegarde et l'API la refuserait. Cela évite aussi que l'enregistrement
               // d'un autre réglage repasse l'interface en français par défaut.
               language: isSupportedLanguage(loaded.language) ? loaded.language : languageRef.current,
+              // « auto » (ancienne valeur de l'option Automatique) devient « system » ;
+              // un thème absent ou inconnu garde le thème actuel au lieu de forcer « light ».
+              theme: normalizeTheme(loaded.theme) ?? themeRef.current,
             }));
           }
         }
@@ -98,7 +106,7 @@ const SettingsPage = () => {
 
     // Préférences
     language: 'fr',
-    theme: 'light',
+    theme: theme as string,
 
     // Sécurité
     twoFactorAuth: false,
@@ -142,7 +150,7 @@ const SettingsPage = () => {
     try {
       // ✅ Mise à jour immédiate des contextes UI
       if (settings.theme !== theme) {
-        setTheme(settings.theme as "light" | "dark" | "system");
+        setTheme(normalizeTheme(settings.theme) ?? 'system');
       }
       if (settings.language !== language) {
         setLanguage(settings.language as Language);
@@ -581,8 +589,10 @@ const SettingsPage = () => {
                       <div className="flex items-center gap-3 mb-3">
                         {settings.theme === 'light' ? (
                           <Sun className="w-5 h-5 text-[#99334C]" aria-hidden="true" />
-                        ) : (
+                        ) : settings.theme === 'dark' ? (
                           <Moon className="w-5 h-5 text-[#99334C]" aria-hidden="true" />
+                        ) : (
+                          <Monitor className="w-5 h-5 text-[#99334C]" aria-hidden="true" />
                         )}
                         <p className="font-semibold text-gray-900">{t('theme.label')}</p>
                       </div>
@@ -594,7 +604,7 @@ const SettingsPage = () => {
                       >
                         <option value="light">{t('theme.light')}</option>
                         <option value="dark">{t('theme.dark')}</option>
-                        <option value="auto">{t('theme.auto')}</option>
+                        <option value="system">{t('theme.auto')}</option>
                       </select>
                     </div>
                   </div>
